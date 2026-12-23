@@ -30,11 +30,7 @@ public final class Ver extends Activity {
             archivo = b.getLong("archivo");
             inicio = b.getLong("inicio");
             desde = b.getLong("desde");
-        } else {
-            Intent i = getIntent();
-            if (i.hasExtra("leer")) { leer(); finish(); }
-            else reproducir(i.getLongExtra("archivo", -1));
-        }
+        } else reproducir(getIntent().getLongExtra("archivo", -1));
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
@@ -42,18 +38,6 @@ public final class Ver extends Activity {
         b.putLong("archivo", archivo);
         b.putLong("inicio", inicio);
         b.putLong("desde", desde);
-    }
-
-    /** Mihon se abre en su historial, desde donde se sigue con un toque. */
-    private void leer() {
-        for (String x : new String[] { "app.mihon", "app.mihon.foss" }) {
-            Intent i = getPackageManager().getLaunchIntentForPackage(x);
-            if (i == null) continue;
-            i.setAction("eu.kanade.tachiyomi.SHOW_RECENTLY_READ");
-            startActivity(i);
-            return;
-        }
-        Toast.makeText(this, "Falta instalar Mihon", Toast.LENGTH_LONG).show();
     }
 
     private void reproducir(long id) {

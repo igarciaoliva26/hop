@@ -22,9 +22,7 @@ with sync_playwright() as p:
     f.click('#l',position=dict(x=30,y=400)); w(400); ok(f.evaluate('L.n')==9,'izquierda avanza'); f.click('#l',position=dict(x=196,y=400)); w(500); foto(); f.click('[data-l=sentido]'); w(300); foto(); f.click('[role=option]:has-text("Tira")'); w(500); ok(f.evaluate('L.n')==9,'tira conserva'); foto(); f.click('[data-l=sentido]'); w(300); f.click('[role=option]:has-text("Cómic")'); w(300)
     f.evaluate("$('l').classList.add('no')"); w(250); f.dblclick('#l',position=dict(x=196,y=300)); w(300); ok(f.evaluate('L.z')>2,'zoom'); f.evaluate('hojas()')
     bx=f.locator('#l').bounding_box(); g.mouse.move(bx['x']+300,bx['y']+400); g.mouse.down(); g.mouse.move(bx['x']+100,bx['y']+400,steps=5); g.mouse.up(); w(400); ok(f.evaluate('L.n')==10,'arrastrar')
-    ok('quedan' not in f.inner_text('#lp'),'manga sin ritmo aún'); f.evaluate("L.n=0;hojas()")
-    for k in range(11): f.evaluate("L.desde=Date.now()-20000;pagina(1)")
-    ok('quedan 2 min' in f.inner_text('#l') or 'quedan 2 min' in f.evaluate("$('lp').textContent"),'manga: tiempo '+f.evaluate("$('lp').textContent"))
+    ok('quedan' not in f.inner_text('#l'),'manga sin tiempo')
     for i in range(30):
         if f.evaluate('L.n>=L.tot'): break
         f.evaluate('pagina(1)'); w(20)

@@ -51,12 +51,12 @@ final class Datos extends SQLiteOpenHelper {
         a.edit().putInt("codigo", ahora).commit();
     }
 
-    private Datos(Context c) { super(c, "historial.db", null, 2); ctx = c; }
+    private Datos(Context c) { super(c, "historial.db", null, 3); ctx = c; }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE historia(clave TEXT PRIMARY KEY, tipo TEXT NOT NULL, titulo TEXT NOT NULL, temporada INTEGER, capitulo INTEGER, anio INTEGER,"
                 + " duracion INTEGER, posicion INTEGER NOT NULL DEFAULT 0, acumulado INTEGER NOT NULL DEFAULT 0, visto INTEGER NOT NULL DEFAULT 0, ultima INTEGER NOT NULL)");
-        // Cada rato que dedicas a algo, venga de donde venga. "ref" evita apuntar dos veces lo mismo al releer Mihon o KOReader.
+        // Cada rato que dedicas a algo, venga de donde venga. "ref" evita apuntar dos veces lo mismo si se guarda varias veces.
         db.execSQL("CREATE TABLE actividad(id INTEGER PRIMARY KEY, categoria TEXT NOT NULL, titulo TEXT NOT NULL, detalle TEXT NOT NULL, inicio INTEGER NOT NULL,"
                 + " duro INTEGER NOT NULL, origen TEXT NOT NULL, ref TEXT NOT NULL, UNIQUE(origen, ref))");
         db.execSQL("CREATE INDEX actividad_inicio ON actividad(inicio)");
@@ -65,6 +65,13 @@ final class Datos extends SQLiteOpenHelper {
                 + " ultima INTEGER NOT NULL, PRIMARY KEY(categoria, titulo))");
         db.execSQL("CREATE TABLE correccion(ruta TEXT PRIMARY KEY, nombre TEXT NOT NULL)");
         dos(db);
+        tres(db);
+    }
+
+    /** Tablas de la 0.9: por dónde vas en cada tomo o libro, y cosas sueltas (sentido de lectura, velocidad, letra). */
+    private static void tres(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE leido(grupo TEXT NOT NULL, parte TEXT NOT NULL, nombre TEXT NOT NULL, pos REAL NOT NULL, hecho INTEGER NOT NULL, paginas INTEGER NOT NULL, cuando INTEGER NOT NULL, PRIMARY KEY(grupo, parte))");
+        db.execSQL("CREATE TABLE dato(clave TEXT PRIMARY KEY, valor TEXT NOT NULL)");
     }
 
     /** Tablas de la 0.4. */
@@ -81,7 +88,7 @@ final class Datos extends SQLiteOpenHelper {
      * Al cambiar las tablas: subir la versión del constructor y añadir aquí un "if (de < N)" con ALTER o CREATE.
      * Nunca borrar tablas: esto es lo que conserva el historial entre versiones de la app.
      */
-    @Override public void onUpgrade(SQLiteDatabase db, int de, int a) { if (de < 2) dos(db); }
+    @Override public void onUpgrade(SQLiteDatabase db, int de, int a) { if (de < 2) dos(db); if (de < 3) tres(db); }
 
     static String permiso() { return "android.permission.READ_MEDIA_VIDEO"; }
 
@@ -176,7 +183,61 @@ final class Datos extends SQLiteOpenHelper {
         getWritableDatabase().insertWithOnConflict("actividad", null, v, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
-    void lectura(String categoria, String titulo, String detalle, int hecho, int total, long ultima) {
+    // ---- Manga y libros
+
+    static final class Leido { String parte, nombre; double pos; boolean hecho; int paginas; long cuando; }
+
+    Map<String, List<Leido>> leidos() {
+        Map<String, List<Leido>> r = new HashMap<String, List<Leido>>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT grupo, parte, nombre, pos, hecho, paginas, cuando FROM leido", null);
+        while (c.moveToNext()) {
+            Leido l = new Leido();
+            l.parte = c.getString(1); l.nombre = c.getString(2); l.pos = c.getDouble(3); l.hecho = c.getInt(4) == 1; l.paginas = c.getInt(5); l.cuando = c.getLong(6);
+            List<Leido> g = r.get(c.getString(0));
+            if (g == null) r.put(c.getString(0), g = new ArrayList<Leido>());
+            g.add(l);
+        }
+        c.close();
+        return r;
+    }
+
+    void leido(String grupo, String parte, String nombre, double pos, boolean hecho, int paginas) {
+        ContentValues v = new ContentValues();
+        v.put("grupo", grupo); v.put("parte", parte); v.put("nombre", nombre); v.put("pos", pos); v.put("hecho", hecho ? 1 : 0); v.put("paginas", paginas); v.put("cuando", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("leido", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    String dato(String clave, String si) {
+        Cursor c = getReadableDatabase().rawQuery("SELECT valor FROM dato WHERE clave=?", new String[] { clave });
+        try { return c.moveToNext() ? c.getString(0) : si; } finally { c.close(); }
+    }
+
+    Map<String, String> datos(String empieza) {
+        Map<String, String> r = new HashMap<String, String>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT clave, valor FROM dato WHERE substr(clave, 1, " + empieza.length() + ")=?", new String[] { empieza });
+        while (c.moveToNext()) r.put(c.getString(0), c.getString(1));
+        c.close();
+        return r;
+    }
+
+    void guardarDato(String clave, String valor) {
+        ContentValues v = new ContentValues();
+        v.put("clave", clave); v.put("valor", valor);
+        getWritableDatabase().insertWithOnConflict("dato", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** Lo que enseña el widget: solo lo que está ahora en el móvil. */
+    void sincronizar(List<Lecturas.Lec> l) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("lectura", null, null);
+            for (Lecturas.Lec x : l) lectura(x.k, x.titulo, x.detalle, x.hecho, x.total, x.ultima);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    private void lectura(String categoria, String titulo, String detalle, int hecho, int total, long ultima) {
         ContentValues v = new ContentValues();
         v.put("categoria", categoria); v.put("titulo", titulo); v.put("detalle", detalle);
         v.put("hecho", hecho); v.put("total", total); v.put("ultima", ultima);
@@ -361,7 +422,7 @@ final class Datos extends SQLiteOpenHelper {
         return d == Calendar.SATURDAY || d == Calendar.SUNDAY;
     }
 
-    private static final String[] TABLAS = { "historia", "correccion", "actividad", "lectura", "abandono", "deseo", "abierta" };
+    private static final String[] TABLAS = { "historia", "correccion", "actividad", "lectura", "abandono", "deseo", "abierta", "leido", "dato" };
 
     String exportar() throws JSONException {
         JSONObject j = new JSONObject();

@@ -1,4 +1,8 @@
 #!/bin/sh
-# Pruebas de la lógica en el PC, sin móvil
-cd "$(dirname "$0")/.."; A=/usr/lib/android-sdk/platforms/android-23/android.jar; D=$(mktemp -d); S=app/src/main/java/es/ivan/hop
-javac -encoding UTF-8 -nowarn -Xlint:-options -cp $A -source 8 -target 8 -d $D $S/Ficha.java $S/Motor.java $S/Nombres.java $S/Peticion.java $S/Textos.java $S/Mihon.java $S/Calculo.java $S/Obra.java $S/Ritmo.java $S/Datos.java $S/Fuentes.java $S/Imagenes.java $S/Guarda.java pruebas/Pruebas.java && java -cp $D:$A es.ivan.hop.Pruebas
+# Pruebas de la lógica en el PC, sin móvil. Necesita además el paquete libandroid-json-java
+set -e
+cd "$(dirname "$0")/.."; A=/usr/lib/android-sdk/platforms/android-23/android.jar; D=$(mktemp -d); M=app/src/main
+sed 's/<manifest /<manifest package="es.ivan.hop" /' $M/AndroidManifest.xml > $D/AndroidManifest.xml
+aapt package -f -m -M $D/AndroidManifest.xml -S $M/res -I $A -J $D
+javac -encoding UTF-8 -nowarn -Xlint:-options -cp $A -source 8 -target 8 -d $D $M/java/es/ivan/hop/*.java $D/es/ivan/hop/R.java pruebas/Pruebas.java
+java -cp $D:/usr/share/java/com.android.json.jar:$A es.ivan.hop.Pruebas

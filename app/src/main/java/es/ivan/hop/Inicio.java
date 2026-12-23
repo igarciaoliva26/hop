@@ -57,14 +57,20 @@ import java.util.concurrent.Executors;
 public final class Inicio extends Activity {
     private static final String CASA = "https://hop.invalid/";
     private static final int CARPETA = 1, RESTAURAR = 20, BORRAR = 21, SUBTITULO = 22;
-    private static final String[] CUALES = { "serie", "anime", "peli", Fuentes.MIHON, Fuentes.COPIAS };
+    private static final String[] CUALES = { "serie", "anime", "peli", Fuentes.MANGA, Fuentes.COPIAS, Fuentes.LIBRO, Fuentes.ENTRADA };
 
-    private final ExecutorService fondo = Executors.newSingleThreadExecutor();
+    // Lo que tarda por la red va aparte, para que nunca haga esperar a lo que apuntas
+    private final ExecutorService fondo = Executors.newSingleThreadExecutor(), red = Executors.newSingleThreadExecutor();
     private WebView web;
     private Datos datos;
     private Fuentes fuentes;
     private Catalogo catalogo;
+    private Lecturas lecturas;
+    private final Map<String, String> obliga = new java.util.concurrent.ConcurrentHashMap<String, String>(); // categorías cambiadas a mano en Ordenar
+    private String abre;      // lo que hay que abrir en el lector al arrancar desde el widget
+    private String[] version; // la que se ha encontrado en GitHub
     private volatile Datos.Foto foto;
+    private volatile JSONArray llegado = new JSONArray(); // se mira al abrir la app, no con cada toque
     private boolean lista;
     private int arriba, abajo; // lo que ocupan las barras de Android, en píxeles
     private String subDe; // el vídeo para el que se está eligiendo subtítulo
@@ -75,6 +81,9 @@ public final class Inicio extends Activity {
         datos = Datos.de(this);
         fuentes = new Fuentes(this);
         catalogo = new Catalogo(this);
+        lecturas = new Lecturas(this, fuentes);
+        Repaso.programar(this);
+        if (b == null) abre = getIntent().getStringExtra("leer");
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.fondo));
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
@@ -117,8 +126,9 @@ public final class Inicio extends Activity {
         if (lista) js("margenes(" + Math.round(arriba * 393f / ancho) + "," + Math.round(abajo * 393f / ancho) + ")");
     }
 
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.hasExtra("leer")) abre = i.getStringExtra("leer"); }
     @Override protected void onResume() { super.onResume(); if (lista) cargar(); }
-    @Override protected void onDestroy() { fondo.shutdownNow(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { fondo.shutdown(); red.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
     @Override public void onBackPressed() {
@@ -136,6 +146,8 @@ public final class Inicio extends Activity {
             String u = url.substring(CASA.length()).replaceFirst("[?#].*", "");
             if (u.equals("index.html")) return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
             if (u.matches("(portadas|fondos)/[0-9a-f]+\\.jpg")) return new WebResourceResponse("image/jpeg", null, new FileInputStream(new File(getFilesDir(), u)));
+            if (u.matches("pag/[0-9a-f]+/\\d+")) { String[] x = u.split("/"); return imagen(lecturas.pagina(x[1], Integer.parseInt(x[2]))); }
+            if (u.matches("libro/[0-9a-f]+/.+")) { String[] x = u.split("/", 3); return imagen(lecturas.imagen(x[1], Uri.decode(x[2]))); }
             if (u.matches("mini/\\d+")) {
                 Bitmap b = Imagenes.de(this, Long.parseLong(u.substring(5)));
                 if (b == null) return nada();
@@ -147,25 +159,43 @@ public final class Inicio extends Activity {
         return nada();
     }
 
+    /** El tipo se saca de los primeros bytes: el nombre dentro del archivo puede mentir. */
+    private static WebResourceResponse imagen(byte[] b) {
+        String t = b.length > 12 && b[0] == (byte) 0xff ? "jpeg" : b.length > 12 && b[0] == (byte) 0x89 ? "png" : b.length > 12 && b[0] == 'G' ? "gif" : b.length > 12 && b[0] == 'R' && b[8] == 'W' ? "webp" : b.length > 12 && b[4] == 'f' && b[5] == 't' ? "avif" : null;
+        return t == null ? nada() : new WebResourceResponse("image/" + t, null, new ByteArrayInputStream(b));
+    }
+
     private static WebResourceResponse nada() {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "No", new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
     }
 
     // ---- Datos hacia la página
 
-    /** Primero lo que ya se sabe; luego relee Mihon, hace la copia y mira el catálogo, y si algo cambia lo vuelve a pintar. */
+    /** Primero lo que ya se sabe; luego mira las carpetas, hace la copia y consulta el catálogo, y si algo cambia lo vuelve a pintar. */
     private void cargar() {
+        if (fondo.isShutdown()) return;
         fondo.execute(new Runnable() {
             @Override public void run() {
-                mandar();
+                if (foto == null) mandar();
+                lecturas.mirar();
                 fuentes.actualizar();
+                llegar();
                 mandar();
-                if (catalogo.actualizar(foto)) mandar();
-                fuentes.lista(Calculo.lista(foto.obras, datos.deseos(), new SimpleDateFormat("d/M/yyyy", Locale.ROOT).format(new Date())));
+                if (abre != null) { js("abreDe(" + JSONObject.quote(abre) + ")"); abre = null; }
+                lista();
                 Widget.actualizar(Inicio.this);
+                if (!red.isShutdown()) red.execute(new Runnable() { @Override public void run() {
+                    boolean c = catalogo.actualizar(foto);
+                    if (c && !fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } });
+                    Subtitulos.repasar(getApplicationContext(), datos, fuentes);
+                    if (fondo.isShutdown()) return;
+                    fondo.execute(new Runnable() { @Override public void run() { mandar(); lista(); Widget.actualizar(Inicio.this); } });
+                } });
             }
         });
     }
+
+    private void lista() { fuentes.lista(Calculo.lista(foto.obras, datos.deseos(), new SimpleDateFormat("d/M/yyyy", Locale.ROOT).format(new Date()))); }
 
     private void mandar() {
         try {
@@ -196,17 +226,8 @@ public final class Inicio extends Activity {
             for (int[] f : o.faltan) if (!tiene(o, f)) c.put(new JSONArray().put(-1).put(f[0]).put(f[1]).put(0).put(0).put(0).put(0).put(0));
             obras.put(j.put("caps", c));
         }
-        JSONArray lecturas = new JSONArray();
-        for (Datos.Leyendo l : x.leyendo) {
-            long suyo = 0; int n = 0;
-            for (Datos.Rato r : x.ratos) if (r.categoria.equals(l.categoria) && r.titulo.equals(l.titulo)) { suyo += r.duro; n++; }
-            long queda = Math.max(0, l.total - l.hecho) * (n < 3 ? 8 * 60000L : suyo / n);
-            double[] f = x.ritmo.estimar(l.categoria, l.titulo, queda);
-            JSONObject j = new JSONObject().put("g", Catalogo.manga(l.titulo)).put("k", l.categoria).put("t", l.titulo).put("d", l.detalle).put("vistos", l.hecho).put("total", l.total).put("quedan", Math.max(0, l.total - l.hecho))
-                    .put("ult", l.ultima).put("fin", (int) f[0]).put("rec", f[1]).put("nor", f[2]);
-            imagenes(j, Catalogo.manga(l.titulo));
-            lecturas.put(j);
-        }
+        JSONArray leo = lecturas.json(x.ritmo);
+        for (int i = 0; i < leo.length(); i++) imagenes(leo.getJSONObject(i), leo.getJSONObject(i).getString("g"));
         JSONArray ratos = new JSONArray();
         for (Datos.Rato r : x.ratos) ratos.put(new JSONArray().put(r.id).put(r.categoria).put(r.titulo).put(r.detalle).put(r.inicio).put(r.duro).put(r.origen));
         JSONArray deseos = new JSONArray();
@@ -231,12 +252,38 @@ public final class Inicio extends Activity {
         }
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
-                .put("error", a.getString("catalogo_error", "")).put("mihon", fuentes.estado(Fuentes.MIHON)).put("copias", fuentes.estado(Fuentes.COPIAS))
+                .put("error", a.getString("catalogo_error", "")).put("manga", fuentes.camino(Fuentes.MANGA)).put("libro", fuentes.camino(Fuentes.LIBRO)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.lista(this)).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estado(Fuentes.COPIAS))
                 .put("hayCopias", fuentes.carpeta(Fuentes.COPIAS) != null).put("version", version());
         for (int i = 0; i < 3; i++) { String r = Fuentes.ruta(this, CUALES[i]); aj.put(CUALES[i], r == null ? "" : r.replace("/storage/emulated/0/", "").replaceFirst("/$", "")); }
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
-                .put("obras", obras).put("lecturas", lecturas).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
+                .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
+    }
+
+    /** Lo que espera en la carpeta de entrada: {documento, nombre, categoría, título, detalle, bytes, a dónde va o "" si falta elegirla, subtítulos}. */
+    private JSONArray entrada(Datos.Foto x) throws JSONException {
+        JSONArray r = new JSONArray();
+        for (Fuentes.Llegado l : fuentes.entrada(tuyos(x), obliga)) {
+            String c = fuentes.camino(l.d.k);
+            r.put(new JSONArray().put(l.a.id).put(l.a.nombre).put(l.d.k).put(l.d.titulo).put(l.d.etiqueta).put(l.a.bytes).put(c.length() == 0 ? "" : c + (l.d.carpeta.length() > 0 ? "/" + l.d.carpeta : "")).put(l.subs.size()));
+        }
+        return r;
+    }
+
+    /** Cómo es el subtítulo que se ha bajado para cada capítulo. */
+    private JSONObject subs() throws JSONException {
+        JSONObject r = new JSONObject();
+        for (Map.Entry<String, String> e : datos.datos("sub|").entrySet()) if (!e.getValue().startsWith("no")) r.put(e.getKey().substring(4), e.getValue());
+        return r;
+    }
+
+    private void llegar() { try { llegado = entrada(foto); } catch (JSONException e) { throw new IllegalStateException(e); } }
+
+    private static Map<String, String> tuyos(Datos.Foto x) {
+        Map<String, String> r = new HashMap<String, String>();
+        String e = "/storage/emulated/0/";
+        for (Obra o : x.obras) for (Ficha f : o.caps) if (f.ultima > 0 || f.ruta.startsWith(e)) { if (!r.containsKey(o.grupo) || f.ultima > 0) r.put(o.grupo, o.tipo); }
+        return r;
     }
 
     private static boolean tiene(Obra o, int[] x) { for (Ficha f : o.caps) if (f.temporada == x[0] && f.capitulo == x[1]) return true; return false; }
@@ -266,7 +313,96 @@ public final class Inicio extends Activity {
                 catch (ActivityNotFoundException e) { avisar("Falta la app Archivos de Android"); }
             } });
         }
-        @JavascriptInterface public void leer() { hacer(new Runnable() { @Override public void run() { startActivity(new Intent(Inicio.this, Ver.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("leer", "manga")); } }); }
+        // ---- Lectores
+        @JavascriptInterface public void pantalla(final String modo) {
+            hacer(new Runnable() { @Override public void run() {
+                if (modo.length() > 0) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else { getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); barra(false); }
+            } });
+        }
+        /** Hora y batería en oscuro cuando debajo hay papel o blanco. */
+        @SuppressWarnings("deprecation") @JavascriptInterface public void barra(final boolean oscura) {
+            hacer(new Runnable() { @Override public void run() {
+                View v = getWindow().getDecorView();
+                int f = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                v.setSystemUiVisibility(oscura ? v.getSystemUiVisibility() | f : v.getSystemUiVisibility() & ~f);
+            } });
+        }
+        @JavascriptInterface public String capitulo(String g, int i) { return lecturas.capitulo(g, i); }
+        @JavascriptInterface public void pagina(final String g, final String clave, final String nombre, final int n, final int paginas) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, clave, nombre, n, false, paginas); } }); }
+        @JavascriptInterface public void leido(final String g, final String clave, final String nombre, final int paginas, final boolean si) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, clave, nombre, 0, si, paginas); repasar(); } }); }
+        @JavascriptInterface public void libro(final String g, final String titulo, final double pos, final boolean acabado) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, "libro", titulo, pos, acabado, 0); } }); }
+        /** El rato que llevas leyendo: se guarda en cada página, así que no se pierde aunque Android cierre la app. */
+        @JavascriptInterface public void leyendo(final String k, final String titulo, final String detalle, final String inicio, final int ms) { fondo.execute(new Runnable() { @Override public void run() { datos.actividad(k, titulo, detalle, Long.parseLong(inicio), ms, "lectura", inicio); } }); }
+        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
+        @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
+
+        // ---- Ordenar lo que llega por cable
+        @JavascriptInterface public void obligar(final String id, final String k) { obliga.put(id, k); cambiar(new Runnable() { @Override public void run() { llegar(); } }); }
+        @JavascriptInterface public void ordenar(final String ids) {
+            fondo.execute(new Runnable() { @Override public void run() {
+                List<Fuentes.Llegado> l = new ArrayList<Fuentes.Llegado>();
+                try {
+                    JSONArray j = new JSONArray(ids);
+                    java.util.Set<String> si = new java.util.HashSet<String>();
+                    for (int i = 0; i < j.length(); i++) si.add(j.getString(i));
+                    for (Fuentes.Llegado x : fuentes.entrada(tuyos(foto), obliga)) if (si.contains(x.a.id)) l.add(x);
+                } catch (JSONException e) { throw new IllegalStateException(e); }
+                final String m = fuentes.mover(l);
+                hacer(new Runnable() { @Override public void run() { avisar(m); cargar(); } });
+            } });
+        }
+
+        // ---- Subtítulos de OpenSubtitles
+        @JavascriptInterface public void buscarSubs(final String id) {
+            red.execute(new Runnable() { @Override public void run() {
+                String r, e = null;
+                try {
+                    Ficha f = datos.buscar(Long.parseLong(id));
+                    if (f == null) throw new IOException("404");
+                    r = Subtitulos.buscar(Inicio.this, f).toString();
+                } catch (IOException x) { r = "[]"; e = Subtitulos.error(x); }
+                catch (JSONException x) { r = "[]"; e = "Respuesta de OpenSubtitles que no entiendo"; }
+                js("subsLista(" + JSONObject.quote(id) + "," + r + "," + (e == null ? "null" : JSONObject.quote(e)) + ")");
+            } });
+        }
+        @JavascriptInterface public void bajarSub(final String id, final String sub) {
+            red.execute(new Runnable() { @Override public void run() {
+                String e;
+                try {
+                    Ficha f = datos.buscar(Long.parseLong(id));
+                    e = f == null ? "Ese vídeo ya no está" : fuentes.ponerSubtitulo(f.ruta, Subtitulos.bajar(Inicio.this, Long.parseLong(sub)), "srt");
+                    if (e == null) datos.guardarDato("sub|" + f.clave(), "elegido");
+                } catch (IOException x) { e = Subtitulos.error(x); }
+                catch (JSONException x) { e = "Respuesta de OpenSubtitles que no entiendo"; }
+                js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
+            } });
+        }
+        @JavascriptInterface public void claveSubs(final String clave, final String usuario, final String pase) {
+            red.execute(new Runnable() { @Override public void run() {
+                String e = Subtitulos.comprobar(Inicio.this, clave.trim(), usuario.trim(), pase);
+                js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
+                if (e == null) hacer(new Runnable() { @Override public void run() { cargar(); } });
+            } });
+        }
+
+        // ---- Versiones nuevas
+        @JavascriptInterface public void buscarVersion() {
+            red.execute(new Runnable() { @Override public void run() {
+                String[] v = null; String e = null;
+                try { v = Actualizar.mirar(); } catch (IOException x) { e = String.valueOf(x.getMessage()).matches("\\d{3}") ? "GitHub ha respondido con el error " + x.getMessage() : "No he podido conectar. Comprueba la wifi"; }
+                catch (JSONException x) { e = "Respuesta de GitHub que no entiendo"; }
+                version = v != null && Actualizar.nueva(v[0], version()) ? v : null;
+                js("versionLista(" + (version == null ? "null,null" : JSONObject.quote(v[0]) + "," + JSONObject.quote(v[1])) + "," + (e == null ? "null" : JSONObject.quote(e)) + ")");
+            } });
+        }
+        @JavascriptInterface public void instalar() {
+            red.execute(new Runnable() { @Override public void run() {
+                final String[] v = version;
+                if (v == null) return;
+                try { fuentes.intentar(Fuentes.COPIAS); Actualizar.instalar(Inicio.this, v[2]); }
+                catch (IOException e) { hacer(new Runnable() { @Override public void run() { avisar("No se ha podido descargar"); } }); }
+            } });
+        }
 
         @JavascriptInterface public void marcar(final String grupo, final int t, final int c, final boolean visto) {
             cambiar(new Runnable() { @Override public void run() { Ficha f = ficha(grupo, t, c); if (f != null) datos.marcar(f, visto); } });
@@ -304,7 +440,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void ajuste(final String k, final String v) {
             cambiar(new Runnable() { @Override public void run() {
                 SharedPreferences.Editor e = getSharedPreferences("ajustes", MODE_PRIVATE).edit();
-                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo")) e.putBoolean(k, v.equals("1"));
+                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo") || k.equals("subs_auto")) e.putBoolean(k, v.equals("1"));
                 e.apply();
             } });
         }
@@ -322,13 +458,13 @@ public final class Inicio extends Activity {
             } });
         }
         @JavascriptInterface public void clave(final String c) {
-            fondo.execute(new Runnable() { @Override public void run() {
+            red.execute(new Runnable() { @Override public void run() {
                 String e = catalogo.comprobar(c.trim());
                 js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
                 if (e == null) cargar();
             } });
         }
-        @JavascriptInterface public void tmdb() { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.themoviedb.org/signup"))); } }); }
+        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://www.opensubtitles.com/consumers" : "https://www.themoviedb.org/signup"))); } }); }
         @JavascriptInterface public void portapapeles(final String s) {
             hacer(new Runnable() { @Override public void run() { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("texto", s)); } });
         }
@@ -352,6 +488,8 @@ public final class Inicio extends Activity {
             } });
         }
     }
+
+    private void repasar() { lecturas.progreso(); mandar(); Widget.actualizar(this); }
 
     private Ficha ficha(String grupo, int t, int c) {
         Ficha r = null;
@@ -381,6 +519,7 @@ public final class Inicio extends Activity {
         try {
             if (que - CARPETA < 3) { if (!fuentes.elegirVideo(cual, d.getData())) avisar("Elige una carpeta de la memoria del móvil"); }
             else fuentes.elegir(cual, d.getData());
+            if (que - CARPETA == 6) obliga.clear();
         } catch (SecurityException e) { avisar("Android no deja usar esa carpeta"); }
         cargar();
     }
@@ -391,7 +530,7 @@ public final class Inicio extends Activity {
             try {
                 InputStream i = getContentResolver().openInputStream(u);
                 if (i == null) throw new IOException("no se puede leer");
-                try { datos.importar(new String(Mihon.todo(i), "UTF-8")); } finally { i.close(); }
+                try { datos.importar(new String(Zip.todo(i), "UTF-8")); } finally { i.close(); }
                 m = "Copia recuperada";
             } catch (IOException e) { m = "No se ha cambiado nada: " + e.getMessage(); }
             catch (JSONException e) { m = "No se ha cambiado nada: " + e.getMessage(); }

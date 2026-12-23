@@ -11,9 +11,6 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.net.URLEncoder;
 import java.util.Map;
 
@@ -51,7 +48,7 @@ final class Catalogo {
     String comprobar(String clave) {
         if (!clave.matches("[0-9a-fA-F]{32}")) return "Esa no es: la clave tiene 32 letras y números";
         try {
-            pedir(TMDB + "configuration?api_key=" + clave, null);
+            Red.pedir(TMDB + "configuration?api_key=" + clave, null);
             ajustes.edit().putString("tmdb", clave).remove("catalogo_error").apply();
             return null;
         } catch (IOException e) {
@@ -72,6 +69,7 @@ final class Catalogo {
                 algo = true;
             }
             for (Datos.Leyendo l : x.leyendo) {
+                if (!l.categoria.equals("manga")) continue;
                 Datos.Entrada e = x.catalogo.get(manga(l.titulo));
                 if (e != null && ahora - e.mirado < 8 * SEMANA) continue;
                 manga(l);
@@ -94,7 +92,7 @@ final class Catalogo {
     private void video(Obra o, Datos.Entrada previa) throws IOException, JSONException {
         boolean serie = o.grupo.startsWith("s|");
         String q = TMDB + "search/" + (serie ? "tv" : "movie") + "?language=es-ES&api_key=" + clave() + "&query=" + URLEncoder.encode(o.titulo, "UTF-8");
-        JSONArray l = new JSONObject(pedir(q + (o.anio > 0 && !serie ? "&year=" + o.anio : ""), null)).getJSONArray("results");
+        JSONArray l = new JSONObject(Red.pedir(q + (o.anio > 0 && !serie ? "&year=" + o.anio : ""), null)).getJSONArray("results");
         if (l.length() == 0) { datos.catalogo(o.grupo, new ContentValues()); return; }
         // El primero que se llame igual; si ninguno, el que TMDB pone primero
         JSONObject r = null;
@@ -106,7 +104,7 @@ final class Catalogo {
         }
         if (r == null) r = l.getJSONObject(0);
 
-        JSONObject d = new JSONObject(pedir(TMDB + (serie ? "tv/" : "movie/") + r.getLong("id") + "?language=es-ES&append_to_response=recommendations&api_key=" + clave(), null));
+        JSONObject d = new JSONObject(Red.pedir(TMDB + (serie ? "tv/" : "movie/") + r.getLong("id") + "?language=es-ES&append_to_response=recommendations&api_key=" + clave(), null));
         ContentValues v = new ContentValues();
         v.put("sinopsis", texto(d, "overview"));
         StringBuilder g = new StringBuilder();
@@ -158,7 +156,7 @@ final class Catalogo {
         JSONObject c = new JSONObject().put("query", "query($s:String){Media(search:$s,type:MANGA){startDate{year} coverImage{large}}}").put("variables", new JSONObject().put("s", l.titulo));
         ContentValues v = new ContentValues();
         try {
-            JSONObject m = new JSONObject(pedir("https://graphql.anilist.co", c.toString())).getJSONObject("data").getJSONObject("Media");
+            JSONObject m = new JSONObject(Red.pedir("https://graphql.anilist.co", c.toString())).getJSONObject("data").getJSONObject("Media");
             v.put("anio", m.getJSONObject("startDate").optInt("year"));
             bajar(m.getJSONObject("coverImage").optString("large"), null, imagen(ctx, "portadas", manga(l.titulo)));
         } catch (IOException e) { if (!"404".equals(e.getMessage())) throw e; } // no lo tiene: se apunta para no insistir
@@ -169,29 +167,10 @@ final class Catalogo {
 
     private void bajar(String ruta, String ancho, File f) throws IOException {
         if (ruta.length() == 0) return;
-        byte[] b = leer(ancho == null ? ruta : "https://image.tmdb.org/t/p/" + ancho + ruta, null);
+        byte[] b = Red.leer(ancho == null ? ruta : "https://image.tmdb.org/t/p/" + ancho + ruta, null);
         File t = new File(f.getPath() + ".tmp"); // si se corta a medias, la anterior sigue entera
         FileOutputStream o = new FileOutputStream(t);
         try { o.write(b); } finally { o.close(); }
         if (!t.renameTo(f)) t.delete();
-    }
-
-    private static String pedir(String url, String cuerpo) throws IOException { return new String(leer(url, cuerpo), "UTF-8"); }
-
-    private static byte[] leer(String url, String cuerpo) throws IOException {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        try {
-            h.setConnectTimeout(8000);
-            h.setReadTimeout(15000);
-            h.setRequestProperty("Accept", cuerpo == null ? "*/*" : "application/json");
-            if (cuerpo != null) {
-                h.setDoOutput(true);
-                h.setRequestProperty("Content-Type", "application/json");
-                h.getOutputStream().write(cuerpo.getBytes("UTF-8"));
-            }
-            if (h.getResponseCode() != 200) throw new IOException(String.valueOf(h.getResponseCode()));
-            InputStream i = h.getInputStream();
-            try { return Mihon.todo(i); } finally { i.close(); }
-        } finally { h.disconnect(); }
     }
 }

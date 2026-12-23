@@ -21,29 +21,18 @@ public final class Pruebas {
     }
     static String toca(Ficha... g) { Motor.Propuesta p = Motor.siguiente(Arrays.asList(g)); return p == null ? "nada" : p.f.etiqueta() + (p.falta ? " (hueco)" : ""); }
 
-    // ---- Copia de Mihon inventada, byte a byte
-    static void varint(java.io.ByteArrayOutputStream o, long v) { while ((v & ~0x7fL) != 0) { o.write((int) (v & 0x7f) | 0x80); v >>>= 7; } o.write((int) v); }
-    static void num(java.io.ByteArrayOutputStream o, int campo, long v) { varint(o, campo << 3); varint(o, v); }
-    static void bytes(java.io.ByteArrayOutputStream o, int campo, byte[] v) { varint(o, campo << 3 | 2); varint(o, v.length); o.write(v, 0, v.length); }
-    static byte[] capitulo(String url, String nombre, boolean leido, float n) throws Exception {
-        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
-        bytes(o, 1, url.getBytes("UTF-8")); bytes(o, 2, nombre.getBytes("UTF-8"));
-        if (leido) num(o, 4, 1);
-        varint(o, 9 << 3 | 5); int f = Float.floatToIntBits(n); for (int i = 0; i < 4; i++) o.write(f >> (8 * i));
-        varint(o, 22 << 3 | 1); for (int i = 0; i < 8; i++) o.write(0); // campo que no usamos
-        return o.toByteArray();
+    static java.io.File zip(String... x) throws Exception {
+        java.io.File f = java.io.File.createTempFile("hop", ".zip"); java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(f));
+        for (int i = 0; i < x.length; i += 2) {
+            byte[] d = x[i + 1].getBytes("UTF-8"); java.util.zip.ZipEntry e = new java.util.zip.ZipEntry(x[i]);
+            if (i % 4 == 0) { e.setMethod(java.util.zip.ZipEntry.STORED); e.setSize(d.length); java.util.zip.CRC32 c = new java.util.zip.CRC32(); c.update(d); e.setCrc(c.getValue()); }
+            z.putNextEntry(e); z.write(d); z.closeEntry();
+        }
+        z.close(); return f;
     }
-    static byte[] mihon() throws Exception {
-        java.io.ByteArrayOutputStream m = new java.io.ByteArrayOutputStream(), h = new java.io.ByteArrayOutputStream(), t = new java.io.ByteArrayOutputStream(), z = new java.io.ByteArrayOutputStream();
-        num(m, 1, -5L); bytes(m, 2, "u".getBytes()); bytes(m, 3, "Vagabond ñ".getBytes("UTF-8"));
-        bytes(m, 16, capitulo("c3", "Capítulo 3", false, 3)); bytes(m, 16, capitulo("c2", "Capítulo 2", true, 2));
-        bytes(m, 16, capitulo("c1", "Capítulo 1", true, 1)); bytes(m, 16, capitulo("c4", "Capítulo 4", false, 4));
-        bytes(h, 1, "c2".getBytes()); num(h, 2, 1798000000000L); num(h, 3, 900000); bytes(m, 104, h.toByteArray());
-        bytes(t, 1, m.toByteArray());
-        m = new java.io.ByteArrayOutputStream(); bytes(m, 3, "Sin leer".getBytes()); bytes(t, 1, m.toByteArray());
-        java.util.zip.GZIPOutputStream g = new java.util.zip.GZIPOutputStream(z); g.write(t.toByteArray()); g.close();
-        return z.toByteArray();
-    }
+    static Zip abrir(java.io.File f) throws Exception { return new Zip(new java.io.FileInputStream(f).getChannel()); }
+    static String orden(String r, String obliga) { java.util.Map<String, String> t = new java.util.HashMap<String, String>(); t.put("s|dr stone", "anime"); Orden.Destino d = Orden.de(r, t, obliga); return d == null ? "nada" : d.k + " | " + d.titulo + " | " + d.etiqueta + " | " + d.carpeta; }
+
 
     /** Positivos con archivo (1 y 2 vistos), negativo a medias. */
     static Obra obra(String t, int n, int[] temps, int... caps) {
@@ -56,15 +45,49 @@ public final class Pruebas {
     }
     static Datos.Rato rato(String k, String t, long i, int min) { Datos.Rato r = new Datos.Rato(); r.categoria = k; r.titulo = t; r.detalle = ""; r.inicio = i; r.duro = min * 60000L; return r; }
 
+    static void nuevas() throws Exception {
+        // Manga
+        for (String[] x : new String[][] { { "Vagabond - Tomo 05.cbz", "Vagabond | Tomo 5" }, { "Vagabond v12 (2004) [Digital].cbz", "Vagabond | Tomo 12" }, { "Tomo 01.cbz", " | Tomo 1" }, { "Berserk Cap 12.5.zip", "Berserk | Capítulo 12,5" },
+                { "One Piece 1044.cbz", "One Piece | Tomo 1044" }, { "Akira.cbz", "Akira | Akira" }, { "20th Century Boys 03.cbz", "20th Century Boys | Tomo 3" }, { "Saga_Vol.2_Ch.7.cbz", "Saga | Capítulo 7" } }) { Comic.Parte p = Comic.parte(x[0]); igual(x[1], p.titulo + " | " + p.nombre, x[0]); }
+        Zip z = abrir(zip("b/10.jpg", "diez", "b/2.jpg", "dos", "b/1.PNG", "uno", "ComicInfo.xml", "<x/>", "__MACOSX/b/._1.jpg", "no", "b/.oculta.jpg", "no"));
+        igual("[b/1.PNG, b/2.jpg, b/10.jpg]", Comic.paginas(z), "páginas en orden"); igual("diez dos uno", new String(z.leer("b/10.jpg")) + " " + new String(z.leer("b/2.jpg")) + " " + new String(z.leer("b/1.PNG")), "se lee cada página, comprimida o no");
+        String e = ""; java.io.File roto = zip("a.jpg", new String(new char[5000]).replace("\0", "abc"), "b.jpg", new String(new char[5000]).replace("\0", "xyz")); java.io.RandomAccessFile ra = new java.io.RandomAccessFile(roto, "rw"); ra.setLength(roto.length() - 200); ra.close();
+        try { abrir(roto); } catch (java.io.IOException x) { e = x.getMessage(); } igual("no es un .zip o está cortado", e, "archivo cortado");
+        // Libros
+        String opf = "<package xmlns:dc='x'><metadata><dc:title>El  tranv&#237;a &amp; yo</dc:title><dc:creator opf:role='aut'>Ana Ruiz</dc:creator><meta name=\"cover\" content=\"cub\"/></metadata><manifest><item id=\"cub\" href=\"img/cubierta%201.jpg\" media-type=\"image/jpeg\"/><item id=\"n\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>"
+                + "<item id=\"c0\" href=\"t/cub.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"c1\" href=\"t/1.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"c1b\" href=\"t/1b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"c2\" href=\"t/2.xhtml\" media-type=\"application/xhtml+xml\"/></manifest>"
+                + "<spine toc=\"n\"><itemref idref=\"c0\"/><itemref idref=\"c1\"/><itemref idref=\"c1b\"/><itemref idref=\"c2\"/></spine></package>";
+        String ncx = "<ncx><navMap><navPoint id='a'><navLabel><text>Uno &amp; medio</text></navLabel><content src=\"t/1.xhtml#x\"/><navPoint id='b'><navLabel><text>Dentro</text></navLabel><content src=\"t/1.xhtml#y\"/></navPoint></navPoint><navPoint><navLabel><text>Dos</text></navLabel><content src='t/2.xhtml'/></navPoint></navMap></ncx>";
+        String malo = "<html><head><title>x</title><style>p{}</style></head><body onload=\"P.borrar('1')\"><!-- c --><h1 class='a'>Uno</h1><p onclick='P.x()'>Hola <i>t&uacute;</i> 3 < 4</p><script>P.borrar('1')</script><script src='a'/><a href='javascript:P.x()'>enlace</a><img src='../img/cubierta%201.jpg' onerror='P.x()'/><img src='https://mal.com/a.png'/><img src='data:x'/><svg><image xlink:href=\"../img/cubierta 1.jpg\"/></svg><p/><iframe src='x'>f</iframe></body></html>";
+        String[] libro = { "mimetype", "application/epub+zip", "META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"OPS/c.opf\"/></rootfiles></container>", "OPS/c.opf", opf, "OPS/toc.ncx", ncx, "OPS/img/cubierta 1.jpg", "JPG", "OPS/t/cub.xhtml", "<html><body><img src='../img/cubierta 1.jpg'/></body></html>", "OPS/t/1.xhtml", malo, "OPS/t/1b.xhtml", "<html><body><p>Sigue el uno.</p></body></html>", "OPS/t/2.xhtml", "<html><body><p>Segundo.</p></body></html>" };
+        Epub b = new Epub(abrir(zip(libro)));
+        igual("Ana Ruiz | OPS/img/cubierta 1.jpg | Uno & medio 2, Dos 1", b.autor + " | " + b.portada + " | " + b.caps.get(0).titulo + " " + b.caps.get(0).archivos.size() + ", " + b.caps.get(1).titulo + " " + b.caps.get(1).archivos.size(), "libro: portada, capítulos y los partidos en dos archivos");
+        String im = "<img src=\"@/OPS/img/cubierta%201.jpg\" alt=\"\">";
+        igual("<h1>Uno</h1><p>Hola <i>t&uacute;</i> 3 &lt; 4</p>enlace" + im + im + "<p></p><p>Sigue el uno.</p>", b.capitulo(0), "libro: solo pasa texto e imágenes suyas");
+        String[] drm = Arrays.copyOf(libro, libro.length + 2); drm[drm.length - 2] = "META-INF/encryption.xml"; drm[drm.length - 1] = "<e><CipherReference URI=\"OPS/t/1.xhtml\"/></e>"; e = "";
+        try { new Epub(abrir(zip(drm))); } catch (java.io.IOException x) { e = x.getMessage(); } igual("lleva protección anticopia", e, "libro protegido");
+        drm[drm.length - 1] = "<e><CipherReference URI=\"OPS/f/letra.otf\"/></e>"; igual("2", new Epub(abrir(zip(drm))).caps.size(), "letras incrustadas no es protección");
+        // Reparto
+        igual("serie | Dark | T1 E6 | Dark", orden("Dark.S01E06.1080p.mkv", null), "serie"); igual("anime | Dr. Stone | T1 E6 | Dr. Stone", orden("Dr. Stone S01E06.mkv", null), "si ya la tienes en anime, va a anime");
+        igual("anime | Frieren | T1 E5 | Frieren", orden("[Grupo] Frieren - 05 [1080p].mkv", null), "anime por el nombre"); igual("peli | Dune | 2021 | Dune (2021)", orden("Dune.2021.1080p.BluRay.x264.mkv", null), "peli");
+        igual("serie | Dark | T2 E3 | Dark/Temporada 2", orden("Dark/Temporada 2/03.mkv", null), "si el nombre no basta, conserva la temporada"); igual("manga | Vagabond | Tomo 5 | Vagabond", orden("Vagabond/Tomo 05.cbz", null), "manga en su carpeta");
+        igual("libro | Libro | ", orden("Mi libro.epub", null).replace("Mi libro | ", ""), "libro"); igual("nada", orden("leeme.txt", null), "lo que no conoce no se toca"); igual("anime | Dark | T1 E6 | Dark", orden("Dark.S01E06.mkv", "anime"), "manda lo que elijas"); igual("a b c", Orden.limpia("a/b:c. "), "nombre de carpeta válido");
+        // Subtítulos: huella oficial (relleno de ceros: tamaño del archivo) y orden
+        java.io.File v = java.io.File.createTempFile("hop", ".mkv"); ra = new java.io.RandomAccessFile(v, "rw"); ra.setLength(200000); ra.seek(0); ra.write(new byte[] { 1, 2, 0, 0, 0, 0, 0, 0 }); ra.seek(199992); ra.write(new byte[] { 0, 0, 0, 0, 0, 0, 0, (byte) 0x80 }); ra.close();
+        igual(String.format("%016x", 200000L + 0x201L + 0x8000000000000000L), Subtitulos.huella(new java.io.FileInputStream(v).getChannel()), "huella del vídeo");
+        Ficha f = Nombres.leer("/m/Dark.S01E06.1080p.WEB.mkv"); igual("subtitles?episode_number=6&languages=es&moviehash=ab&query=dark&season_number=1&type=episode", Subtitulos.consulta(f, "ab"), "búsqueda de un capítulo");
+        String s1 = "{\"attributes\":{\"release\":\"%s\",\"download_count\":%d,\"moviehash_match\":%b,\"ai_translated\":%b,\"files\":[{\"file_id\":%d}%s]}}";
+        org.json.JSONArray l = Subtitulos.ordenar(new org.json.JSONObject("{\"data\":[" + String.format(s1, "Dark.S01E06.HDTV", 9000, false, false, 1, "") + "," + String.format(s1, "Dark.S01E06.1080p.WEB", 10, false, false, 2, "") + "," + String.format(s1, "Otra", 1, true, false, 3, "") + "," + String.format(s1, "Dark.S01E06.1080p.WEB", 99999, false, true, 4, "") + "," + String.format(s1, "x", 1, false, false, 5, ",{\"file_id\":6}") + "]}"), "/m/Dark.S01E06.1080p.WEB.mkv");
+        igual("3 2 1 4", l.getJSONObject(0).get("id") + " " + l.getJSONObject(1).get("id") + " " + l.getJSONObject(2).get("id") + " " + l.getJSONObject(3).get("id"), "subtítulos: exacto, misma versión, descargas y automáticos al final"); igual(4, l.length(), "los partidos no salen");
+        igual("true true true false false", Subtitulos.vale("/a/Dark.hop.srt") + " " + Subtitulos.vale("/a/Dark.es.srt") + " " + Subtitulos.vale("/a/Dark.srt") + " " + Subtitulos.vale("/a/Dark.en.srt") + " " + Subtitulos.vale(null), "qué subtítulos ya valen");
+        Ficha d3 = cap("Dark", 1, 3, false, 0, 50), d4 = cap("Dark", 1, 4, false, 0, 0), a1 = cap("Alien", 1, 1, false, 0, 0), d2 = cap("Dark", 1, 2, true, 0, 40), f1 = cap("Fargo", 1, 1, false, 0, 90), no = cap("Fargo", 1, 2, false, 0, 0); no.archivo = -1;
+        StringBuilder sb = new StringBuilder(); for (Ficha q : Subtitulos.pendientes(Arrays.asList(a1, d4, d2, d3, f1, no))) sb.append(q.titulo).append(q.capitulo).append(' ');
+        igual("Fargo1 Dark3 Dark4 Alien1 ", sb.toString(), "subtítulos: primero lo que estás viendo");
+        igual("true false false true", Actualizar.nueva("0.10", "0.9") + " " + Actualizar.nueva("v0.9", "0.9") + " " + Actualizar.nueva("0.8", "0.9") + " " + Actualizar.nueva("v1.0", "0.9"), "versiones");
+    }
+
     public static void main(String[] a) throws Exception {
-        List<Mihon.Manga> mm = Mihon.leer(new java.io.ByteArrayInputStream(mihon()));
-        igual(1, mm.size(), "Mihon: solo lo que has leído");
-        Mihon.Manga v = mm.get(0);
-        igual("Vagabond ñ, 2 de 4, sigue Capítulo 3, Capítulo 2 900000 1798000000000", v.titulo + ", " + v.leidos + " de " + v.total + ", sigue " + v.siguiente + ", "
-                + v.lecturas.get(0).capitulo + " " + v.lecturas.get(0).duro + " " + v.lecturas.get(0).cuando, "Mihon: progreso y tiempo");
-        String error = "nada";
-        try { Mihon.leer(new java.io.ByteArrayInputStream(new byte[] {10, 100, 1})); } catch (java.io.IOException e) { error = e.getMessage(); }
-        igual("copia de Mihon cortada", error, "Mihon: archivo dañado");
+nuevas();
         igual(1200000L, Motor.dedicado(1200000, 0, 1200000), "tiempo normal");
         igual(1560000L, Motor.dedicado(9000000, 0, 1200000), "las horas en pausa no cuentan");
         igual(60000L, Motor.dedicado(9000000, 600000, 300000), "rebobinar y dejarlo abierto");

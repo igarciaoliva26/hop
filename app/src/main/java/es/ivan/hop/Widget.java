@@ -20,9 +20,9 @@ import java.util.List;
 /** Lo último visto en grande, el resto de categorías en pequeño y las horas de la semana. */
 public final class Widget extends AppWidgetProvider {
     private static final String OTRA = "es.ivan.hop.OTRA";
-    static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Manga y cómic" };
-    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFA6E5CB };
-    private static final int[] PASTILLAS = { R.drawable.p_serie, R.drawable.p_anime, R.drawable.p_peli, R.drawable.p_manga };
+    static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Manga y cómic", "Libros" };
+    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFA6E5CB, 0xFFC9B8F5 };
+    private static final int[] PASTILLAS = { R.drawable.p_serie, R.drawable.p_anime, R.drawable.p_peli, R.drawable.p_manga, R.drawable.p_libro };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { aparte(c, true, null); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { aparte(c, false, null); }
@@ -76,7 +76,7 @@ public final class Widget extends AppWidgetProvider {
         Obra obra = null;
         for (Obra q : x.obras) if (q.sig != null && q.abandonada == 0 && q.ultima > 0 && (obra == null || q.ultima > obra.ultima)) obra = q;
         Datos.Leyendo leo = null;
-        for (Datos.Leyendo l : x.leyendo) if (l.categoria.equals("manga") && l.hecho < l.total && (leo == null || l.ultima > leo.ultima)) leo = l;
+        for (Datos.Leyendo l : x.leyendo) if (l.ultima > 0 && l.hecho < l.total && (leo == null || l.ultima > leo.ultima)) leo = l;
         boolean manga = leo != null && (obra == null || leo.ultima > obra.ultima);
         boolean primeraVez = obra == null && !manga;
         if (primeraVez) obra = sugerida(c, x.obras, null, 0);
@@ -98,15 +98,16 @@ public final class Widget extends AppWidgetProvider {
             v.setViewVisibility(R.id.barra, View.GONE);
             v.setOnClickPendingIntent(R.id.grande, PendingIntent.getActivity(c, 0, new Intent(c, Inicio.class), PendingIntent.FLAG_IMMUTABLE));
         } else {
-            v.setTextViewText(R.id.cat, (primeraVez ? "Para empezar · " : "") + NOMBRES[grande]);
-            v.setTextColor(R.id.cat, COLORES[grande]);
-            v.setInt(R.id.seguir, "setBackgroundResource", PASTILLAS[grande]);
+            int color = manga && libro(leo) ? 4 : grande;
+            v.setTextViewText(R.id.cat, (primeraVez ? "Para empezar · " : "") + NOMBRES[color]);
+            v.setTextColor(R.id.cat, COLORES[color]);
+            v.setInt(R.id.seguir, "setBackgroundResource", PASTILLAS[color]);
             int w = Math.max(120, ancho - 24), h = Math.max(90, alto - 24 - 77 - 10 - filas * 88 - 64); // lo que sobra
             Bitmap b; int tanto; PendingIntent abre;
             if (manga) {
-                b = Imagenes.archivo(Catalogo.imagen(c, "portadas", Catalogo.manga(leo.titulo)));
+                b = Imagenes.archivo(Catalogo.imagen(c, "portadas", grupo(leo)));
                 tanto = leo.total == 0 ? 0 : leo.hecho * 100 / leo.total;
-                abre = leer(c);
+                abre = leer(c, grupo(leo));
                 v.setTextViewText(R.id.titulo, leo.titulo);
                 v.setTextViewText(R.id.detalle, leo.detalle);
                 } else {
@@ -119,7 +120,7 @@ public final class Widget extends AppWidgetProvider {
             }
             // Límite de memoria de los widgets: la foto grande va a 1,5 puntos por dp
             v.setImageViewBitmap(R.id.imagen, Imagenes.recortar(b, w * 3 / 2, h * 3 / 2, 27, 27, 0));
-            v.setImageViewBitmap(R.id.barra, Imagenes.barra(tanto, COLORES[grande]));
+            v.setImageViewBitmap(R.id.barra, Imagenes.barra(tanto, COLORES[color]));
             v.setOnClickPendingIntent(R.id.grande, abre);
             v.setOnClickPendingIntent(R.id.seguir, abre);
         }
@@ -147,18 +148,18 @@ public final class Widget extends AppWidgetProvider {
         String cat = CATEGORIAS[i];
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_fila);
         v.setTextViewText(R.id.cat, NOMBRES[i]);
-        v.setTextColor(R.id.cat, COLORES[i]);
-        v.setInt(R.id.play, "setColorFilter", COLORES[i]);
         v.setInt(R.id.recomendar, "setBackgroundResource", PASTILLAS[i]);
-        Bitmap b = null; int tanto = 0; PendingIntent abre = null; String t = "Nada a medias", d;
+        Bitmap b = null; int tanto = 0, color = i; PendingIntent abre = null; String t = "Nada a medias", d;
         boolean otra = false, recomendar = false;
         if (cat.equals("manga")) {
             Datos.Leyendo l = null;
-            for (Datos.Leyendo q : x.leyendo) if (q.categoria.equals(cat) && q.hecho < q.total && (l == null || q.ultima > l.ultima)) l = q;
-            if (l == null) { d = "Toca para abrir Mihon"; abre = leer(c); }
+            for (Datos.Leyendo q : x.leyendo) if (q.ultima > 0 && q.hecho < q.total && (l == null || q.ultima > l.ultima)) l = q;
+            if (l == null) { d = "Manga, cómic y libros"; v.setTextViewText(R.id.cat, "Para leer"); }
             else {
-                t = l.titulo; d = l.detalle; tanto = l.total == 0 ? 0 : l.hecho * 100 / l.total; abre = leer(c);
-                b = Imagenes.archivo(Catalogo.imagen(c, "portadas", Catalogo.manga(l.titulo)));
+                if (libro(l)) color = 4;
+                v.setTextViewText(R.id.cat, NOMBRES[color]);
+                t = l.titulo; d = l.detalle; tanto = l.total == 0 ? 0 : l.hecho * 100 / l.total; abre = leer(c, grupo(l));
+                b = Imagenes.archivo(Catalogo.imagen(c, "portadas", grupo(l)));
             }
         } else {
             Obra o = null;
@@ -178,12 +179,14 @@ public final class Widget extends AppWidgetProvider {
                 if (b == null) b = Imagenes.de(c, o.sig.f.archivo);
             }
         }
+        v.setTextColor(R.id.cat, COLORES[color]);
+        v.setInt(R.id.play, "setColorFilter", COLORES[color]);
         v.setTextViewText(R.id.titulo, t);
         v.setTextColor(R.id.titulo, abre == null ? 0xFFB9BDC7 : 0xFFF2F3EE);
         v.setTextViewText(R.id.detalle, d);
         v.setImageViewBitmap(R.id.imagen, Imagenes.recortar(b, (int) (52 * dp), (int) (80 * dp), 18 * dp, 0, 18 * dp));
         v.setViewVisibility(R.id.barra, tanto > 0 ? View.VISIBLE : View.GONE);
-        if (tanto > 0) v.setImageViewBitmap(R.id.barra, Imagenes.barra(tanto, COLORES[i]));
+        if (tanto > 0) v.setImageViewBitmap(R.id.barra, Imagenes.barra(tanto, COLORES[color]));
         PendingIntent pide = PendingIntent.getBroadcast(c, 0, new Intent(c, Widget.class).setAction(OTRA).setData(Uri.parse("hop:otra/" + cat)).putExtra("cual", cat), PendingIntent.FLAG_IMMUTABLE);
         v.setViewVisibility(R.id.recomendar, recomendar ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.otra, otra ? View.VISIBLE : View.GONE);
@@ -204,7 +207,10 @@ public final class Widget extends AppWidgetProvider {
     }
 
     private static PendingIntent ver(Context c, long archivo) { return PendingIntent.getActivity(c, 0, Ver.abrir(c, archivo), PendingIntent.FLAG_IMMUTABLE); }
-    private static PendingIntent leer(Context c) {
-        return PendingIntent.getActivity(c, 0, new Intent(c, Ver.class).setData(Uri.parse("hop:leer")).putExtra("leer", "manga").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+    private static boolean libro(Datos.Leyendo l) { return l.categoria.equals("libro"); }
+    private static String grupo(Datos.Leyendo l) { return libro(l) ? Lecturas.grupoLibro(l.titulo) : Catalogo.manga(l.titulo); }
+    /** Abre el lector por donde ibas. */
+    private static PendingIntent leer(Context c, String grupo) {
+        return PendingIntent.getActivity(c, 0, new Intent(c, Inicio.class).setData(Uri.parse("hop:leer/" + Uri.encode(grupo))).putExtra("leer", grupo), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 }
