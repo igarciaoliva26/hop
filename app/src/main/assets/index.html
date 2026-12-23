@@ -76,6 +76,11 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .lista{border-radius:24px;overflow:hidden;background:var(--c)}
 .lista>button{width:100%;min-height:64px;padding:8px 16px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--r)}
 .lista>button:last-child{border:0}
+.flec{display:flex;transition:transform .2s}.flec.si{transform:rotate(180deg)}
+.ops{background:var(--g);border-bottom:1px solid var(--r);animation:baja .22s cubic-bezier(.2,.8,.2,1)}
+.ops button{width:100%;min-height:52px;padding:6px 18px 6px 28px;display:flex;align-items:center;gap:14px}
+.ops:last-child{border:0}
+@keyframes baja{from{opacity:0;transform:translateY(-10px)}}
 .llave{width:50px;height:30px;border-radius:15px;flex:none;background:var(--r);padding:3px;display:flex}
 .llave i{width:24px;height:24px;border-radius:12px;background:var(--t)}
 .llave.si{background:var(--b);justify-content:flex-end}.llave.si i{background:var(--n)}
@@ -92,7 +97,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:16px}
 @keyframes abrir{from{transform:scale(.48,.32);opacity:.4}to{transform:none;opacity:1}}
 @media (max-width:350px){#v h1{font-size:25px!important}.pas{padding:0 8px!important}}
-@media (prefers-reduced-motion:reduce){.reab,#m,#m>div{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.reab,.ops,#m,#m>div{animation:none!important}}
 </style>
 </head>
 <body>
@@ -144,6 +149,7 @@ function pest(p) { if (pila.length === 1 && aqui().p === p) { $('v').scrollTo({ 
 function pon(x) { Object.assign(aqui(), x); pinta(true); }
 function atras() {
   if ($('m').classList.contains('si')) { cierra(); return true; }
+  if (aqui().des) { pon({ des: null }); return true; }
   if (aqui().ab) { pon({ ab: null }); return true; }
   if (aqui().q || aqui().cat) { pon({ q: null, cat: null }); return true; }
   if (pila.length > 1) { const d = pila.pop(); cambia('atras', () => { pinta(); $('v').scrollTop = aqui().y || 0; }, null, d.p === 'ficha' ? d.g : null); return true; }
@@ -264,16 +270,23 @@ ritmo() {
   return cab('A tu ritmo') + '<p class="gris" style="margin-top:-8px;font-size:14px">Según lo que ves cada día de la semana y cómo vas últimamente con cada título.</p>' + conRitmo().map((o) => { const [p, f] = acaba(o); return `<div class="fila" style="background:var(--c);border-radius:20px;padding:14px 16px;margin-top:-6px">${palo(o.k)}<div class="cre"><div class="una" style="font-size:17px;font-weight:500">${esc(o.t)}</div><div style="font-size:14px;line-height:20px;color:#D5D8DF">Te ${o.quedan === 1 ? 'queda' : 'quedan'} ${pl(o.quedan, 'capítulo', 'capítulos')}</div><div class="peq" style="color:var(--t)">${o.fin < 0 ? 'Aún aprendiendo tu ritmo' : `Ahora, ${Math.round(o.rec)} min al día. Lo normal, ${Math.round(o.nor)}`}</div></div>${f ? `<div style="text-align:right"><div style="font-size:12px;line-height:16px;color:var(--t)">${p}</div><div class="co" style="font-size:20px;line-height:25px;color:${COL[o.k]}">${f}</div></div>` : ''}</div>`; }).join('');
 },
 
-ajustes() {
+ajustes(v) {
   const a = S.ajustes, fl = ico(SIG, 18), sw = (x) => `<span class="llave ${x ? 'si' : ''}"><i></i></span>`;
-  const f = (t, d, on, color, fin = fl) => `<button ${al(on)}>${color ? `<span style="width:12px;height:36px;border-radius:6px;flex:none;background:${color}"></span>` : ''}<span class="cre"><span style="display:block;font-size:16px;font-weight:500">${t}</span><span class="gris peq" style="display:block">${esc(d)}</span></span>${fin}</button>`;
+  const f = (t, d, on, color, fin = fl, x = '') => `<button ${x} ${al(on)}>${color ? `<span style="width:12px;height:36px;border-radius:6px;flex:none;background:${color}"></span>` : ''}<span class="cre"><span style="display:block;font-size:16px;font-weight:500">${t}</span><span class="gris peq" style="display:block">${esc(d)}</span></span>${fin}</button>`;
   const g = (t, l) => `<section><h2 style="margin:0 0 8px 4px;font-size:15px;line-height:20px">${t}</h2><div class="lista">${l.join('')}</div></section>`;
-  const n = (k) => S.obras.filter((o) => o.k === k).reduce((x, o) => x + o.caps.filter((c) => c[0] >= 0).length, 0), ab = S.obras.filter((o) => o.ab), rep = a.reproductores.find((r) => r[2]) || a.reproductores[0];
+  // Desplegable: las opciones se abren debajo de su fila; al elegir una se cierra
+  const des = (k, t, d, valor, ops) => { const si = v.des === k;
+    return f(t, d, () => pon({ des: si ? null : k }), null, `<span class="fila" style="gap:6px;font-weight:500">${esc(valor)}<span class="flec ${si ? 'si' : ''}">${ico('M5 9l7 7 7-7', 18)}</span></span>`, `aria-expanded="${si}"`)
+      + (si ? `<div class="ops" role="radiogroup" aria-label="${t}">${ops.map(([x, n, nota, puesta]) => `<button role="radio" aria-checked="${puesta}" ${al(() => { P.ajuste(k, x); if (k === 'umbral') a.umbral = +x; else for (const q of a.reproductores) q[2] = q[0] === x; pon({ des: null }); })}><span class="cre"><span style="font-weight:500">${esc(n)}</span>${nota ? `<span class="gris peq" style="display:block">${nota}</span>` : ''}</span>${puesta ? ico('M4 12.5l5.5 5.5L20 6.5', 20) : ''}</button>`).join('')}</div>` : ''); };
+  const n = (k) => S.obras.filter((o) => o.k === k).reduce((x, o) => x + o.caps.filter((c) => c[0] >= 0).length, 0), ab = S.obras.filter((o) => o.ab), rep = a.reproductores.find((q) => q[2]) || a.reproductores[0];
+  const notas = { 80: 'Para series con créditos muy largos', 88: 'Lo recomendado', 95: 'Casi hasta el final' };
   return `<div class="tit"><h1>Ajustes</h1></div>${sinPermiso()}`
-    + g('De dónde lee cada categoría', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), f(NOM.manga, 'Mihon · ' + a.mihon, () => P.carpeta(3), COL.manga)])
-    + g('Al ver algo', [f('Reproductor', rep ? rep[1] : 'Falta instalar Next Player', () => { if (a.reproductores.length > 1) { const i = a.reproductores.indexOf(rep); P.ajuste('reproductor', a.reproductores[(i + 1) % a.reproductores.length][0]); } }), f('Dar por visto', 'Al llegar al ' + a.umbral + ' %', () => P.ajuste('umbral', String(a.umbral >= 95 ? 80 : a.umbral === 88 ? 90 : a.umbral === 80 ? 85 : a.umbral === 85 ? 88 : 95))), f('Títulos abandonados', ab.length ? ab.length + ' · toca para recuperarlos' : 'Ninguno', () => ir('abandonados'))])
-    + g('Tus datos', [f('Carpeta de las copias', a.copias, () => P.carpeta(4)), ...(a.hayCopias ? [f('Hacer una copia ahora', 'Se hace sola cada día y guarda 7', () => P.copiar())] : []), f('Restaurar una copia', 'Sustituye lo que hay ahora', () => pregunta('Restaurar', 'Se sustituye todo tu historial por el de la copia que elijas.', 'Elegir copia', () => P.restaurar()))])
-    + g('Catálogo', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Datos de pelis y series', a.clave ? 'TMDB · clave puesta' : 'TMDB · falta la clave gratuita', () => ir('clave'))]);
+    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), f(NOM.manga, 'Mihon · ' + a.mihon, () => P.carpeta(3), COL.manga)])
+    + g('Reproducción', [rep ? des('reproductor', 'Reproductor', 'Con el que se abren los vídeos', rep[1], a.reproductores.map((q) => [q[0], q[1], '', q === rep])) : f('Reproductor', 'Falta instalar Next Player, desde F-Droid', () => {}, null, ''),
+      des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', notas[x] || '', x === a.umbral]))])
+    + g('Biblioteca', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Clave de TMDB', a.clave ? 'Puesta' : 'Falta. Es gratuita y te digo cómo sacarla', () => ir('clave')), f('Títulos abandonados', ab.length ? pl(ab.length, 'título', 'títulos') + ' · se pueden recuperar' : 'Ninguno', () => ir('abandonados'))])
+    + g('Copias de seguridad', [f('Carpeta', a.copias, () => P.carpeta(4)), ...(a.hayCopias ? [f('Hacer una copia ahora', 'Se hace sola cada día y guarda 7', () => P.copiar())] : []), f('Restaurar una copia', 'Sustituye lo que hay ahora', () => pregunta('Restaurar', 'Se sustituye todo tu historial por el de la copia que elijas.', 'Elegir copia', () => P.restaurar()))])
+    + (a.version ? `<p class="gris peq" style="text-align:center">Hop ${esc(a.version)}</p>` : '');
 },
 
 abandonados() {

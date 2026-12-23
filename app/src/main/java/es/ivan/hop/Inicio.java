@@ -232,7 +232,7 @@ public final class Inicio extends Activity {
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
                 .put("error", a.getString("catalogo_error", "")).put("mihon", fuentes.estado(Fuentes.MIHON)).put("copias", fuentes.estado(Fuentes.COPIAS))
-                .put("hayCopias", fuentes.carpeta(Fuentes.COPIAS) != null).put("fichas", x.catalogo.size());
+                .put("hayCopias", fuentes.carpeta(Fuentes.COPIAS) != null).put("version", version());
         for (int i = 0; i < 3; i++) { String r = Fuentes.ruta(this, CUALES[i]); aj.put(CUALES[i], r == null ? "" : r.replace("/storage/emulated/0/", "").replaceFirst("/$", "")); }
         JSONArray rep = new JSONArray();
         String[] nombres = { "Next Player", "Just Player", "mpv", "VLC" };
@@ -250,6 +250,7 @@ public final class Inicio extends Activity {
         if (Catalogo.imagen(this, "fondos", g).exists()) j.put("fondo", "fondos/" + Catalogo.nombre(g) + ".jpg");
     }
 
+    private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     private boolean instalada(String p) { try { getPackageManager().getPackageInfo(p, 0); return true; } catch (PackageManager.NameNotFoundException e) { return false; } }
 
     // ---- Lo que tocas en la página
