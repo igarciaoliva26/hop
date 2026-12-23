@@ -111,10 +111,9 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bp{position:absolute;inset:0;display:none;align-items:flex-end;background:rgba(6,7,9,.45)}.bp.si{display:flex}
 .bp>div{width:100%;max-height:78%;overflow-y:auto;padding:18px 18px calc(var(--ab) + 18px);border-radius:28px 28px 0 0;background:var(--g);color:var(--b);display:flex;flex-direction:column;gap:14px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
 .bp .tr{display:flex;gap:6px}.bp .tr button{flex:1;height:48px;border-radius:16px;background:var(--r);text-align:center;font-weight:500}.bp .tr [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--libro)}
-/* La hora: en los lectores, siempre y tal cual sale en la barra de estado; en el vídeo va con los mandos */
+/* En los lectores se queda la barra de estado de Android, con hora y batería; en el vídeo la hora va con los mandos */
 .reloj{font-variant-numeric:tabular-nums}
-.reloj.f{position:absolute;left:60px;top:0;height:var(--at);z-index:3;display:flex;align-items:center;font-size:13px;line-height:16px;font-weight:500;pointer-events:none}
-#l .reloj{color:var(--b);text-shadow:0 0 3px #000,0 0 5px #000}#b .reloj{color:var(--ti)}#b:not(.no) .reloj,#b.negro .reloj,#b:has(.bp.si) .reloj{color:var(--b)}
+#l::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(var(--at) + 12px);z-index:1;background:linear-gradient(rgba(0,0,0,.72) 55%,transparent);pointer-events:none}#l .lc{z-index:2}
 /* Reproductor y lector: capas a pantalla completa. En la app el vídeo va por debajo y esta página, transparente, pone los mandos */
 #j,#l{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:#000;touch-action:none}
 #j.si,#l.si{display:block;animation:sale .18s linear}
@@ -662,9 +661,9 @@ function abreLector(o, i) {
   P.pantalla('lector');
   $('l').className = 'si no';
   $('l').innerHTML = `<div id="lh" style="position:absolute;inset:0"></div><div class="lc a"><button class="cua" data-l="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq">${esc(q[1])}</div></div></div>
-<span class="reloj f"></span><div class="lc b"><div class="entre"><span class="co" id="lp" style="font-size:19px"></span><button data-l="sentido" aria-haspopup="listbox" aria-label="Sentido de lectura"></button></div><input type="range" min="0" max="${q[2] - 1}" aria-label="Página"></div>`;
+<div class="lc b"><div class="entre"><span class="co" id="lp" style="font-size:19px"></span><button data-l="sentido" aria-haspopup="listbox" aria-label="Sentido de lectura"></button></div><input type="range" min="0" max="${q[2] - 1}" aria-label="Página"></div>`;
   L.finh = `<div class="fin"><div><div class="co" style="font-size:36px;line-height:42px">Has acabado el ${esc(q[1].toLowerCase())}</div><div class="gris">${s ? (o.quedan - (q[4] ? 0 : 1) > 1 ? 'Te quedan ' + (o.quedan - (q[4] ? 0 : 1)) : 'Es el que te queda') : 'No tienes más en el móvil'}</div></div>${s ? `<button class="gran" style="background:var(--manga);color:var(--n)" data-l="sig">Leer ${esc(s[1].toLowerCase())}</button>` : ''}<button class="gran osc" data-l="sale">Salir</button></div>`;
-  reloj(); $('l').querySelector('input').oninput = (e) => { L.n = +e.target.value; hojas(); };
+  $('l').querySelector('input').oninput = (e) => { L.n = +e.target.value; hojas(); };
   sentido();
 }
 function sentido() {
@@ -745,8 +744,8 @@ function abreLibro(o, i) {
   $('b').className = 'si no ' + LET.fondo;
   $('b').innerHTML = `<div class="bw"><div class="bt" lang="es"></div></div><div class="bf"><span id="bq"></span><span id="bk"></span></div>
 <div class="lc a"><button class="cua" data-b="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq una" id="bc"></div></div><button class="cua" data-b="indice" aria-label="Capítulos">${ico('M4 6h16M4 12h16M4 18h16', 22)}</button><button class="cua co" data-b="letra" aria-label="Letra y fondo" style="font-size:22px">Aa</button></div>
-<span class="reloj f"></span><div class="lc b"><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
-  reloj(); $('b').querySelector('input').onchange = (e) => { let l = e.target.value / 1000 * B.letras, i = 0; while (i < B.caps.length - 1 && l >= B.caps[i][1]) l -= B.caps[i++][1]; B.i = i; B.f = Math.min(.999, l / B.caps[i][1]); capitula(); };
+<div class="lc b"><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
+  $('b').querySelector('input').onchange = (e) => { let l = e.target.value / 1000 * B.letras, i = 0; while (i < B.caps.length - 1 && l >= B.caps[i][1]) l -= B.caps[i++][1]; B.i = i; B.f = Math.min(.999, l / B.caps[i][1]); capitula(); };
   $('b').querySelector('input').oninput = (e) => { $('bk').textContent = Math.round(e.target.value / 10) + ' %'; };
   capitula();
 }
@@ -781,6 +780,8 @@ const BH = {
   mide(b) { LET.tam = Math.max(14, Math.min(30, LET.tam + +b.dataset.v)); compon(); BH.letra(); },
   pon(b) { LET[b.dataset.k] = b.dataset.v; $('b').className = 'si ' + LET.fondo; compon(); BH.letra(); }
 };
+// Letras oscuras en la barra de Android cuando debajo queda papel o blanco
+new MutationObserver(() => { if (B) { const c = LET.fondo !== 'negro' && $('b').classList.contains('no') && !$('b').querySelector('.bp.si'); if (c !== B.barra) P.barra(B.barra = c); } }).observe($('b'), { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
 (() => {
   const b = $('b'); let g = null;
   b.addEventListener('click', (e) => { const x = e.target.closest('[data-b]'); if (x) BH[x.dataset.b](x); else if (e.target.classList.contains('bp') && B && !B.fin) e.target.classList.remove('si'); });
