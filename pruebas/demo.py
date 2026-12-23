@@ -50,7 +50,7 @@ pagina(g,k,_,n){const o=lec(g);o.caps.find((c)=>c[5]===k)[3]=n;cuentaL(o)},leido
 dato(k,v){const [q,...g]=k.split('|');if(q==='saltos')ob(g.join('|')).saltos=v.split(',').map(Number);if(q==='sentido')lec(g.join('|')).sen=v;if(q==='vel')lec(g.join('|')).vels=v.split(',').map(Number)},
 obligar(id,k){const x=E.entrada.find((y)=>y[0]===id);x[2]=k;x[6]='Movies/'+{serie:'Series',anime:'Anime',peli:'Pelis'}[k]+'/'+x[3];manda()},ordenar(l){l=JSON.parse(l);E.entrada=E.entrada.filter((x)=>!l.includes(x[0]));av(l.length+(l.length===1?' archivo ordenado':' archivos ordenados'));manda()},
 buscarSubs(id){setTimeout(()=>subsLista(id,[{u:'1',v:'1080p.WEB-DL.x264'},{u:'2',v:'720p.HDTV',sordos:true},{u:'3',v:'BluRay'}],null),700)},bajarSub(id){setTimeout(()=>subPuesto(null,true),1500)},claveSubs(c){claveLista(c.length>15?null:'Eso no parece la clave: son letras y números seguidos')},
-buscarVersion(){setTimeout(()=>versionLista('1.1','Diccionario en el lector de libros.',null),700)},instalar(){av('En el móvil se descarga y Android te pide confirmar')},
+buscarVersion(){setTimeout(()=>versionLista('1.2','Diccionario en el lector de libros.',null),700)},instalar(){av('En el móvil se descarga y Android te pide confirmar')},
 
 libro(g,_,p,fin){const o=lec(g),i=Math.min(Math.floor(p),o.caps.length-1),f=Math.min(.9999,p-i),t=o.caps.reduce((a,c)=>a+c[1],0),l=o.caps.slice(0,i).reduce((a,c)=>a+c[1],0)+o.caps[i][1]*f,pc=fin?100:Math.min(99,Math.round(l/t*100));Object.assign(o,{i,f,vistos:pc,quedan:100-pc,quedaMs:fin?0:(t-l)/1300*6e4,ult:E.ahora})},
 lista(){margenes(38,24);manda()},portapapeles(){},abierta(k){E.abiertas.push(k)},clave(c){claveLista(/^[0-9a-f]{32}$/i.test(c)?null:'Esa no es: la clave tiene 32 letras y números')},

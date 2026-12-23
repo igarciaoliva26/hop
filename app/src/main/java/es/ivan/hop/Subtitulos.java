@@ -24,25 +24,40 @@ final class Subtitulos {
     private static SharedPreferences ajustes(Context c) { return c.getSharedPreferences("ajustes", Context.MODE_PRIVATE); }
     static String clave(Context c) { return ajustes(c).getString("subdl", ""); }
 
-    static String consulta(Ficha f, String clave) {
+    /** Con el número de TMDB no hay dudas de título, algo que en anime falla mucho. */
+    static String consulta(Ficha f, String clave, String tmdb) {
         try {
-            return API + "api_key=" + clave + "&film_name=" + URLEncoder.encode(f.titulo, "UTF-8") + "&type=" + (f.episodio() ? "tv&season_number=" + f.temporada + "&episode_number=" + f.capitulo : "movie" + (f.anio > 0 ? "&year=" + f.anio : ""))
+            return API + "api_key=" + clave + (tmdb.length() > 0 ? "&tmdb_id=" + tmdb : "&film_name=" + URLEncoder.encode(f.titulo, "UTF-8")) + "&type=" + (f.episodio() ? "tv&season_number=" + f.temporada + "&episode_number=" + f.capitulo : "movie" + (f.anio > 0 && tmdb.length() == 0 ? "&year=" + f.anio : ""))
                     + "&languages=ES&subs_per_page=30&unpack=1&client=custom_integration";
         } catch (java.io.UnsupportedEncodingException e) { throw new IllegalStateException(e); }
     }
 
-    static JSONArray buscar(Context c, Ficha f) throws IOException, JSONException {
-        JSONObject r = new JSONObject(Red.pedir(consulta(f, clave(c)), null, "User-Agent", "Hop", "Accept", "application/json"));
+    static JSONArray buscar(Context c, Ficha f, Datos datos) throws IOException, JSONException {
+        Datos.Entrada e = f.episodio() ? datos.catalogo().get(f.grupo()) : null;
+        Ficha otra = e == null ? null : Anime.otra(f, e.info.temporadas);
+        String tmdb = datos.dato("tmdb|" + f.grupo(), "");
+        JSONArray r = new JSONArray();
+        IOException fallo = null;
+        if (f.tipo.equals(Ficha.ANIME)) try { r = Anime.buscar(f, otra); } catch (IOException x) { fallo = x; } catch (JSONException x) { fallo = null; } // si esa web falla, queda la otra
+        if (clave(c).length() == 0) { if (r.length() == 0 && fallo != null) throw new IOException("sin conexión"); return r; }
+        JSONArray s = subdl(c, f, tmdb);
+        if (s.length() == 0 && otra != null) s = subdl(c, otra, tmdb);
+        for (int i = 0; i < s.length() && r.length() < 12; i++) r.put(s.getJSONObject(i));
+        return r;
+    }
+
+    private static JSONArray subdl(Context c, Ficha f, String tmdb) throws IOException, JSONException {
+        JSONObject r = new JSONObject(Red.pedir(consulta(f, clave(c), tmdb), null, "User-Agent", "Hop", "Accept", "application/json"));
         if (!r.optBoolean("status")) { String e = r.optString("error").toLowerCase(java.util.Locale.ROOT); if (e.contains("key")) throw new IOException("401"); return new JSONArray(); } // también contesta así cuando no conoce el título
-        return ordenar(r, f);
+        return ordenar(r, f, tmdb.length() > 0);
     }
 
     /** Delante los de la misma versión que tu archivo. Cada uno: {u: dirección, v: versión, sordos}. */
-    static JSONArray ordenar(JSONObject r, Ficha f) throws JSONException {
+    static JSONArray ordenar(JSONObject r, Ficha f, boolean seguro) throws JSONException {
         String mio = " " + Nombres.normal(f.ruta.substring(f.ruta.lastIndexOf('/') + 1).replaceFirst("\\.[^.]+$", "")) + " ";
         // Si ninguno de los títulos que ha encontrado se llama así, es que ha entendido otra cosa
         JSONArray t = r.optJSONArray("results"), l = r.optJSONArray("subtitles");
-        boolean es = t == null || t.length() == 0;
+        boolean es = seguro || t == null || t.length() == 0;
         for (int i = 0; !es && i < t.length(); i++) { String a = Nombres.normal(t.getJSONObject(i).optString("name")), b = Nombres.normal(f.titulo); es = a.equals(b) || (" " + a + " ").contains(" " + b + " ") || (" " + b + " ").contains(" " + a + " "); }
         final List<Object[]> o = new ArrayList<Object[]>();
         java.util.Set<String> ya = new java.util.HashSet<String>();
@@ -73,8 +88,10 @@ final class Subtitulos {
 
     /** Baja uno y saca el texto. Puede venir suelto o en un .zip con toda la temporada. */
     static List<Srt.Frase> bajar(String u, Ficha f) throws IOException {
-        if (!u.matches("/subtitle/[\\w./-]+") || u.contains("..")) throw new IOException("dirección rara");
-        byte[] b = Red.leer(BAJAR + u, null, "User-Agent", "Hop");
+        boolean anime = Anime.vale(u);
+        if (!anime && (!u.matches("/subtitle/[\\w./-]+") || u.contains(".."))) throw new IOException("dirección rara");
+        byte[] b = Red.leer(anime ? u : BAJAR + u, null, "User-Agent", "Hop");
+        if (anime) b = Anime.abrir(b);
         if (b.length > 4 && b[0] == 'P' && b[1] == 'K') b = delZip(b, f);
         List<Srt.Frase> l = Srt.leer(Srt.texto(b));
         if (l.size() < 5) throw new IOException("vacío");
@@ -171,7 +188,7 @@ final class Subtitulos {
     static synchronized boolean repasar(Context c, Datos datos, Fuentes fuentes) {
         SharedPreferences a = ajustes(c);
         long ahora = System.currentTimeMillis();
-        if (clave(c).length() == 0 || !a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
+        if (!a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
         int puestos = 0, quedan = 0, sin = 0;
         String error = null;
         for (Ficha f : pendientes(datos.todo())) {
@@ -180,9 +197,10 @@ final class Subtitulos {
             if (antes.equals("no hace falta") || vale(fuentes.subtitulo(f.ruta))) continue;
             if (antes.startsWith("no|") && ahora - Long.parseLong(antes.substring(3)) < 7 * 86400000L) { sin++; continue; }
             if (error != null) { quedan++; continue; }
+            if (clave(c).length() == 0 && !f.tipo.equals(Ficha.ANIME)) continue; // sin clave solo se puede buscar anime
             if (enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
             try {
-                JSONArray l = buscar(c, f);
+                JSONArray l = buscar(c, f, datos);
                 String r = l.length() == 0 ? null : poner(c, f, l, fuentes, referencia(c, f, true));
                 datos.guardarDato("sub|" + f.clave(), r == null ? "no|" + ahora : r);
                 if (r == null) sin++; else puestos++;
@@ -193,7 +211,7 @@ final class Subtitulos {
             } catch (JSONException e) { error = "Respuesta de SubDL que no entiendo"; quedan++; }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
-        a.edit().putString("subs_estado", quedan > 0 ? "Faltan " + quedan + ". " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en SubDL" : "Listo, no falta ninguno").apply();
+        a.edit().putString("subs_estado", quedan > 0 ? "Faltan " + quedan + ". " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en español" : "Listo, no falta ninguno").apply();
         return puestos > 0;
     }
 

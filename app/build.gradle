@@ -10,8 +10,8 @@ android {
         applicationId "es.ivan.hop"
         minSdk 35
         targetSdk 35
-        versionCode 10
-        versionName "1.0"
+        versionCode 11
+        versionName "1.1"
     }
 
     // Clave solo de pruebas. Con ella, lo que compiles se instala encima de la APK ya entregada sin perder el registro.

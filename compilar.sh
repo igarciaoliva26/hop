@@ -7,7 +7,8 @@ J=/usr/lib/android-sdk/platforms/android-23/android.jar; M=app/src/main; B=$(mkt
 mkdir -p "$B/gen" "$B/cls"
 sed "s/<manifest /<manifest package=\"$P\" /" $M/AndroidManifest.xml > "$B/AndroidManifest.xml"
 aapt package -f -M "$B/AndroidManifest.xml" -S $M/res -A $M/assets -I $J -J "$B/gen" -F "$B/a.apk" --min-sdk-version 35 --target-sdk-version 35 --version-code "${2:-1}" --version-name "$V" -0 arsc
-javac -encoding UTF-8 -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath $J -d "$B/cls" $(find $M/java "$B/gen" -name '*.java')
+javac -encoding UTF-8 -nowarn -Xlint:-options -cp app/libs/xz-1.9.jar -source 8 -target 8 -bootclasspath $J -d "$B/cls" $(find $M/java "$B/gen" -name '*.java')
+(cd "$B/cls" && unzip -q "$OLDPWD/app/libs/xz-1.9.jar" 'org/*')
 dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/cls"
 (cd "$B" && zip -q -0 a.apk classes.dex)
 zipalign -f 4 "$B/a.apk" "$B/b.apk"

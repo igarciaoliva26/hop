@@ -105,6 +105,7 @@ final class Catalogo {
         if (r == null) r = l.getJSONObject(0);
 
         JSONObject d = new JSONObject(Red.pedir(TMDB + (serie ? "tv/" : "movie/") + r.getLong("id") + "?language=es-ES&append_to_response=recommendations&api_key=" + clave(), null));
+        datos.guardarDato("tmdb|" + o.grupo, String.valueOf(r.getLong("id")));
         ContentValues v = new ContentValues();
         v.put("sinopsis", texto(d, "overview"));
         StringBuilder g = new StringBuilder();

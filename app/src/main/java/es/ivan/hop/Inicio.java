@@ -419,7 +419,7 @@ public final class Inicio extends Activity {
                 try {
                     Ficha f = datos.buscar(Long.parseLong(id));
                     if (f == null) throw new IOException("404");
-                    r = Subtitulos.buscar(Inicio.this, f).toString();
+                    r = Subtitulos.buscar(Inicio.this, f, datos).toString();
                 } catch (IOException x) { r = "[]"; e = Subtitulos.error(x); }
                 catch (JSONException x) { r = "[]"; e = "Respuesta de SubDL que no entiendo"; }
                 js("subsLista(" + JSONObject.quote(id) + "," + r + "," + (e == null ? "null" : JSONObject.quote(e)) + ")");

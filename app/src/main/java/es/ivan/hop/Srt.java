@@ -49,7 +49,10 @@ final class Srt {
             if (t.length() > 0) r.add(new Frase(ms(m, 1), ms(m, 5), limpio(t)));
         }
         ordenar(r);
-        return r;
+        // Los efectos de los .ass repiten la misma frase a trozos: se junta en una
+        List<Frase> j = new ArrayList<Frase>();
+        for (Frase f : r) { Frase u = null; for (int i = j.size() - 1; i >= Math.max(0, j.size() - 4) && u == null; i--) if (j.get(i).texto.equals(f.texto) && f.de <= j.get(i).a + 60) u = j.get(i); if (u == null) j.add(f); else u.a = Math.max(u.a, f.a); }
+        return j;
     }
 
     static void ordenar(List<Frase> l) { Collections.sort(l, new Comparator<Frase>() { @Override public int compare(Frase x, Frase y) { return Long.compare(x.de, y.de); } }); }

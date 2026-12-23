@@ -1,11 +1,11 @@
-# Hop 1.0
+# Hop 1.1
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
 1. VLC es opcional: solo hace falta para los vídeos que Android no sabe reproducir, casi siempre por el sonido (Dolby o DTS).
-2. Instala `Hop-1.0.apk` y dale permiso para ver vídeos: "Permitir todo".
+2. Instala `Hop-1.1.apk` y dale permiso para ver vídeos: "Permitir todo".
 3. En Ajustes elige una carpeta por categoría, otra de entrada para lo que pases por cable y otra para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
 4. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
 5. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
@@ -16,7 +16,7 @@ App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series
 | --- | --- | --- |
 | Series, anime y pelis | El reproductor de Hop | Exacta. Se guarda cada cinco segundos y las pausas no cuentan |
 | Manga y cómic (.cbz, .zip) y libros (.epub sin protección) | El lector de Hop | Exacta. Se guarda en cada página |
-| Subtítulos en español | SubDL | Con wifi se bajan solos, se recolocan comparándolos con el vídeo y quedan a su lado |
+| Subtítulos en español | AnimeTosho para anime y SubDL para todo | Con wifi se bajan solos, se recolocan comparándolos con el vídeo y quedan a su lado |
 | Capítulos que existen, portadas y sinopsis | TMDB; portadas de manga, AniList | Se guardan en el móvil |
 | Todo lo demás | Hoy > un día > "Apuntar algo de este día" | La que pongas |
 
@@ -43,11 +43,13 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Fuentes.java`, `Orden.java` | Carpetas, reparto de la entrada, copia diaria y "Me falta.txt" |
 | `Lecturas.java`, `Zip.java`, `Comic.java`, `Epub.java` | Manga y libros. Del .epub solo pasa texto e imágenes, sin nada que se pueda ejecutar |
 | `Srt.java`, `Mkv.java`, `Sincro.java`, `Dentro.java` | Leer subtítulos, los que lleva dentro un .mkv y recolocarlos con el sonido o con otro que ya encaje |
-| `Subtitulos.java`, `Repaso.java` | Buscar subtítulos y repaso con wifi aunque no abras la app |
+| `Subtitulos.java`, `Anime.java`, `Repaso.java` | Buscar subtítulos y repaso con wifi aunque no abras la app |
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 1.0 10` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.1 11` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+
+`app/libs/xz-1.9.jar` es XZ for Java, de dominio público.
 
 ## Pendiente
 
