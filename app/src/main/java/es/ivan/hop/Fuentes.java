@@ -56,20 +56,24 @@ final class Fuentes {
     boolean elegirVideo(String cual, Uri carpeta) {
         String id = DocumentsContract.getTreeDocumentId(carpeta);
         if (!id.startsWith("primary:")) return false;
-        cr.takePersistableUriPermission(carpeta, Intent.FLAG_GRANT_READ_URI_PERMISSION); // para poder pasarle los subtítulos al reproductor
+        cr.takePersistableUriPermission(carpeta, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); // para buscar subtítulos y poner los que elijas
         ajustes.edit().putString(cual + "_ruta", "/storage/emulated/0/" + id.substring(8) + "/").putString(cual, carpeta.toString()).apply();
         return true;
     }
 
-    /** Los subtítulos de este vídeo, en su carpeta o en una de subtítulos que haya dentro. Primero los que mejor encajan y los que están en español. */
-    List<Uri> subtitulos(String ruta) {
-        List<Uri> r = new ArrayList<Uri>();
+    private static final String RAIZ = "/storage/emulated/0/", MIO = ".hop.";
+
+    /**
+     * El mejor subtítulo para este vídeo, en su carpeta o en una de subtítulos que haya dentro, o null.
+     * Manda el que hayas puesto tú; luego, los que están en español y los que mejor encajan.
+     */
+    String subtitulo(String ruta) {
         for (String cual : VIDEO) {
             String base = ruta(ctx, cual);
             Uri arbol = carpeta(cual);
             if (base == null || arbol == null || !ruta.startsWith(base)) continue;
             try {
-                List<Archivo> l = hijos(arbol, "primary:" + ruta.substring("/storage/emulated/0/".length(), ruta.lastIndexOf('/')));
+                List<Archivo> l = hijos(arbol, "primary:" + ruta.substring(RAIZ.length(), ruta.lastIndexOf('/')));
                 String dir = ruta.substring(0, ruta.lastIndexOf('/') + 1), nombre = Nombres.normal(ruta.substring(dir.length()).replaceFirst("\\.[^.]+$", ""));
                 int videos = 0;
                 boolean misma = true;
@@ -91,29 +95,50 @@ final class Fuentes {
                 for (java.util.Map.Entry<Archivo, Integer> e : puntos.entrySet()) if (e.getValue() > 0 && (e.getValue() > 1 || mejor == 1)) v.add(e.getKey());
                 Collections.sort(v, new Comparator<Archivo>() {
                     @Override public int compare(Archivo a, Archivo b) {
+                        if (a.nombre.contains(MIO) != b.nombre.contains(MIO)) return a.nombre.contains(MIO) ? -1 : 1;
                         boolean x = Nombres.espanol(a.nombre), y = Nombres.espanol(b.nombre);
                         return x != y ? (x ? -1 : 1) : !puntos.get(a).equals(puntos.get(b)) ? puntos.get(b) - puntos.get(a) : a.nombre.compareTo(b.nombre);
                     }
                 });
-                for (Archivo a : v) r.add(DocumentsContract.buildDocumentUriUsingTree(arbol, a.id));
+                if (!v.isEmpty() && v.get(0).id.startsWith("primary:")) return RAIZ + v.get(0).id.substring(8);
             } catch (IOException e) { continue; } // sin subtítulos también se puede ver
             catch (RuntimeException e) { continue; }
-            break;
+            return null;
         }
-        return r;
-    }
-
-    /** El que has elegido tú para este vídeo, esté donde esté y se llame como se llame. */
-    void elegirSubtitulo(String clave, Uri u) {
-        cr.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        ctx.getSharedPreferences("subtitulos", Context.MODE_PRIVATE).edit().putString(clave, u.toString()).apply();
-    }
-
-    Uri subtituloElegido(String clave) {
-        String s = ctx.getSharedPreferences("subtitulos", Context.MODE_PRIVATE).getString(clave, null);
-        if (s == null) return null;
-        for (UriPermission p : cr.getPersistedUriPermissions()) if (p.getUri().toString().equals(s)) return p.getUri();
         return null;
+    }
+
+    /** Copia el subtítulo que has elegido junto al vídeo y con su nombre. El original y el vídeo no se tocan. Null si ha ido bien. */
+    String ponerSubtitulo(String ruta, Uri origen) {
+        String nombre = null;
+        Cursor c = cr.query(origen, new String[] { Document.COLUMN_DISPLAY_NAME }, null, null, null);
+        if (c != null) { if (c.moveToFirst()) nombre = c.getString(0); c.close(); }
+        if (nombre == null || !Nombres.esSubtitulo(nombre)) return "Eso no es un subtítulo. Valen .srt, .ass, .ssa y .vtt";
+        for (String cual : VIDEO) {
+            String base = ruta(ctx, cual);
+            Uri arbol = carpeta(cual);
+            if (base == null || arbol == null || !ruta.startsWith(base)) continue;
+            try {
+                String padre = "primary:" + ruta.substring(RAIZ.length(), ruta.lastIndexOf('/'));
+                String nuevo = ruta.substring(ruta.lastIndexOf('/') + 1).replaceFirst("\\.[^.]+$", "") + MIO + nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+                InputStream e = cr.openInputStream(origen);
+                if (e == null) return "No puedo leer ese archivo";
+                byte[] b;
+                try { b = Mihon.todo(e); } finally { e.close(); }
+                Uri u = null;
+                for (Archivo a : hijos(arbol, padre)) { // solo se sustituye o se quita uno puesto antes por Hop
+                    if (a.nombre.equals(nuevo)) u = DocumentsContract.buildDocumentUriUsingTree(arbol, a.id);
+                    else if (a.nombre.startsWith(nuevo.substring(0, nuevo.lastIndexOf('.') + 1))) DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(arbol, a.id));
+                }
+                if (u == null) u = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(arbol, padre), "application/octet-stream", nuevo);
+                OutputStream o = u == null ? null : cr.openOutputStream(u, "wt");
+                if (o == null) return "No puedo escribir en la carpeta del vídeo";
+                try { o.write(b); } finally { o.close(); }
+                return null;
+            } catch (IOException e) { return "No se ha podido copiar"; }
+            catch (RuntimeException e) { return "No puedo escribir ahí. Vuelve a elegir la carpeta en Ajustes"; }
+        }
+        return "Elige antes en Ajustes la carpeta donde está este vídeo";
     }
 
     Uri carpeta(String cual) {

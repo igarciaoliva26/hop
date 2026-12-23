@@ -20,6 +20,20 @@ final class Motor {
         return acumulado * 100 >= duracion * 40 ? VISTO : DUDA;
     }
 
+    static final int MINUTO = 0, FINAL = 1, FINAL_RARO = 2, NADA = 3;
+
+    /**
+     * Qué quiere decir lo que devuelve VLC. Al salir a medias da el minuto y la duración, pero al llegar al final
+     * ya ha soltado el vídeo y contesta 0 de 0, igual que si no hubiera podido abrirlo. Los distingue el tiempo que ha pasado.
+     */
+    static int cierre(boolean bien, long posicion, long total, long reloj, long desde, long duracion) {
+        if (posicion < 0) return NADA;
+        if (posicion > 0 || total > 0) return MINUTO;
+        long resto = duracion - desde;
+        if (!bien || duracion <= 0 || reloj * 100 < resto * 40) return NADA;
+        return reloj * 100 < resto * 80 ? FINAL_RARO : FINAL; // más rápido que a 1,25x: se pregunta
+    }
+
     /**
      * Tiempo dedicado de verdad. El reloj cuenta también las pausas y el rato en segundo plano,
      * así que se limita a lo que ha avanzado el vídeo, con margen para rebobinar.

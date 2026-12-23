@@ -3,13 +3,10 @@ package es.ivan.hop;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
-import android.content.ClipData;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Parcelable;
 import android.widget.Toast;
 
 import java.util.ArrayList;
@@ -17,11 +14,9 @@ import java.util.List;
 
 /** Abre un vídeo en el reproductor, espera el resultado, lo apunta y ofrece el siguiente. */
 public final class Ver extends Activity {
-    // Por orden de preferencia: los que devuelven el minuto al cerrar
-    static final String[] REPRODUCTORES = { "dev.anilbeesetti.nextplayer", "com.brouken.player", "is.xyz.mpv", "org.videolan.vlc" };
+    static final String VLC = "org.videolan.vlc";
 
     private long archivo, inicio, desde;
-    private boolean elegir;
 
     static Intent abrir(Context c, long archivo) {
         return new Intent(c, Ver.class).putExtra("archivo", archivo)
@@ -38,7 +33,7 @@ public final class Ver extends Activity {
         } else {
             Intent i = getIntent();
             if (i.hasExtra("leer")) { leer(); finish(); }
-            else { elegir = i.getBooleanExtra("elegir", false); reproducir(i.getLongExtra("archivo", -1)); }
+            else reproducir(i.getLongExtra("archivo", -1));
         }
     }
 
@@ -72,35 +67,16 @@ public final class Ver extends Activity {
                 .putExtra("title", f.titulo + (f.episodio() ? " " + f.etiqueta() : ""))
                 .putExtra("position", (int) desde)
                 .putExtra("from_start", desde == 0)
-                .putExtra("return_result", true);
-        Fuentes fuentes = new Fuentes(this);
-        List<Uri> subs = fuentes.subtitulos(f.ruta);
-        Uri mia = fuentes.subtituloElegido(f.clave());
-        if (mia != null) { subs.remove(mia); subs.add(0, mia); }
-        if (!subs.isEmpty()) {
-            i.putExtra("subs", subs.toArray(new Parcelable[subs.size()]));
-            i.putExtra("subs.enable", new Parcelable[] { subs.get(0) });
-            ClipData c = ClipData.newRawUri("subtítulos", subs.get(0)); // así Android deja leerlos al reproductor
-            for (int n = 1; n < subs.size(); n++) c.addItem(new ClipData.Item(subs.get(n)));
-            i.setClipData(c);
-        }
-        String mio = getSharedPreferences("ajustes", MODE_PRIVATE).getString("reproductor", REPRODUCTORES[0]);
-        List<String> orden = new ArrayList<String>(java.util.Arrays.asList(REPRODUCTORES));
-        orden.remove(mio);
-        orden.add(0, mio);
-        for (String p : orden) {
-            i.setPackage(p);
-            if (i.resolveActivity(getPackageManager()) != null) break;
-            i.setPackage(null);
-        }
-        if (elegir) { i.setPackage(null); i = Intent.createChooser(i, "Abrir con"); } // el resultado del reproductor también llega por aquí
+                .setPackage(VLC);
+        String sub = new Fuentes(this).subtitulo(f.ruta);
+        if (sub != null) i.putExtra("subtitles_location", sub);
         inicio = System.currentTimeMillis();
         try {
             startActivityForResult(i, 1);
         } catch (ActivityNotFoundException e) {
-            fin("Instala Next Player para ver los vídeos");
+            fin("Falta instalar VLC. Está en F-Droid");
         } catch (SecurityException e) {
-            fin("El reproductor no puede abrir este vídeo");
+            fin("VLC no puede abrir este vídeo");
         }
     }
 
@@ -111,20 +87,20 @@ public final class Ver extends Activity {
         long duro = Math.max(0, System.currentTimeMillis() - inicio);
         if (f == null) { finish(); return; }
 
-        // Next Player, Just Player y mpv dan "position" en milisegundos; VLC, "extra_position"
-        long pos = numero(d, "position", numero(d, "extra_position", -1));
-        long dur = numero(d, "duration", numero(d, "extra_duration", -1));
-        boolean terminado = d != null && "playback_completion".equals(d.getStringExtra("end_by"));
-        if (pos < 0 && !terminado) {
-            fin(duro > 60000 ? "El reproductor no ha dicho por dónde ibas" : null);
+        long pos = numero(d, "extra_position", -1), dur = numero(d, "extra_duration", -1);
+        int cierre = Motor.cierre(resultado == RESULT_OK, pos, dur, duro, desde, f.duracion);
+        if (cierre == Motor.NADA) { // no se toca lo que hubiera apuntado
+            fin(duro > 60000 ? "VLC no ha dicho por dónde ibas" : resultado > RESULT_FIRST_USER ? "VLC no ha podido abrirlo" : null);
             return;
         }
+        boolean terminado = cierre != Motor.MINUTO;
         if (dur > 0) f.duracion = dur;
         f.posicion = terminado ? f.duracion : pos;
         duro = Motor.dedicado(duro, desde, f.posicion);
         f.acumulado += duro;
         f.ultima = System.currentTimeMillis();
         int juicio = Motor.juzgar(f.posicion, f.duracion, f.acumulado, terminado, getSharedPreferences("ajustes", MODE_PRIVATE).getInt("umbral", 88));
+        if (cierre == Motor.FINAL_RARO) juicio = Motor.DUDA;
         if (juicio == Motor.VISTO) { f.visto = true; f.posicion = 0; f.acumulado = 0; }
         datos.guardar(f);
         if (duro >= 30000) datos.actividad(f.tipo, f.titulo, f.episodio() ? f.etiqueta() : "", inicio, duro, "video", String.valueOf(inicio));

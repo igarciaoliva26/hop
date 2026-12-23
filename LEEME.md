@@ -1,11 +1,11 @@
-# Hop 0.7
+# Hop 0.8
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga y cómic: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. Instala Next Player y Mihon.
-2. Instala `Hop-0.7.apk` y dale permiso para ver vídeos: "Permitir todo".
+1. Instala VLC y Mihon. Abre VLC una vez y dale acceso a todos los archivos.
+2. Instala `Hop-0.8.apk` y dale permiso para ver vídeos: "Permitir todo".
 3. En Ajustes elige una carpeta por categoría, la carpeta de almacenamiento de Mihon (dentro tiene `autobackup`) y una carpeta para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
 4. En Ajustes > Clave de TMDB, sigue los pasos para la clave gratuita de TMDB.
 5. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
@@ -14,7 +14,7 @@ App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series
 
 | Qué | Fuente | Precisión |
 | --- | --- | --- |
-| Series, anime y pelis | Next Player devuelve el minuto al cerrar | Exacta si abres el vídeo desde esta app o el widget |
+| Series, anime y pelis | VLC devuelve el minuto al cerrar | Exacta si abres el vídeo desde esta app o el widget |
 | Manga y cómic | Copia automática de Mihon, cada 12 horas | Capítulo y tiempo exactos, con hasta 12 horas de retraso |
 | Capítulos que existen, portadas y sinopsis | TMDB; portadas de manga, AniList | Se guardan en el móvil |
 | Todo lo demás | Hoy > un día > "Apuntar algo de este día" | La que pongas |
@@ -41,7 +41,7 @@ A internet solo salen los títulos, para buscarlos en TMDB y AniList. Horas e hi
 | `Fuentes.java` | Lee Mihon, hace la copia diaria y escribe "Me falta.txt" |
 | `Nombres.java`, `Motor.java`, `Peticion.java`, `Mihon.java` | Entender archivos, decidir qué toca, entender frases y copias de Mihon |
 
-Compilar: `./compilar.sh 0.7 7` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 0.8 8` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 ## Pendiente
 

@@ -234,13 +234,9 @@ public final class Inicio extends Activity {
                 .put("error", a.getString("catalogo_error", "")).put("mihon", fuentes.estado(Fuentes.MIHON)).put("copias", fuentes.estado(Fuentes.COPIAS))
                 .put("hayCopias", fuentes.carpeta(Fuentes.COPIAS) != null).put("version", version());
         for (int i = 0; i < 3; i++) { String r = Fuentes.ruta(this, CUALES[i]); aj.put(CUALES[i], r == null ? "" : r.replace("/storage/emulated/0/", "").replaceFirst("/$", "")); }
-        JSONArray rep = new JSONArray();
-        String[] nombres = { "Next Player", "Just Player", "mpv", "VLC" };
-        String mio = a.getString("reproductor", Ver.REPRODUCTORES[0]);
-        for (int i = 0; i < nombres.length; i++) if (instalada(Ver.REPRODUCTORES[i])) rep.put(new JSONArray().put(Ver.REPRODUCTORES[i]).put(nombres[i]).put(Ver.REPRODUCTORES[i].equals(mio)));
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
-                .put("obras", obras).put("lecturas", lecturas).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("reproductores", rep));
+                .put("obras", obras).put("lecturas", lecturas).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
     }
 
     private static boolean tiene(Obra o, int[] x) { for (Ficha f : o.caps) if (f.temporada == x[0] && f.capitulo == x[1]) return true; return false; }
@@ -263,12 +259,10 @@ public final class Inicio extends Activity {
     public final class Puente {
         @JavascriptInterface public void lista() { hacer(new Runnable() { @Override public void run() { lista = true; margenes(); cargar(); } }); }
         @JavascriptInterface public void ver(final String id) { hacer(new Runnable() { @Override public void run() { startActivity(Ver.abrir(Inicio.this, Long.parseLong(id))); } }); }
-        @JavascriptInterface public void verCon(final String id) { hacer(new Runnable() { @Override public void run() { startActivity(Ver.abrir(Inicio.this, Long.parseLong(id)).putExtra("elegir", true)); } }); }
         @JavascriptInterface public void subtitulo(final String id) {
             hacer(new Runnable() { @Override public void run() {
                 subDe = id;
-                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), SUBTITULO); }
+                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), SUBTITULO); }
                 catch (ActivityNotFoundException e) { avisar("Falta la app Archivos de Android"); }
             } });
         }
@@ -310,7 +304,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void ajuste(final String k, final String v) {
             cambiar(new Runnable() { @Override public void run() {
                 SharedPreferences.Editor e = getSharedPreferences("ajustes", MODE_PRIVATE).edit();
-                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo")) e.putBoolean(k, v.equals("1")); else if (k.equals("reproductor")) e.putString(k, v);
+                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo")) e.putBoolean(k, v.equals("1"));
                 e.apply();
             } });
         }
@@ -371,10 +365,15 @@ public final class Inicio extends Activity {
         if (que == BORRAR) { cargar(); return; }
         if (d == null || d.getData() == null) return;
         if (que == SUBTITULO) {
-            Ficha f = subDe == null ? null : datos.buscar(Long.parseLong(subDe));
-            if (f == null) { avisar("Vuelve a elegirlo"); return; } // Android cerró la app mientras elegías
-            try { fuentes.elegirSubtitulo(f.clave(), d.getData()); avisar("Subtítulo puesto en " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "")); }
-            catch (SecurityException e) { avisar("Android no deja usar ese archivo"); }
+            final String id = subDe;
+            final Uri u = d.getData();
+            if (id == null) { avisar("Vuelve a elegirlo"); return; } // Android cerró la app mientras elegías
+            fondo.execute(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id));
+                String e = f == null ? "Ese vídeo ya no está" : fuentes.ponerSubtitulo(f.ruta, u);
+                final String m = e != null ? e : "Subtítulo puesto en " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "");
+                hacer(new Runnable() { @Override public void run() { avisar(m); } });
+            } });
             return;
         }
         if (que == RESTAURAR) { restaurar(d.getData()); return; }

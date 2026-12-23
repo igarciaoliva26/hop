@@ -171,6 +171,10 @@ public final class Pruebas {
         for (Object[] x : sub) igual(x[4], Nombres.encaja((String) x[0], (String) x[1], (Boolean) x[2], (Boolean) x[3]), x[1] + " para " + x[0] + (((Boolean) x[2]) ? ", único" : ""));
         igual("true true false", Nombres.espanol("Dark.es.srt") + " " + Nombres.espanol("2_Spanish.srt") + " " + Nombres.espanol("Dark.en.srt"), "español primero");
         igual("true true false", Nombres.carpetaDeSubtitulos("Subs") + " " + Nombres.carpetaDeSubtitulos("Subtítulos") + " " + Nombres.carpetaDeSubtitulos("Suburra"), "carpetas de subtítulos");
+        long h = 45 * 60000L; // VLC: qué ha pasado al cerrar
+        igual("0 0 3 1 1 2 3 3 3", Motor.cierre(true, 26 * 60000L, h, 26 * 60000L, 0, h) + " " + Motor.cierre(true, 0, h, 5000, 0, h) + " " + Motor.cierre(true, 0, 0, 3000, 0, h)
+                + " " + Motor.cierre(true, 0, 0, h, 0, h) + " " + Motor.cierre(true, 0, 0, 19 * 60000L, 26 * 60000L, h) + " " + Motor.cierre(true, 0, 0, h / 2, 0, h)
+                + " " + Motor.cierre(false, 0, 0, h, 0, h) + " " + Motor.cierre(true, -1, -1, h, 0, h) + " " + Motor.cierre(true, 0, 0, h, 0, 0), "a medias, al principio, no abre, final, final desde la mitad, muy rápido, error, sin respuesta, sin duración");
         // ---- 0.5: copia antes de actualizar
         java.io.File dir = java.nio.file.Files.createTempDirectory("hop").toFile(), db = new java.io.File(dir, "historial.db"), cop = new java.io.File(dir, "antes");
         for (int ver = 4; ver <= 11; ver++) {
