@@ -1,0 +1,85 @@
+package es.ivan.hop;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Subtítulos de texto: lee .srt, .vtt, .ass y .ssa, los mueve y los guarda como .srt. */
+final class Srt {
+    private Srt() { }
+
+    static final class Frase {
+        long de, a; String texto;
+        Frase(long de, long a, String texto) { this.de = de; this.a = a; this.texto = texto; }
+    }
+
+    private static final Pattern TIEMPOS = Pattern.compile("(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{1,2})[.,](\\d{1,3})\\s*-->\\s*(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{1,2})[.,](\\d{1,3})");
+
+    /** Muchos subtítulos en español antiguos no vienen en UTF-8. */
+    static String texto(byte[] b) {
+        if (b.length > 2 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xfe) return new String(b, 2, b.length - 2, Charset.forName("UTF-16LE"));
+        if (b.length > 2 && (b[0] & 0xff) == 0xfe && (b[1] & 0xff) == 0xff) return new String(b, 2, b.length - 2, Charset.forName("UTF-16BE"));
+        try { return Charset.forName("UTF-8").newDecoder().decode(ByteBuffer.wrap(b)).toString().replace("\ufeff", ""); }
+        catch (CharacterCodingException e) { return new String(b, Charset.forName("windows-1252")); }
+    }
+
+    static List<Frase> leer(String s) {
+        List<Frase> r = new ArrayList<Frase>();
+        if (s.contains("[Events]")) {
+            String[] campos = {};
+            for (String l : s.split("\\r?\\n")) {
+                if (l.startsWith("Format:") && s.indexOf(l) > s.indexOf("[Events]")) campos = l.substring(7).toLowerCase(java.util.Locale.ROOT).replace(" ", "").split(",");
+                if (!l.startsWith("Dialogue:") || campos.length == 0) continue;
+                String[] c = l.substring(9).trim().split(",", campos.length);
+                long a = -1, b = -1; String t = "";
+                for (int i = 0; i < c.length; i++) { if (campos[i].equals("start")) a = ass(c[i]); else if (campos[i].equals("end")) b = ass(c[i]); else if (campos[i].equals("text")) t = limpioAss(c[i]); }
+                if (a >= 0 && b > a && t.length() > 0) r.add(new Frase(a, b, t));
+            }
+        } else for (String bloque : s.replace("\r", "").split("\\n[ \\t]*\\n+")) {
+            Matcher m = TIEMPOS.matcher(bloque);
+            if (!m.find()) continue;
+            int fin = bloque.indexOf('\n', m.end());
+            String t = fin < 0 ? "" : bloque.substring(fin + 1).trim();
+            if (t.length() > 0) r.add(new Frase(ms(m, 1), ms(m, 5), limpio(t)));
+        }
+        ordenar(r);
+        return r;
+    }
+
+    static void ordenar(List<Frase> l) { Collections.sort(l, new Comparator<Frase>() { @Override public int compare(Frase x, Frase y) { return Long.compare(x.de, y.de); } }); }
+
+    private static long ms(Matcher m, int i) {
+        String f = (m.group(i + 3) + "00").substring(0, 3);
+        return (m.group(i) == null ? 0 : Long.parseLong(m.group(i)) * 3600000) + Long.parseLong(m.group(i + 1)) * 60000 + Long.parseLong(m.group(i + 2)) * 1000 + Long.parseLong(f);
+    }
+
+    private static long ass(String s) {
+        Matcher m = Pattern.compile("(\\d+):(\\d+):(\\d+)[.,](\\d{1,3})").matcher(s);
+        return m.find() ? Long.parseLong(m.group(1)) * 3600000 + Long.parseLong(m.group(2)) * 60000 + Long.parseLong(m.group(3)) * 1000 + Long.parseLong((m.group(4) + "00").substring(0, 3)) : -1;
+    }
+
+    /** Se queda solo la cursiva. */
+    static String limpio(String t) { return t.replaceAll("\\{[^}]*\\}", "").replaceAll("(?i)<(?!/?i>)[^>]*>", "").replace("&nbsp;", " ").replace("&lrm;", "").trim(); }
+    static String limpioAss(String t) { return t.matches(".*\\{[^}]*\\\\p[1-9].*") ? "" : t.replaceAll("\\{[^}]*\\\\i1[^}]*\\}", "<i>").replaceAll("\\{[^}]*\\\\i0[^}]*\\}", "</i>").replaceAll("\\{[^}]*\\}", "").replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " ").trim(); }
+
+    static String escribir(List<Frase> l) {
+        StringBuilder s = new StringBuilder();
+        int n = 0;
+        for (Frase f : l) if (f.a > 0) s.append(++n).append('\n').append(hora(Math.max(0, f.de))).append(" --> ").append(hora(f.a)).append('\n').append(f.texto).append("\n\n");
+        return s.toString();
+    }
+
+    private static String hora(long t) { return String.format(java.util.Locale.ROOT, "%02d:%02d:%02d,%03d", t / 3600000, t / 60000 % 60, t / 1000 % 60, t % 1000); }
+
+    static List<Frase> mover(List<Frase> l, double escala, long ms) {
+        List<Frase> r = new ArrayList<Frase>();
+        for (Frase f : l) r.add(new Frase(Math.round(f.de * escala) + ms, Math.round(f.a * escala) + ms, f.texto));
+        return r;
+    }
+}

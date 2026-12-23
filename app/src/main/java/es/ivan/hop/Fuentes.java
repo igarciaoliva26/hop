@@ -145,6 +145,18 @@ final class Fuentes {
         return "Elige antes en Ajustes la carpeta donde está este vídeo";
     }
 
+    /** Un archivo que está dentro de tus carpetas de vídeo, por su ruta. */
+    byte[] leer(String ruta) throws IOException {
+        for (String cual : VIDEO) {
+            String b = ruta(ctx, cual);
+            Uri arbol = carpeta(cual);
+            if (b == null || arbol == null || !ruta.startsWith(b)) continue;
+            InputStream e = cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(arbol, "primary:" + ruta.substring(RAIZ.length())));
+            if (e != null) try { return Zip.todo(e); } finally { e.close(); }
+        }
+        throw new IOException("no está en tus carpetas");
+    }
+
     /** Si se puede dejar un subtítulo junto a este vídeo: está dentro de una de tus carpetas. */
     boolean alcanza(String ruta) {
         for (String cual : VIDEO) { String b = ruta(ctx, cual); if (b != null && ruta.startsWith(b) && carpeta(cual) != null) return true; }

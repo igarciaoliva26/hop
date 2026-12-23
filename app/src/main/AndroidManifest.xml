@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-<!-- Portadas y datos (TMDB y AniList), subtítulos (OpenSubtitles) y versiones nuevas (GitHub). Tu historial no sale del móvil. -->
+<!-- Portadas y datos (TMDB y AniList), subtítulos (SubDL) y versiones nuevas (GitHub). Tu historial no sale del móvil. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Para descargar solo con wifi y retomar el repaso al reiniciar el móvil. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -32,6 +32,7 @@
             android:name="es.ivan.hop.Inicio"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="stateHidden|adjustResize">
             <intent-filter>
@@ -40,7 +41,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Puente invisible: abre el reproductor, espera a que lo cierres y apunta el minuto. -->
+        <!-- Puente invisible para lo que Android no sabe reproducir: abre VLC, espera a que lo cierres y apunta el minuto. -->
         <activity
             android:name="es.ivan.hop.Ver"
             android:exported="false"

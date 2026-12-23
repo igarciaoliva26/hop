@@ -12,7 +12,7 @@ with sync_playwright() as p:
         if not c: er.append('FALLA '+q)
     w=g.wait_for_timeout
     f.click('[aria-label="Seguir con Dark"]'); w(600); foto()
-    ok(f.evaluate('innerWidth')==873,'apaisado'); f.click('[data-j=panel]'); w(350); foto(); f.click('[data-v="1.5"]'); ok(f.evaluate('V.vel')==1.5,'vel'); f.evaluate('atras()')
+    ok(f.evaluate('innerWidth')==873,'apaisado'); f.click('[data-j=panel]'); w(350); foto(); f.click('[data-j=ajusta]'); w(200); f.click('[data-j=solo]'); w(1900); g.screenshot(path='/tmp/raj.png'); ok('-4,0 s' in f.inner_text('.jx'),'recolocar'); f.click('[data-j=listo]'); f.evaluate('mandos(true)'); w(250); f.click('[data-j=panel]'); w(250); f.click('[data-v="1.5"]'); ok(f.evaluate('V.vel')==1.5,'vel'); f.evaluate('atras()')
     f.evaluate('a(V.dur-40000)'); w(4200); foto(); ok(f.is_visible('.jn [data-j=sig]'),'botón siguiente')
     HR="/^\\d+:\\d\\d$/.test(document.querySelector('%s .reloj').textContent)"; ok(f.evaluate(HR%'#j') and not f.is_visible('#j .reloj'),'vídeo: hora solo con los mandos'); f.evaluate('mandos(true)'); w(250); ok(f.is_visible('#j .reloj'),'vídeo: hora con los mandos')
     f.click('.jn [data-j=sig]'); w(500); ok(f.evaluate('V.x[2]')==4,'pasa al 4'); ok(f.evaluate("S.obras[0].caps[2][5]")==1,'3 visto'); f.evaluate('a(V.dur-300)'); w(1500); foto(); ok(f.evaluate("V.fin&&S.obras[0].caps[3][5]===1"),'fin visto')

@@ -67,7 +67,9 @@ public final class Inicio extends Activity {
     private Catalogo catalogo;
     private Lecturas lecturas;
     private final Map<String, String> obliga = new java.util.concurrent.ConcurrentHashMap<String, String>(); // categorías cambiadas a mano en Ordenar
-    private String abre;      // lo que hay que abrir en el lector al arrancar desde el widget
+    private String abre;      // lo que hay que abrir al arrancar desde el widget: un vídeo o algo de leer
+    private Reproductor rep;
+    private FrameLayout raiz;
     private String[] version; // la que se ha encontrado en GitHub
     private volatile Datos.Foto foto;
     private volatile JSONArray llegado = new JSONArray(); // se mira al abrir la app, no con cada toque
@@ -83,7 +85,7 @@ public final class Inicio extends Activity {
         catalogo = new Catalogo(this);
         lecturas = new Lecturas(this, fuentes);
         Repaso.programar(this);
-        if (b == null) abre = getIntent().getStringExtra("leer");
+        if (b == null) abre = pide(getIntent());
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.fondo));
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
@@ -99,7 +101,8 @@ public final class Inicio extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest r) { return servir(r.getUrl().toString()); }
             @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; } // la página no navega a ningún sitio
         });
-        FrameLayout raiz = new FrameLayout(this);
+        raiz = new FrameLayout(this);
+        rep = new Reproductor(this, raiz, new Reproductor.Pagina() { @Override public void js(String s) { Inicio.this.js(s); } });
         // La página llega hasta los bordes, por debajo de las barras de Android. Solo se encoge con el teclado
         raiz.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
@@ -122,13 +125,17 @@ public final class Inicio extends Activity {
 
     /** En puntos de la página, que mide siempre 393 de ancho. */
     private void margenes() {
+        if (rep.abierto()) return; // tumbado, las barras están escondidas
         int ancho = getResources().getDisplayMetrics().widthPixels;
         if (lista) js("margenes(" + Math.round(arriba * 393f / ancho) + "," + Math.round(abajo * 393f / ancho) + ")");
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.hasExtra("leer")) abre = i.getStringExtra("leer"); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); abre = pide(i); }
+    private static String pide(Intent i) { return i.hasExtra("leer") ? "abreDe(" + JSONObject.quote(i.getStringExtra("leer")) + ")" : i.hasExtra("ver") ? "abreVer(" + i.getLongExtra("ver", -1) + ")" : null; }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (rep.abierto()) rep.girado(); }
+    @Override protected void onPause() { if (rep.abierto()) { rep.pausa(); js("motorPausa()"); } super.onPause(); }
     @Override protected void onResume() { super.onResume(); if (lista) cargar(); }
-    @Override protected void onDestroy() { fondo.shutdown(); red.shutdownNow(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
     @Override public void onBackPressed() {
@@ -181,7 +188,7 @@ public final class Inicio extends Activity {
                 fuentes.actualizar();
                 llegar();
                 mandar();
-                if (abre != null) { js("abreDe(" + JSONObject.quote(abre) + ")"); abre = null; }
+                if (abre != null) { js(abre); abre = null; }
                 lista();
                 Widget.actualizar(Inicio.this);
                 if (!red.isShutdown()) red.execute(new Runnable() { @Override public void run() {
@@ -222,6 +229,8 @@ public final class Inicio extends Activity {
             for (long[] h : o.temporadasHechas) t.put(new JSONArray().put(h[0]).put(h[1]));
             j.put("temps", t);
             JSONArray c = new JSONArray();
+            String sal = datos.dato("saltos|" + o.grupo, "");
+            j.put("saltos", new JSONArray("[" + sal + "]"));
             for (Ficha f : o.caps) c.put(new JSONArray().put(f.archivo).put(f.temporada).put(f.capitulo).put(f.duracion).put(f.posicion).put(f.visto ? 1 : 0).put(f.ultima).put(f.bytes));
             for (int[] f : o.faltan) if (!tiene(o, f)) c.put(new JSONArray().put(-1).put(f[0]).put(f[1]).put(0).put(0).put(0).put(0).put(0));
             obras.put(j.put("caps", c));
@@ -252,7 +261,7 @@ public final class Inicio extends Activity {
         }
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
-                .put("error", a.getString("catalogo_error", "")).put("manga", fuentes.camino(Fuentes.MANGA)).put("libro", fuentes.camino(Fuentes.LIBRO)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.lista(this)).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estado(Fuentes.COPIAS))
+                .put("error", a.getString("catalogo_error", "")).put("manga", fuentes.camino(Fuentes.MANGA)).put("libro", fuentes.camino(Fuentes.LIBRO)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estado(Fuentes.COPIAS))
                 .put("hayCopias", fuentes.carpeta(Fuentes.COPIAS) != null).put("version", version());
         for (int i = 0; i < 3; i++) { String r = Fuentes.ruta(this, CUALES[i]); aj.put(CUALES[i], r == null ? "" : r.replace("/storage/emulated/0/", "").replaceFirst("/$", "")); }
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
@@ -293,6 +302,19 @@ public final class Inicio extends Activity {
         if (Catalogo.imagen(this, "fondos", g).exists()) j.put("fondo", "fondos/" + Catalogo.nombre(g) + ".jpg");
     }
 
+    private int umbral() { return getSharedPreferences("ajustes", MODE_PRIVATE).getInt("umbral", 88); }
+
+    /** Vídeo: tumbado y sin barras, con la página transparente encima. Lector: de pie, sin que se apague. */
+    @SuppressWarnings("deprecation") private void ponerPantalla(String modo) {
+        boolean video = modo.equals("video");
+        if (modo.length() > 0) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setRequestedOrientation(video ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        getWindow().getDecorView().setSystemUiVisibility(video ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0);
+        web.setBackgroundColor(video ? 0 : getColor(R.color.fondo));
+        raiz.setBackgroundColor(video ? 0xFF000000 : getColor(R.color.fondo));
+    }
+
     private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     private boolean instalada(String p) { try { getPackageManager().getPackageInfo(p, 0); return true; } catch (PackageManager.NameNotFoundException e) { return false; } }
 
@@ -314,11 +336,7 @@ public final class Inicio extends Activity {
             } });
         }
         // ---- Lectores
-        @JavascriptInterface public void pantalla(final String modo) {
-            hacer(new Runnable() { @Override public void run() {
-                if (modo.length() > 0) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else { getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); barra(false); }
-            } });
-        }
+        @JavascriptInterface public void pantalla(final String modo) { hacer(new Runnable() { @Override public void run() { ponerPantalla(modo); } }); }
         /** Hora y batería en oscuro cuando debajo hay papel o blanco. */
         @SuppressWarnings("deprecation") @JavascriptInterface public void barra(final boolean oscura) {
             hacer(new Runnable() { @Override public void run() {
@@ -333,8 +351,50 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void libro(final String g, final String titulo, final double pos, final boolean acabado) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, "libro", titulo, pos, acabado, 0); } }); }
         /** El rato que llevas leyendo: se guarda en cada página, así que no se pierde aunque Android cierre la app. */
         @JavascriptInterface public void leyendo(final String k, final String titulo, final String detalle, final String inicio, final int ms) { fondo.execute(new Runnable() { @Override public void run() { datos.actividad(k, titulo, detalle, Long.parseLong(inicio), ms, "lectura", inicio); } }); }
-        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
+        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
         @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
+
+        // ---- Reproductor
+        /** Vacío si Android puede con este vídeo; si no, qué le falta. */
+        @JavascriptInterface public String puede(String id) { String p = Dentro.pega(Inicio.this, Long.parseLong(id)); return p == null ? "" : p; }
+        @JavascriptInterface public String volumen() { return String.valueOf(rep.volumen()); }
+        @JavascriptInterface public void abrirVideo(final String id, final int ms) {
+            fondo.execute(new Runnable() { @Override public void run() {
+                final Ficha f = datos.buscar(Long.parseLong(id));
+                hacer(new Runnable() { @Override public void run() { if (f == null) js("motorFallo('Ese vídeo ya no está en el móvil')"); else rep.abrir(f, ms, umbral()); } });
+            } });
+        }
+        @JavascriptInterface public void motor(final String que, final String v) { hacer(new Runnable() { @Override public void run() { rep.mandar(que, v); } }); }
+        @JavascriptInterface public void cerrarVideo() { hacer(new Runnable() { @Override public void run() { rep.cerrar(umbral()); fondo.execute(new Runnable() { @Override public void run() { mandar(); Widget.actualizar(Inicio.this); } }); } }); }
+        /** Qué subtítulos hay para este vídeo y cuál conviene poner. */
+        @JavascriptInterface public void subsDe(final String id) { new Thread() { @Override public void run() { subsHay(Long.parseLong(id)); } }.start(); }
+        @JavascriptInterface public void frases(final String id, final String cual) {
+            new Thread() { @Override public void run() {
+                JSONArray r = new JSONArray();
+                for (Srt.Frase f : frasesDe(Long.parseLong(id), cual)) r.put(new JSONArray().put(f.de).put(f.a).put(f.texto));
+                js("frasesListas(" + JSONObject.quote(id) + "," + JSONObject.quote(cual) + "," + r + ")");
+            } }.start();
+        }
+        /** Compara con los otros subtítulos del vídeo o con su sonido. */
+        @JavascriptInterface public void recolocar(final String id, final String cual) {
+            new Thread() { @Override public void run() {
+                long n = Long.parseLong(id);
+                boolean[] ref = null;
+                for (Mkv.Pista p : Dentro.pistas(Inicio.this, n, true)) if (ref == null && p.deTexto() && !p.forzados && p.frases.size() > 40 && !cual.equals("m" + p.numero)) ref = Sincro.habla(p.frases);
+                Sincro.Ajuste a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual));
+                if (a == null) { ref = Dentro.oir(Inicio.this, n); a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual)); }
+                js("recolocado(" + JSONObject.quote(id) + "," + (a == null ? "null,0" : a.escala + "," + a.ms) + ")");
+            } }.start();
+        }
+        /** Deja el subtítulo ya colocado junto al vídeo, para que la próxima vez salga bien. */
+        @JavascriptInterface public void guardarAjuste(final String id, final String cual, final double escala, final int ms) {
+            fondo.execute(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id));
+                if (f == null) return;
+                try { Subtitulos.guardar(fuentes, f, Srt.mover(frasesDe(f.archivo, cual), escala, ms)); datos.guardarDato("sub|" + f.clave(), "encaja"); }
+                catch (final IOException e) { hacer(new Runnable() { @Override public void run() { avisar(e.getMessage()); } }); }
+            } });
+        }
 
         // ---- Ordenar lo que llega por cable
         @JavascriptInterface public void obligar(final String id, final String k) { obliga.put(id, k); cambiar(new Runnable() { @Override public void run() { llegar(); } }); }
@@ -361,25 +421,27 @@ public final class Inicio extends Activity {
                     if (f == null) throw new IOException("404");
                     r = Subtitulos.buscar(Inicio.this, f).toString();
                 } catch (IOException x) { r = "[]"; e = Subtitulos.error(x); }
-                catch (JSONException x) { r = "[]"; e = "Respuesta de OpenSubtitles que no entiendo"; }
+                catch (JSONException x) { r = "[]"; e = "Respuesta de SubDL que no entiendo"; }
                 js("subsLista(" + JSONObject.quote(id) + "," + r + "," + (e == null ? "null" : JSONObject.quote(e)) + ")");
             } });
         }
         @JavascriptInterface public void bajarSub(final String id, final String sub) {
             red.execute(new Runnable() { @Override public void run() {
-                String e;
+                String e = null, como = null;
                 try {
                     Ficha f = datos.buscar(Long.parseLong(id));
-                    e = f == null ? "Ese vídeo ya no está" : fuentes.ponerSubtitulo(f.ruta, Subtitulos.bajar(Inicio.this, Long.parseLong(sub)), "srt");
-                    if (e == null) datos.guardarDato("sub|" + f.clave(), "elegido");
+                    if (f == null) e = "Ese vídeo ya no está";
+                    else if (!fuentes.alcanza(f.ruta)) e = "Elige antes en Ajustes la carpeta donde está este vídeo";
+                    else { como = Subtitulos.elegido(Inicio.this, f, sub, fuentes, datos); if (como == null) e = "Ese archivo no trae subtítulos que se puedan leer"; }
                 } catch (IOException x) { e = Subtitulos.error(x); }
-                catch (JSONException x) { e = "Respuesta de OpenSubtitles que no entiendo"; }
-                js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
+                catch (JSONException x) { e = "Respuesta de SubDL que no entiendo"; }
+                js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + "," + "encaja".equals(como) + ")");
+                if (e == null) cambiar(new Runnable() { @Override public void run() { } });
             } });
         }
-        @JavascriptInterface public void claveSubs(final String clave, final String usuario, final String pase) {
+        @JavascriptInterface public void claveSubs(final String clave) {
             red.execute(new Runnable() { @Override public void run() {
-                String e = Subtitulos.comprobar(Inicio.this, clave.trim(), usuario.trim(), pase);
+                String e = Subtitulos.comprobar(Inicio.this, clave.trim());
                 js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
                 if (e == null) hacer(new Runnable() { @Override public void run() { cargar(); } });
             } });
@@ -405,7 +467,7 @@ public final class Inicio extends Activity {
         }
 
         @JavascriptInterface public void marcar(final String grupo, final int t, final int c, final boolean visto) {
-            cambiar(new Runnable() { @Override public void run() { Ficha f = ficha(grupo, t, c); if (f != null) datos.marcar(f, visto); } });
+            cambiar(new Runnable() { @Override public void run() { final Ficha f = ficha(grupo, t, c); if (f == null) return; if (visto) hacer(new Runnable() { @Override public void run() { rep.visto(f.clave()); } }); datos.marcar(f, visto); } });
         }
         @JavascriptInterface public void anteriores(final String grupo, final int t, final int c) {
             cambiar(new Runnable() { @Override public void run() { Ficha f = ficha(grupo, t, c); if (f != null) datos.marcarAnteriores(f); } });
@@ -464,7 +526,7 @@ public final class Inicio extends Activity {
                 if (e == null) cargar();
             } });
         }
-        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://www.opensubtitles.com/consumers" : "https://www.themoviedb.org/signup"))); } }); }
+        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://subdl.com/panel/api" : "https://www.themoviedb.org/signup"))); } }); }
         @JavascriptInterface public void portapapeles(final String s) {
             hacer(new Runnable() { @Override public void run() { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("texto", s)); } });
         }
@@ -489,6 +551,36 @@ public final class Inicio extends Activity {
         }
     }
 
+    private void subsHay(long id) {
+        Ficha f = datos.buscar(id);
+        if (f == null) return;
+        JSONArray r = new JSONArray();
+        String pon = "", suelto = fuentes.subtitulo(f.ruta), espanol = "";
+        boolean oido = false; // la primera pista de audio es la que suena
+        try {
+            if (suelto != null) { boolean v = Subtitulos.vale(suelto); r.put(new JSONArray().put("x").put(v ? "Español" : "Archivo")); if (v) espanol = "x"; }
+            boolean primera = true;
+            for (Mkv.Pista p : Dentro.pistas(this, id, false)) {
+                if (p.tipo == 2 && primera) { oido = p.espanol(); primera = false; }
+                if (!p.deTexto()) continue;
+                String n = Reproductor.idioma(p.idioma, r.length()) + (p.forzados ? ", solo carteles" : p.nombre.length() > 0 && p.nombre.length() < 24 ? ", " + p.nombre : "");
+                r.put(new JSONArray().put("m" + p.numero).put(n));
+                if (p.espanol() && (p.forzados ? oido && pon.length() == 0 : espanol.length() == 0)) { if (p.forzados) pon = "m" + p.numero; else espanol = "m" + p.numero; }
+            }
+        } catch (RuntimeException e) { return; }
+        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(oido ? pon : espanol) + ")");
+    }
+
+    private List<Srt.Frase> frasesDe(long id, String cual) {
+        if (cual.equals("x")) {
+            Ficha f = datos.buscar(id);
+            String s = f == null ? null : fuentes.subtitulo(f.ruta);
+            try { return s == null ? new ArrayList<Srt.Frase>() : Srt.leer(Srt.texto(fuentes.leer(s))); } catch (IOException e) { return new ArrayList<Srt.Frase>(); }
+        }
+        for (Mkv.Pista p : Dentro.pistas(this, id, true)) if (cual.equals("m" + p.numero)) return p.frases;
+        return new ArrayList<Srt.Frase>();
+    }
+
     private void repasar() { lecturas.progreso(); mandar(); Widget.actualizar(this); }
 
     private Ficha ficha(String grupo, int t, int c) {
@@ -511,6 +603,7 @@ public final class Inicio extends Activity {
                 String e = f == null ? "Ese vídeo ya no está" : fuentes.ponerSubtitulo(f.ruta, u);
                 final String m = e != null ? e : "Subtítulo puesto en " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "");
                 hacer(new Runnable() { @Override public void run() { avisar(m); } });
+                js("if(V)P.subsDe(" + JSONObject.quote(id) + ")");
             } });
             return;
         }

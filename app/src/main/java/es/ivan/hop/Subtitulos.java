@@ -2,9 +2,6 @@ package es.ivan.hop;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
-import android.os.ParcelFileDescriptor;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -13,43 +10,111 @@ import org.json.JSONObject;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URLEncoder;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-/** Subtítulos en español de OpenSubtitles.com, con tu clave gratuita. */
+/** Subtítulos en español de SubDL, con tu clave gratuita. Se bajan con wifi, se colocan en su sitio y quedan junto al vídeo. */
 final class Subtitulos {
     private Subtitulos() { }
 
-    private static final String API = "https://api.opensubtitles.com/api/v1/";
+    private static final String API = "https://api.subdl.com/api/v1/subtitles?", BAJAR = "https://dl.subdl.com";
 
-    /** La huella que usa OpenSubtitles: tamaño más los primeros y los últimos 64 KB. Identifica tu archivo exacto, así que el subtítulo ya viene sincronizado. */
-    static String huella(FileChannel c) throws IOException {
-        long n = c.size(), h = n;
-        if (n < 131072) return null;
-        for (long desde : new long[] { 0, n - 65536 }) {
-            ByteBuffer b = ByteBuffer.allocate(65536).order(ByteOrder.LITTLE_ENDIAN);
-            while (b.hasRemaining()) if (c.read(b, desde + b.position()) <= 0) throw new IOException("archivo cortado");
-            b.flip();
-            while (b.remaining() >= 8) h += b.getLong();
-        }
-        return String.format("%016x", h);
-    }
+    private static SharedPreferences ajustes(Context c) { return c.getSharedPreferences("ajustes", Context.MODE_PRIVATE); }
+    static String clave(Context c) { return ajustes(c).getString("subdl", ""); }
 
-    /** Los parámetros van en orden alfabético y en minúsculas, como pide su documentación. */
-    static String consulta(Ficha f, String huella) {
+    static String consulta(Ficha f, String clave) {
         try {
-            return "subtitles?" + (f.episodio() ? "episode_number=" + f.capitulo + "&" : "") + "languages=es" + (huella == null ? "" : "&moviehash=" + huella)
-                    + "&query=" + URLEncoder.encode(f.titulo.toLowerCase(java.util.Locale.ROOT), "UTF-8") + (f.episodio() ? "&season_number=" + f.temporada : "") + "&type=" + (f.episodio() ? "episode" : "movie") + (!f.episodio() && f.anio > 0 ? "&year=" + f.anio : "");
+            return API + "api_key=" + clave + "&film_name=" + URLEncoder.encode(f.titulo, "UTF-8") + "&type=" + (f.episodio() ? "tv&season_number=" + f.temporada + "&episode_number=" + f.capitulo : "movie" + (f.anio > 0 ? "&year=" + f.anio : ""))
+                    + "&languages=ES&subs_per_page=30&unpack=1&client=custom_integration";
         } catch (java.io.UnsupportedEncodingException e) { throw new IllegalStateException(e); }
     }
 
-    private static SharedPreferences ajustes(Context c) { return c.getSharedPreferences("ajustes", Context.MODE_PRIVATE); }
-    static boolean lista(Context c) { return ajustes(c).getString("opensubtitles", "").length() > 0; }
+    static JSONArray buscar(Context c, Ficha f) throws IOException, JSONException {
+        JSONObject r = new JSONObject(Red.pedir(consulta(f, clave(c)), null, "User-Agent", "Hop", "Accept", "application/json"));
+        if (!r.optBoolean("status")) { String e = r.optString("error").toLowerCase(java.util.Locale.ROOT); if (e.contains("key")) throw new IOException("401"); return new JSONArray(); } // también contesta así cuando no conoce el título
+        return ordenar(r, f);
+    }
+
+    /** Delante los de la misma versión que tu archivo. Cada uno: {u: dirección, v: versión, sordos}. */
+    static JSONArray ordenar(JSONObject r, Ficha f) throws JSONException {
+        String mio = " " + Nombres.normal(f.ruta.substring(f.ruta.lastIndexOf('/') + 1).replaceFirst("\\.[^.]+$", "")) + " ";
+        // Si ninguno de los títulos que ha encontrado se llama así, es que ha entendido otra cosa
+        JSONArray t = r.optJSONArray("results"), l = r.optJSONArray("subtitles");
+        boolean es = t == null || t.length() == 0;
+        for (int i = 0; !es && i < t.length(); i++) { String a = Nombres.normal(t.getJSONObject(i).optString("name")), b = Nombres.normal(f.titulo); es = a.equals(b) || (" " + a + " ").contains(" " + b + " ") || (" " + b + " ").contains(" " + a + " "); }
+        final List<Object[]> o = new ArrayList<Object[]>();
+        java.util.Set<String> ya = new java.util.HashSet<String>();
+        for (int i = 0; es && l != null && i < l.length(); i++) {
+            JSONObject s = l.getJSONObject(i);
+            JSONArray d = s.optJSONArray("unpack_files");
+            if (d == null || d.length() == 0) { if (f.episodio() && s.optInt("episode", f.capitulo) != f.capitulo) continue; meter(o, ya, mio, s.optString("url"), s, s); continue; }
+            for (int k = 0; k < d.length(); k++) {
+                JSONObject x = d.getJSONObject(k);
+                if (f.episodio() && x.optInt("episode", -1) != f.capitulo && Nombres.leer("/x/" + x.optString("name")).capitulo != f.capitulo) continue;
+                if (x.optString("language", "ES").toUpperCase(java.util.Locale.ROOT).matches("ES|SPA|SPANISH|")) meter(o, ya, mio, x.optString("url"), x, s);
+            }
+        }
+        Collections.sort(o, new Comparator<Object[]>() { @Override public int compare(Object[] a, Object[] b) { return (Integer) b[0] - (Integer) a[0]; } });
+        JSONArray s = new JSONArray();
+        for (int i = 0; i < Math.min(12, o.size()); i++) s.put(o.get(i)[1]);
+        return s;
+    }
+
+    private static void meter(List<Object[]> o, java.util.Set<String> ya, String mio, String u, JSONObject x, JSONObject s) throws JSONException {
+        if (!u.matches("/?subtitle/[\\w./-]+") || u.contains("..") || !ya.add(u)) return;
+        String v = x.optString("release_name", ""); if (v.length() == 0) v = s.optString("release_name", ""); if (v.length() == 0) v = x.optString("name", "");
+        int comun = 0;
+        for (String p : Nombres.normal(v).split(" ")) if (p.length() > 1 && mio.contains(" " + p + " ")) comun++;
+        boolean sordos = x.optBoolean("hi") || s.optBoolean("hi");
+        o.add(new Object[] { comun * 10 - (sordos ? 5 : 0) - o.size() / 10, new JSONObject().put("u", u.startsWith("/") ? u : "/" + u).put("v", v).put("sordos", sordos) });
+    }
+
+    /** Baja uno y saca el texto. Puede venir suelto o en un .zip con toda la temporada. */
+    static List<Srt.Frase> bajar(String u, Ficha f) throws IOException {
+        if (!u.matches("/subtitle/[\\w./-]+") || u.contains("..")) throw new IOException("dirección rara");
+        byte[] b = Red.leer(BAJAR + u, null, "User-Agent", "Hop");
+        if (b.length > 4 && b[0] == 'P' && b[1] == 'K') b = delZip(b, f);
+        List<Srt.Frase> l = Srt.leer(Srt.texto(b));
+        if (l.size() < 5) throw new IOException("vacío");
+        return l;
+    }
+
+    static byte[] delZip(byte[] b, Ficha f) throws IOException {
+        java.io.File t = java.io.File.createTempFile("sub", ".zip");
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(t);
+            try { o.write(b); } finally { o.close(); }
+            Zip z = new Zip(new FileInputStream(t).getChannel());
+            try {
+                String mejor = null;
+                for (Zip.Entrada e : z.entradas.values()) {
+                    if (!Nombres.esSubtitulo(e.nombre)) continue;
+                    if (f.episodio()) { Ficha x = Nombres.leer("/x/" + e.nombre.substring(e.nombre.lastIndexOf('/') + 1)); if (z.entradas.size() > 1 && x.capitulo != f.capitulo) continue; }
+                    if (mejor == null || e.tam > z.entradas.get(mejor).tam) mejor = e.nombre;
+                }
+                if (mejor == null) throw new IOException("vacío");
+                return z.leer(mejor);
+            } finally { z.close(); }
+        } finally { t.delete(); }
+    }
+
+    static String comprobar(Context c, String clave) {
+        if (!clave.matches("[A-Za-z0-9_-]{16,80}")) return "Eso no parece la clave: son letras y números seguidos";
+        try {
+            JSONObject r = new JSONObject(Red.pedir(API + "api_key=" + clave + "&film_name=dune&type=movie&languages=ES", null, "User-Agent", "Hop", "Accept", "application/json"));
+            if (!r.optBoolean("status") && r.optString("error").toLowerCase(java.util.Locale.ROOT).contains("key")) return "SubDL no acepta esa clave";
+            ajustes(c).edit().putString("subdl", clave).remove("subs_espera").apply();
+            return null;
+        } catch (IOException e) { return error(e); }
+        catch (JSONException e) { return "Respuesta de SubDL que no entiendo"; }
+    }
+
+    static String error(IOException e) {
+        String m = String.valueOf(e.getMessage());
+        return m.equals("401") || m.equals("403") ? "SubDL no acepta la clave" : m.equals("429") ? "Has llegado al límite de SubDL por hoy" : m.equals("vacío") ? "Ese archivo no trae subtítulos que se puedan leer" : m.matches("\\d{3}") ? "SubDL ha respondido con el error " + m : "No he podido conectar. Comprueba la wifi";
+    }
 
     /** El subtítulo que ya tiene este vídeo vale si es tuyo, si está en español o si no dice en qué idioma está. */
     static boolean vale(String sub) {
@@ -58,66 +123,58 @@ final class Subtitulos {
         return n.contains(".hop.") || Nombres.espanol(n) || !(" " + Nombres.normal(n) + " ").matches(".* (en|eng|english|ingles|fr|fre|french|pt|por|br|portuguese|it|ita|italian|de|ger|german|ja|jpn|japanese) (sdh |cc |forced )?(srt|ass|ssa|vtt|ttml) ");
     }
 
-    /** Null si va bien. Con usuario, OpenSubtitles deja bajar más al día. Todo se guarda solo en este móvil y no entra en las copias. */
-    static String comprobar(Context c, String clave, String usuario, String pase) {
-        if (!clave.matches("[A-Za-z0-9]{16,64}")) return "Eso no parece la clave: son letras y números seguidos";
-        try {
-            Red.pedir(API + "subtitles?languages=es&query=dune", null, cabeceras(c, clave, null));
-            String t = usuario.length() == 0 ? "" : entrar(c, clave, usuario, pase);
-            ajustes(c).edit().putString("opensubtitles", clave).putString("os_usuario", usuario).putString("os_pase", usuario.length() == 0 ? "" : pase).putString("os_paso", t).putLong("os_fecha", System.currentTimeMillis()).remove("subs_espera").apply();
-            return null;
-        } catch (IOException e) { return error(e); }
-        catch (JSONException e) { return "Respuesta de OpenSubtitles que no entiendo"; }
+    // ---- Colocarlo en su sitio
+
+    /** Con qué comparar: los subtítulos que trae el vídeo y, si no hay, su sonido. Null si no se puede. */
+    static boolean[] referencia(Context c, Ficha f, boolean sonido) {
+        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, true)) if (p.deTexto() && !p.forzados && p.frases.size() > 40) return Sincro.habla(p.frases);
+        return sonido ? Dentro.oir(c, f.archivo) : null;
     }
 
-    private static String entrar(Context c, String clave, String usuario, String pase) throws IOException, JSONException {
-        try { return new JSONObject(Red.pedir(API + "login", new JSONObject().put("username", usuario).put("password", pase).toString(), cabeceras(c, clave, null))).getString("token"); }
-        catch (IOException e) { throw "401".equals(e.getMessage()) ? new IOException("usuario") : e; }
+    /** Baja el mejor. Con referencia prueba hasta tres y se queda el primero que encaje de verdad. Devuelve cómo ha quedado, o null si no hay ninguno. */
+    private static String poner(Context c, Ficha f, JSONArray l, Fuentes fuentes, boolean[] ref) throws IOException, JSONException {
+        List<Srt.Frase> primero = null;
+        for (int i = 0; i < Math.min(ref == null ? 1 : 3, l.length()); i++) {
+            List<Srt.Frase> s;
+            try { s = bajar(l.getJSONObject(i).getString("u"), f); } catch (IOException e) { if ("vacío".equals(e.getMessage())) continue; throw e; }
+            if (primero == null) primero = s;
+            Sincro.Ajuste a = ref == null ? null : Sincro.buscar(ref, s);
+            if (a != null) { guardar(fuentes, f, Srt.mover(s, a.escala, a.ms)); return "encaja"; }
+        }
+        if (primero == null) return null;
+        guardar(fuentes, f, primero);
+        return "sin comprobar";
     }
 
-    /** El permiso de la cuenta dura un día. */
-    private static String paso(Context c) throws IOException, JSONException {
-        SharedPreferences a = ajustes(c);
-        String u = a.getString("os_usuario", "");
-        if (u.length() == 0) return null;
-        if (System.currentTimeMillis() - a.getLong("os_fecha", 0) > 20 * 3600000L) a.edit().putString("os_paso", entrar(c, a.getString("opensubtitles", ""), u, a.getString("os_pase", ""))).putLong("os_fecha", System.currentTimeMillis()).apply();
-        return a.getString("os_paso", null);
+    static void guardar(Fuentes fuentes, Ficha f, List<Srt.Frase> l) throws IOException {
+        String e = fuentes.ponerSubtitulo(f.ruta, Srt.escribir(l).getBytes("UTF-8"), "srt");
+        if (e != null) throw new IOException(e);
     }
 
-    static JSONArray buscar(Context c, Ficha f) throws IOException, JSONException {
-        String h = null;
-        try {
-            ParcelFileDescriptor p = c.getContentResolver().openFileDescriptor(Datos.uri(f.archivo), "r");
-            if (p != null) { FileInputStream i = new ParcelFileDescriptor.AutoCloseInputStream(p); try { h = huella(i.getChannel()); } finally { i.close(); } }
-        } catch (IOException e) { h = null; } // sin huella se busca por el nombre
-        return ordenar(new JSONObject(Red.pedir(API + consulta(f, h), null, cabeceras(c, ajustes(c).getString("opensubtitles", ""), null))), f.ruta);
+    static String elegido(Context c, Ficha f, String u, Fuentes fuentes, Datos datos) throws IOException, JSONException {
+        String r = poner(c, f, new JSONArray().put(new JSONObject().put("u", u)), fuentes, referencia(c, f, true));
+        if (r != null) datos.guardarDato("sub|" + f.clave(), r);
+        return r;
     }
 
     /** Si el propio vídeo ya lleva español, hablado o escrito, no hace falta bajar nada. */
     private static boolean enEspanol(Context c, Ficha f) {
         if ((" " + Nombres.normal(f.ruta.substring(f.ruta.lastIndexOf('/') + 1)) + " ").matches(".* (castellano|spanish|espanol|latino|esp|spa) .*")) return true;
-        MediaExtractor x = new MediaExtractor();
-        try {
-            x.setDataSource(c, Datos.uri(f.archivo), null);
-            for (int i = 0; i < x.getTrackCount(); i++) { String l = x.getTrackFormat(i).getString(MediaFormat.KEY_LANGUAGE); if (l != null && l.toLowerCase(java.util.Locale.ROOT).matches("(es|spa|esp)([-_].*)?")) return true; }
-        } catch (IOException e) { return false; }
-        catch (RuntimeException e) { return false; } // no sabe leer ese vídeo: mejor que sobre un subtítulo
-        finally { x.release(); }
-        return false;
+        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && (p.tipo == 2 || p.deTexto() && !p.forzados)) return true;
+        return Dentro.audioEspanol(c, f.archivo);
     }
 
     /**
      * Con wifi, baja lo que falta para que luego esté sin conexión. Primero lo siguiente de lo que tienes a medias y después el resto.
-     * Se para al llegar al límite del día y sigue al siguiente; lo que no encuentra lo vuelve a buscar a la semana.
+     * Se para si llega al límite del día y sigue al siguiente; lo que no encuentra lo vuelve a buscar a la semana.
      */
     static synchronized boolean repasar(Context c, Datos datos, Fuentes fuentes) {
         SharedPreferences a = ajustes(c);
         long ahora = System.currentTimeMillis();
-        if (!lista(c) || !a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
-        List<Ficha> l = pendientes(datos.todo());
+        if (clave(c).length() == 0 || !a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
         int puestos = 0, quedan = 0, sin = 0;
         String error = null;
-        for (Ficha f : l) {
+        for (Ficha f : pendientes(datos.todo())) {
             if (!fuentes.alcanza(f.ruta)) continue;
             String antes = datos.dato("sub|" + f.clave(), "");
             if (antes.equals("no hace falta") || vale(fuentes.subtitulo(f.ruta))) continue;
@@ -125,21 +182,18 @@ final class Subtitulos {
             if (error != null) { quedan++; continue; }
             if (enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
             try {
-                JSONArray r = buscar(c, f);
-                JSONObject m = r.length() == 0 ? null : r.getJSONObject(0);
-                if (m == null || m.getBoolean("auto")) { datos.guardarDato("sub|" + f.clave(), "no|" + ahora); sin++; continue; }
-                String e = fuentes.ponerSubtitulo(f.ruta, bajar(c, m.getLong("id")), "srt");
-                if (e != null) { error = e; quedan++; continue; }
-                datos.guardarDato("sub|" + f.clave(), m.getBoolean("exacto") ? "exacto" : "parecido");
-                puestos++;
+                JSONArray l = buscar(c, f);
+                String r = l.length() == 0 ? null : poner(c, f, l, fuentes, referencia(c, f, true));
+                datos.guardarDato("sub|" + f.clave(), r == null ? "no|" + ahora : r);
+                if (r == null) sin++; else puestos++;
                 Thread.sleep(1500); // sin prisa: su servicio limita las peticiones seguidas
             } catch (IOException e) {
                 error = error(e); quedan++;
-                if ("406".equals(e.getMessage())) a.edit().putLong("subs_espera", ahora + 20 * 3600000L).apply();
-            } catch (JSONException e) { error = "Respuesta de OpenSubtitles que no entiendo"; quedan++; }
+                if ("429".equals(e.getMessage())) a.edit().putLong("subs_espera", ahora + 20 * 3600000L).apply();
+            } catch (JSONException e) { error = "Respuesta de SubDL que no entiendo"; quedan++; }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
-        a.edit().putString("subs_estado", quedan > 0 ? "Faltan " + quedan + ". " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en OpenSubtitles" : "Listo, no falta ninguno").apply();
+        a.edit().putString("subs_estado", quedan > 0 ? "Faltan " + quedan + ". " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en SubDL" : "Listo, no falta ninguno").apply();
         return puestos > 0;
     }
 
@@ -157,42 +211,5 @@ final class Subtitulos {
             }
         });
         return l;
-    }
-
-    /** Primero el de tu archivo exacto; luego los de la misma versión y los más descargados. Los traducidos por una máquina, al final. */
-    static JSONArray ordenar(JSONObject r, String ruta) throws JSONException {
-        String mio = " " + Nombres.normal(ruta.substring(ruta.lastIndexOf('/') + 1).replaceFirst("\\.[^.]+$", "")) + " ";
-        final List<Object[]> l = new ArrayList<Object[]>();
-        JSONArray d = r.optJSONArray("data");
-        for (int i = 0; d != null && i < d.length(); i++) {
-            JSONObject a = d.getJSONObject(i).getJSONObject("attributes");
-            JSONArray fs = a.optJSONArray("files");
-            if (fs == null || fs.length() != 1) continue; // partidos en varios trozos: no sirven para un solo vídeo
-            boolean exacto = a.optBoolean("moviehash_match"), auto = a.optBoolean("ai_translated") || a.optBoolean("machine_translated");
-            String v = a.isNull("release") ? "" : a.optString("release");
-            int comun = 0;
-            for (String p : Nombres.normal(v).split(" ")) if (p.length() > 1 && mio.contains(" " + p + " ")) comun++;
-            double puntos = (exacto ? 1e9 : 0) - (auto ? 1e8 : 0) + comun * 1e6 + Math.min(999999, a.optInt("download_count"));
-            l.add(new Object[] { puntos, new JSONObject().put("id", fs.getJSONObject(0).getLong("file_id")).put("v", v).put("n", a.optInt("download_count")).put("exacto", exacto).put("auto", auto).put("sordos", a.optBoolean("hearing_impaired")) });
-        }
-        Collections.sort(l, new Comparator<Object[]>() { @Override public int compare(Object[] a, Object[] b) { return Double.compare((Double) b[0], (Double) a[0]); } });
-        JSONArray s = new JSONArray();
-        for (int i = 0; i < Math.min(12, l.size()); i++) s.put(l.get(i)[1]);
-        return s;
-    }
-
-    static byte[] bajar(Context c, long id) throws IOException, JSONException {
-        JSONObject r = new JSONObject(Red.pedir(API + "download", new JSONObject().put("file_id", id).put("sub_format", "srt").toString(), cabeceras(c, ajustes(c).getString("opensubtitles", ""), paso(c))));
-        return Red.leer(r.getString("link"), null, "User-Agent", agente(c));
-    }
-
-    private static String agente(Context c) { try { return "Hop v" + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return "Hop v1"; } }
-    private static String[] cabeceras(Context c, String clave, String paso) {
-        return paso == null || paso.length() == 0 ? new String[] { "Api-Key", clave, "User-Agent", agente(c), "Accept", "application/json" } : new String[] { "Api-Key", clave, "User-Agent", agente(c), "Accept", "application/json", "Authorization", "Bearer " + paso };
-    }
-
-    static String error(IOException e) {
-        String m = String.valueOf(e.getMessage());
-        return m.equals("usuario") ? "Usuario o contraseña incorrectos" : m.equals("401") || m.equals("403") ? "OpenSubtitles no acepta la clave" : m.equals("406") ? "Has llegado al límite de descargas de hoy" : m.equals("429") ? "OpenSubtitles pide ir más despacio. Prueba en un rato" : m.matches("\\d{3}") ? "OpenSubtitles ha respondido con el error " + m : "No he podido conectar. Comprueba la wifi";
     }
 }

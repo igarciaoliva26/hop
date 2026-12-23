@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Ancho fijo del Mi 11 Lite 5G: se ve igual aunque cambies el tamaño de pantalla en los ajustes de Android. -->
-<meta name="viewport" content="width=393, user-scalable=no">
+<meta id="vp" name="viewport" content="width=393, user-scalable=no">
 <title>Hop</title>
 <style>
 :root{--n:#101216;--c:#1B1E25;--g:#23262F;--r:#2B2F39;--b:#F2F3EE;--s:#B9BDC7;--t:#A9AEB9;--serie:#F6E36F;--anime:#FFB3A8;--peli:#8FC7F5;--manga:#A6E5CB;--libro:#C9B8F5;--av:#FF9270;--at:0px;--ab:0px;--ga:16px;--co:'sans-serif-condensed','Roboto Condensed',sans-serif}
@@ -116,6 +116,12 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 #l::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(var(--at) + 12px);z-index:1;background:linear-gradient(rgba(0,0,0,.72) 55%,transparent);pointer-events:none}#l .lc{z-index:2}
 /* Reproductor y lector: capas a pantalla completa. En la app el vídeo va por debajo y esta página, transparente, pone los mandos */
 #j,#l{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:#000;touch-action:none}
+/* En la app el vídeo está debajo: solo se ven los mandos */
+html.video,html.video body,html.video #j{background:transparent}html.video #v,html.video nav{visibility:hidden}
+.jx{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:8px;border-radius:30px;background:rgba(16,18,22,.92);white-space:nowrap}
+#j.aj .jx{display:flex}#j.aj .jc,#j.aj .jn{display:none!important}
+.jx .pas:not(.si){background:var(--r)}
+#j.aj .ja{top:92px}
 #j.si,#l.si{display:block;animation:sale .18s linear}
 #j button,#l button{color:inherit}
 .jv{position:absolute;inset:0;background:center/cover}
@@ -123,7 +129,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 @keyframes pasea{from{transform:translateX(-3%) scale(1.02)}to{transform:translateX(3%) scale(1.1)}}
 #j.pa .jv i{animation-play-state:paused}
 .jo{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
-.js{position:absolute;z-index:1;left:90px;right:90px;bottom:30px;text-align:center;font-size:21px;line-height:28px;font-weight:500;text-shadow:0 0 3px #000,0 1px 5px #000;transition:transform .2s;pointer-events:none}
+.js{white-space:pre-line;position:absolute;z-index:1;left:90px;right:90px;bottom:30px;text-align:center;font-size:21px;line-height:28px;font-weight:500;text-shadow:0 0 3px #000,0 1px 5px #000;transition:transform .2s;pointer-events:none}
 .jc{position:absolute;inset:0;padding:14px 28px 16px 56px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.18) 34%,rgba(0,0,0,.18) 60%,rgba(0,0,0,.78));transition:opacity .2s;pointer-events:none}
 .jc>*{pointer-events:none}.jc button,.jb{pointer-events:auto}
 #j.no .jc{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
@@ -278,8 +284,13 @@ function acaba(o) {
   return o.fin === 0 ? ['acabas', 'hoy'] : o.fin > 60 ? ['acabas hacia', MS[x.getMonth()] + (x.getFullYear() - h.getFullYear() > 1 ? ' ' + x.getFullYear() : '')] : ['acabas el', corta(d)];
 }
 const abrir = (o) => { if (o.k === 'libro') abreLibro(o); else if (o.k === 'manga') leer(o); else if (o.sig !== undefined) ver(o, cap(o)); };
-/** Con el reproductor y el lector propios se abre aquí mismo; sin ellos, en VLC y en Mihon. */
-const ver = (o, x) => S.propio ? abreVideo(o, x) : P.ver(String(x[0]));
+/** Se ve aquí mismo. Solo si Android no sabe con ese formato se abre en VLC, si está instalado. */
+function ver(o, x) {
+  const q = P.puede(String(x[0])); if (!q) { abreVideo(o, x); return; }
+  if (S.ajustes.vlc) P.ver(String(x[0])); else abre(cabM('Este vídeo no se puede ver aquí', esc(q)) + '<p>El Xiaomi no trae con qué reproducirlo. Si instalas VLC, que está en F-Droid, Hop lo abrirá ahí y apuntará el minuto igual.</p>');
+}
+/** Desde el widget. */
+function abreVer(id) { for (const o of S.obras) for (const c of o.caps) if (c[0] === id) { cierra(); ver(o, c); return; } }
 const leer = (o, i) => abreLector(o, i === undefined ? sigTomo(o) : i);
 /** Desde el widget: por donde ibas. */
 function abreDe(g) { const o = S.lecturas.find((x) => x.g === g); if (o && !V && !L && !B) { cierra(); abrir(o); } }
@@ -372,9 +383,8 @@ ajustes() {
   return `<div class="tit"><h1>Ajustes</h1></div>${sinPermiso()}`
     + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), ...[['manga', 3, 'título', 'títulos'], ['libro', 5, 'libro', 'libros']].map(([k, i, u, m]) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(S.lecturas.filter((o) => o.k === k).length, u, m), () => P.carpeta(i), COL[k])), f('Entrada', a.entrada || 'Una sola carpeta para todo lo que pases por cable. Hop lo reparte', () => P.carpeta(6), 'var(--b)')])
     + (a.fallos ? `<p class="gris peq" style="margin:-8px 4px 0">${pl(a.fallos, 'archivo no se puede', 'archivos no se pueden')} leer. Manga: .cbz o .zip. Libros: .epub sin protección.</p>` : '')
-    + g('Reproducción', [...(a.vlc ? [] : [f('Falta instalar VLC', 'Es con lo que se abren los vídeos. Está en F-Droid', () => {}, null, '')]),
-      des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', '', x === a.umbral]))])
-    + g('Subtítulos en español', [f('Descargarlos solos', !a.subs ? 'Antes hace falta una clave gratuita' : !a.subsAuto ? 'Apagado. Se pueden buscar a mano' : a.subsEstado || 'Con wifi, los de todo lo que no has visto', () => a.subs ? P.ajuste('subs_auto', a.subsAuto ? '0' : '1') : ir('subs'), null, sw(a.subs && a.subsAuto)), f('Cuenta de OpenSubtitles', a.subs ? 'Puesta' : 'Te digo cómo sacarla', () => ir('subs'))])
+    + g('Reproducción', [des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', '', x === a.umbral]))])
+    + g('Subtítulos en español', [f('Descargarlos solos', !a.subs ? 'Antes hace falta una clave gratuita' : !a.subsAuto ? 'Apagado. Se pueden buscar a mano' : a.subsEstado || 'Con wifi, los de todo lo que no has visto', () => a.subs ? P.ajuste('subs_auto', a.subsAuto ? '0' : '1') : ir('subs'), null, sw(a.subs && a.subsAuto)), f('Clave de SubDL', a.subs ? 'Puesta' : 'Gratuita. Te digo cómo sacarla', () => ir('subs'))])
     + g('Biblioteca', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Clave de TMDB', a.clave ? 'Puesta' : 'Falta. Es gratuita y te digo cómo sacarla', () => ir('clave')), f('Títulos abandonados', ab.length ? pl(ab.length, 'título', 'títulos') + ' · se pueden recuperar' : 'Ninguno', () => ir('abandonados'))])
     + g('Copias de seguridad', [f('Carpeta', a.copias, () => P.carpeta(4)), ...(a.hayCopias ? [f('Hacer una copia ahora', 'Se hace sola cada día y guarda 7', () => P.copiar())] : []), f('Restaurar una copia', 'Sustituye lo que hay ahora', () => pregunta('Restaurar', 'Se sustituye todo tu historial por el de la copia que elijas.', 'Elegir copia', () => P.restaurar()))])
     + g('Hop ' + esc(a.version || ''), [f('Buscar actualizaciones', 'Mira si hay una versión nueva publicada', () => { abre(cabM('Buscando...', 'Un momento')); P.buscarVersion(); })]);
@@ -401,11 +411,11 @@ subs() {
   const p = (n, t, d, x = '') => `<div style="display:flex;gap:14px"><div class="co" style="width:32px;height:32px;flex:none;border-radius:16px;background:var(--r);font-size:18px;display:flex;align-items:center;justify-content:center">${n}</div><div class="cre" style="padding-top:4px"><h2>${t}</h2><p style="margin-top:2px;font-size:14px;line-height:20px;color:#D5D8DF">${d}</p>${x}</div></div>`;
   const c = (id, t, x = '') => `<input class="campo" id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${t}" placeholder="${t}" ${x}>`;
   return cab('Subtítulos') + '<p style="color:#D5D8DF">Con wifi, Hop baja los subtítulos en español de lo que aún no has visto y los deja junto al vídeo. Después funcionan sin conexión.</p>'
-    + p(1, 'Crea una cuenta en opensubtitles.com', 'Es gratis. Ojo, es la web .com: la cuenta de la antigua .org puede no servir.', `<button class="pas" style="margin-top:8px;padding:0 18px;background:var(--r)" ${al(() => P.web('subs'))}>Abrir opensubtitles.com</button>`)
-    + p(2, 'Crea una clave', 'En el apartado de consumidores de la API (API consumers). De nombre puedes poner Hop.')
-    + p(3, 'Pégala aquí', 'El usuario y la contraseña son opcionales: solo sirven para que te dejen bajar más al día. Se guardan en este móvil y no van en las copias.')
-    + c('k', S.ajustes.subs ? 'Ya hay una puesta. Pega otra para cambiarla' : 'Clave') + c('su', 'Usuario (opcional)') + c('sp', 'Contraseña (opcional)', 'type="password"')
-    + `<div id="ke" role="status" style="font-weight:500;margin:-6px 4px"></div><button class="gran" ${al(() => { $('ke').textContent = 'Comprobando...'; P.claveSubs($('k').value.trim(), $('su').value.trim(), $('sp').value); })}>Comprobar y guardar</button>`;
+    + p(1, 'Crea una cuenta en subdl.com', 'Es gratis.', `<button class="pas" style="margin-top:8px;padding:0 18px;background:var(--r)" ${al(() => P.web('subs'))}>Abrir subdl.com</button>`)
+    + p(2, 'Copia tu clave', 'Está en tu panel, en el apartado API.')
+    + p(3, 'Pégala aquí', 'Hop comprueba que funciona y empieza a buscar.')
+    + c('k', S.ajustes.subs ? 'Ya hay una puesta. Pega otra para cambiarla' : 'Pega aquí tu clave')
+    + `<div id="ke" role="status" style="font-weight:500;margin:-6px 4px"></div><button class="gran" ${al(() => { $('ke').textContent = 'Comprobando...'; P.claveSubs($('k').value.trim()); })}>Comprobar y guardar</button><p class="gris" style="font-size:14px;line-height:20px">Cada subtítulo se compara con el vídeo y, si va desfasado, se recoloca solo. Si alguno no queda bien, en el reproductor: Audio y subtítulos > Recolocar.</p>`;
 },
 
 ordenar(v) {
@@ -565,16 +575,16 @@ const opcion = (t, f) => `<button class="gran osc" ${al(() => { cierra(); f(); }
 const claveDe = (o, x) => o.k === 'peli' ? o.g : o.g + '|' + x[1] + '|' + x[2];
 let subDe = null;
 function buscaSubs(o, x) {
-  if (!S.ajustes.subs) { pregunta('Falta la clave', 'Con una cuenta gratuita de OpenSubtitles, Hop encuentra y baja los subtítulos.', 'Cómo sacarla', () => ir('subs')); return; }
+  if (!S.ajustes.subs) { pregunta('Falta la clave', 'Con una cuenta gratuita de SubDL, Hop encuentra y baja los subtítulos.', 'Cómo sacarla', () => ir('subs')); return; }
   subDe = { id: String(x[0]), t: esc(o.t) + (o.k === 'peli' ? '' : ', ' + cual(o, x)) };
   abre(cabM('Subtítulos', subDe.t) + '<p role="status">Buscando en español...</p>'); P.buscarSubs(subDe.id);
 }
 function subsLista(id, l, e) {
   if (!subDe || subDe.id !== id || !$('m').classList.contains('si')) return;
   abre(cabM('Subtítulos', subDe.t) + (e || !l.length ? `<p role="status">${esc(e || 'No hay ninguno en español para este vídeo.')}</p>`
-    : `<div style="display:flex;flex-direction:column;gap:8px">${l.map((x, i) => `<button class="fila" style="min-height:58px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { abre(cabM('Subtítulos', subDe.t) + '<p role="status">Descargando...</p>'); P.bajarSub(id, String(x.id)); })}><span class="cre"><span style="display:block;font-weight:500">${x.exacto ? 'Para tu archivo exacto' : x.auto ? 'Traducido por una máquina' : i ? 'Otra opción' : 'El que más se parece'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x.v || 'Sin nombre')}${x.sordos ? ' · con descripciones de sonido' : ''}</span></span></button>`).join('')}</div>`));
+    : `<div style="display:flex;flex-direction:column;gap:8px">${l.map((x, i) => `<button class="fila" style="min-height:58px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { abre(cabM('Subtítulos', subDe.t) + '<p role="status">Descargando y colocándolo en su sitio. Puede tardar un minuto...</p>'); P.bajarSub(id, x.u); })}><span class="cre"><span style="display:block;font-weight:500">${i ? 'Otra opción' : 'El que más se parece'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x.v || 'Sin nombre')}${x.sordos ? ' · con descripciones de sonido' : ''}</span></span></button>`).join('')}</div>`));
 }
-function subPuesto(e) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || 'Ya está junto al vídeo y funciona sin conexión.')}</p>`); subDe = null; }
+function subPuesto(e, bien) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || (bien ? 'Encaja con el vídeo y funciona sin conexión.' : 'Está junto al vídeo, pero no he podido comprobar si encaja. Si va desfasado, recolócalo en el reproductor.'))}</p>`); subDe = null; }
 function versionLista(v, notas, e) {
   if (!$('m').classList.contains('si')) return;
   if (v) pregunta('Hop ' + esc(v), 'Tienes la ' + esc(S.ajustes.version) + '. Tu historial se conserva', 'Descargar e instalar', () => P.instalar(), notas ? `<p style="white-space:pre-line;font-size:14px;line-height:20px">${esc(notas)}</p>` : '');
@@ -587,7 +597,7 @@ function capitulo(o, x) {
   const dur = no && !x[5] ? 'No está en el móvil' : [x[3] ? tiempo(x[3]) : '', med ? 'te quedan ' + tiempo(x[3] - x[4]) : x[5] ? 'visto' : ''].filter(Boolean).join(' · ');
   abre(cabM(esc(o.t), n) + (dur ? `<div><div class="co" style="font-size:22px;line-height:28px">${dur}</div>${med ? `<div style="height:6px;margin-top:8px;border-radius:3px;background:var(--r);overflow:hidden"><div style="width:${x[4] / x[3] * 100}%;height:6px;background:${COL[o.k]}"></div></div>` : ''}</div>` : '')
     + (no ? '' : `<button class="gran" style="background:${COL[o.k]}" ${al(() => { cierra(); ver(o, x); })}>${med ? 'Seguir en el minuto ' + Math.floor(x[4] / 6e4) : x[5] ? 'Volver a ver' : 'Ver'}</button>`)
-    + (sb === 'parecido' ? '<p class="gris peq">Los subtítulos bajados son de una versión parecida. Si van desfasados, busca otros.</p>' : '')
+    + (sb === 'sin comprobar' ? '<p class="gris peq">No he podido comprobar si los subtítulos encajan. Si van desfasados, recolócalos en el reproductor.</p>' : '')
     + opcion(x[5] ? 'Marcar como no visto' : 'Marcar como visto', () => P.marcar(o.g, x[1], x[2], !x[5]))
     + (no ? '' : `<button class="gran osc" ${al(() => buscaSubs(o, x))}>${sb ? 'Cambiar subtítulos' : 'Buscar subtítulos'}</button>`) + `<button class="gran osc" ${al(() => masOpciones(o, x))}>Más</button>`);
 }
@@ -612,13 +622,14 @@ function antes(o) { const l = (o.saltos || []).slice(-5).sort((a, b) => a - b); 
 function aprende() {
   const o = S.obras.find((z) => z.g === V.g), q = V.fin ? 0 : V.dur - V.t;
   if (o.k === 'peli' || q > Math.min(36e4, V.dur * .2)) return ''; // tan lejos del final no son los créditos
-  P.salto(V.g, Math.round(V.sale && q <= V.des && V.sale - q < 5e3 && q > 0 ? Math.max(0, V.sale - 3e3) : q));
+  const l = o.saltos = [...(o.saltos || []), Math.round(V.sale && q <= V.des && V.sale - q < 5e3 && q > 0 ? Math.max(0, V.sale - 3e3) : q)].slice(-5); P.dato('saltos|' + V.g, l.join(','));
   return true;
 }
 function abreVideo(o, x) {
   const an = V;
-  V = { g: o.g, k: o.k, x, dur: x[3], t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, vel: an ? an.vel : 1, aud: an ? an.aud : 0, sub: an ? an.sub : 1, bri: an ? an.bri : 1, vol: an ? an.vol : .6, fuera: false, fin: false, des: antes(o), sale: 0 };
-  if (!an) P.pantalla('video');
+  V = { g: o.g, k: o.k, x, dur: x[3], id: String(x[0]), t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, ya: Date.now(), va: false, cues: [], subs: [[0, 'Sin subtítulos']], esc: 1, des2: 0, vel: an ? an.vel : 1, aud: 0, sub: 0, bri: an ? an.bri : 1, vol: an ? an.vol : +(P.volumen() || .6), fuera: false, fin: false, tic: 0, des: antes(o), sale: 0 };
+  if (!an) { P.pantalla('video'); if (!S.demo) { document.documentElement.classList.add('video'); $('vp').content = 'width=873, user-scalable=no'; } }
+  P.abrirVideo(V.id, Math.round(V.t));
   const s = siguiente(o, x), hay = s && s[0] >= 0;
   $('j').className = 'si'; $('j').style.setProperty('--col', COL[o.k]);
   $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div>
@@ -626,19 +637,20 @@ function abreVideo(o, x) {
 <div class="jm"><button data-j="menos" aria-label="10 segundos atrás">${salto('M12 5a8 8 0 1 1-7.500 5.200M12 1.500L8 5l4 3.500')}</button><button class="g" data-j="para" aria-label="Pausa"></button><button data-j="mas" aria-label="10 segundos adelante">${salto('M12 5a8 8 0 1 0 7.500 5.200M12 1.500L16 5l-4 3.500')}</button></div>
 <div><div class="fila" style="gap:16px"><span class="co" id="jt" style="width:58px;font-size:17px"></span><div class="jb cre" role="slider" aria-label="Por dónde va"><i></i><b></b></div><span class="co" id="jq" style="width:62px;font-size:17px;text-align:right"></span>${hay ? `<button class="pas" data-j="sig" style="background:rgba(16,18,22,.6)">Siguiente</button>` : ''}</div></div></div>
 <div class="jn">${hay ? `<button class="gran" data-j="sig">${PLAY}Ver ${cual(o, s)}</button><button class="cua" data-j="quita" aria-label="Quitar">${ico(X, 20)}</button>` : `<span class="ja si" style="position:static;transform:none">${s ? 'No tienes el ' + s[2] : o.k === 'peli' ? 'Se acabó' : 'Era el último'}</span><button class="gran" data-j="sale" style="padding:0 26px">Salir</button>`}</div>
-<div class="jl"><button class="pas" data-j="cerrojo" style="height:52px;padding:0 24px;border-radius:26px;background:rgba(16,18,22,.86)">Desbloquear</button></div><div class="ja" role="status" id="ja"></div><div class="jp"></div>`;
+<div class="jl"><button class="pas" data-j="cerrojo" style="height:52px;padding:0 24px;border-radius:26px;background:rgba(16,18,22,.86)">Desbloquear</button></div><div class="jx"><button class="pas" data-j="corre" data-v="-1000">-1 s</button><button class="pas" data-j="corre" data-v="-100">-0,1</button><span class="co" id="jd" style="width:74px;text-align:center;font-size:18px"></span><button class="pas" data-j="corre" data-v="100">+0,1</button><button class="pas" data-j="corre" data-v="1000">+1 s</button><button class="pas" data-j="solo" style="background:var(--col);color:var(--n)">Automático</button><button class="pas si" data-j="listo">Listo</button></div><div class="ja" role="status" id="ja"></div><div class="jp"></div>`;
+  P.subsDe(V.id);
   reloj(); pausa(true); mandos(true); pasa();
 }
 const salto = (d) => `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="${d}"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`;
 const q1 = (c) => $('j').querySelector(c);
-function pausa(on) { V.on = on; $('j').classList.toggle('pa', !on); const b = q1('.g'); b.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY.replace(/width="24" height="24"/, 'width="36" height="36"'); b.setAttribute('aria-label', on ? 'Pausa' : 'Seguir'); P.motor(on ? 'sigue' : 'pausa', ''); }
+function pausa(on) { V.on = on; $('j').classList.toggle('pa', !on); const b = q1('.g'); b.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY.replace(/width="24" height="24"/, 'width="36" height="36"'); b.setAttribute('aria-label', on ? 'Pausa' : 'Seguir'); V.ya = Date.now(); V.base = V.t; P.motor(on ? 'sigue' : 'pausa', ''); }
 /** Los mandos se esconden solos a los 3,5 segundos, salvo en pausa. */
 function mandos(si) { $('j').classList.toggle('no', !si); clearTimeout(V.th); if (si) V.th = setTimeout(() => { if (V && V.on && !V.arr) mandos(false); }, 3500); }
 function aviso(t) { const a = $('ja'); a.textContent = t; a.classList.add('si'); clearTimeout(V.ta); V.ta = setTimeout(() => a.classList.remove('si'), t.length > 30 ? 2800 : 700); }
 function pasa() {
   const f = Math.min(1, V.dur ? V.t / V.dur : 0) * 100;
   q1('.jb i').style.width = f + '%'; q1('.jb b').style.left = f + '%'; $('jt').textContent = crono(V.t); $('jq').textContent = '-' + crono(V.dur - V.t);
-  if (S.demo) q1('.js').textContent = V.sub && Math.floor(V.t / 4000) % 3 < 2 ? ['', 'Aquí salen los subtítulos', 'Subtitles go here'][V.sub] : '';
+  frase();
   const acaba = V.t >= V.dur && V.dur > 0;
   if (acaba && !V.fin) { V.fin = true; visto(); pausa(false); mandos(false); }
   if (!acaba) V.fin = false;
@@ -646,21 +658,43 @@ function pasa() {
   if (toca && !V.sale) V.sale = V.dur - V.t; else if (!toca) V.sale = 0;
   q1('.jn').classList.toggle('si', acaba || toca);
 }
-function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); P.motor('a', String(Math.round(V.t))); pasa(); }
+/** La frase que toca ahora, con el ajuste puesto. */
+function frase() {
+  const t = (V.t - V.des2) / V.esc; let h = ''; for (const c of V.cues) { if (c[0] > t) break; if (c[1] > t) h += (h ? '\n' : '') + c[2]; }
+  if (h !== V.h) { V.h = h; q1('.js').innerHTML = esc(h).replace(/&#60;(\/?)i&#62;/g, '<$1i>'); }
+}
+function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); V.base = V.t; V.ya = Date.now(); P.motor('a', String(Math.round(V.t))); pasa(); }
 const visto = () => P.marcar(V.g, V.x[1], V.x[2], true);
-setInterval(() => { if (V && V.on && !V.arr) { V.t = Math.min(V.dur, V.t + 250 * V.vel); pasa(); } }, 250); // en la app el minuto lo da el motor
-function cierraVideo() { if (V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta); if (!V.fin) P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); V = null; $('j').className = ''; $('j').innerHTML = ''; P.pantalla(''); }
-function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) p.classList.remove('si'); else cierraVideo(); }
+// Entre aviso y aviso del motor se calcula el minuto, para que los subtítulos entren en su momento
+setInterval(() => { if (V && V.on && !V.arr && (S.demo || V.va)) { V.t = Math.min(V.dur, V.base + (Date.now() - V.ya) * V.vel); frase(); if (++V.tic % 4 === 0 || !V.tic) { V.tic = 0; pasa(); } } }, 60);
+// ---- Lo que cuenta el motor
+function motorListo(dur, auds) { if (!V) return; if (dur > 0) V.dur = dur; V.auds = auds; if (V.vel !== 1) P.motor('vel', String(V.vel)); pasa(); }
+function motorVa(ms, on) { if (!V) return; V.va = on; if (!V.arr && !V.fin) { V.base = ms; V.ya = Date.now(); if (Math.abs(V.t - ms) > 150 || !on) { V.t = ms; pasa(); } } }
+function motorFin() { if (V) { V.t = V.dur; pasa(); } }
+function motorPausa() { if (V && V.on) { pausa(false); mandos(true); } }
+function motorFallo(t) { if (V) { V.roto = true; cierraVideo(); } abre(cabM('No se ha podido ver', esc(t)) + (S.ajustes.vlc ? '<p>Prueba a abrirlo desde VLC.</p>' : '')); }
+/** Los subtítulos que hay y el que conviene. */
+function subsHay(id, l, k) { if (!V || V.id !== id) return; V.subs = [[0, 'Sin subtítulos'], ...l]; V.subs.pon = k; ponSub(k || 0); }
+function ponSub(k) { V.sub = k; V.cues = []; V.h = null; V.esc = 1; V.des2 = 0; frase(); if (k) P.frases(V.id, k); }
+function frasesListas(id, k, l) { if (V && V.id === id && V.sub === k) { V.cues = l; if (!l.length) aviso('No se pueden leer esos subtítulos'); frase(); } }
+/** Se guarda al cerrar o al cambiar, junto al vídeo, y la próxima vez ya sale bien. */
+function guardaAjuste() { if (V.sub && (V.esc !== 1 || Math.abs(V.des2) >= 50)) P.guardarAjuste(V.id, V.sub, V.esc, Math.round(V.des2)); }
+function recolocado(id, e, ms) { if (!V || V.id !== id) return; V.bus = false; if (e === null) { muestraAjuste(); aviso('No lo tengo claro. Muévelos a mano'); return; } V.esc = e; V.des2 = ms; frase(); muestraAjuste(); aviso('Recolocados'); }
+function muestraAjuste() { const d = V.esc === 1 ? V.des2 : V.t - (V.t - V.des2) / V.esc; $('jd').textContent = V.bus ? 'Buscando' : (d > 0 ? '+' : d < 0 ? '-' : '') + (Math.abs(d) / 1000).toFixed(1).replace('.', ',') + ' s'; }
+function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (!V.fin && V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta);  V = null; $('j').className = ''; $('j').innerHTML = ''; P.cerrarVideo(); P.pantalla(''); document.documentElement.classList.remove('video'); $('vp').content = 'width=393, user-scalable=no'; }
+function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) p.classList.remove('si'); else cierraVideo(); }
 function panel() {
   const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`).join('')}</div>`;
-  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Español'], [1, 'Original']])}${col('Subtítulos', 'sub', V.subs || [[0, 'Sin subtítulos'], [1, 'Español'], [2, 'Inglés']]).replace(/<\/div>$/, '') + '<button data-j="archivo">Elegir un archivo</button></div>'}${col('Velocidad', 'vel', [[.75, '0,75x'], [1, 'Normal'], [1.25, '1,25x'], [1.5, '1,5x'], [2, '2x']])}</div>`;
+  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Normal']])}${col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + (V.sub ? '<button data-j="ajusta">Recolocar</button>' : '') + '<button data-j="archivo">Usar un archivo</button></div>'}${col('Velocidad', 'vel', [[.75, '0,75x'], [1, 'Normal'], [1.25, '1,25x'], [1.5, '1,5x'], [2, '2x']])}</div>`;
   q1('.jp').classList.add('si');
 }
 const JH = {
   sale: () => cierraVideo(), para: () => { if (V.fin) a(0); pausa(!V.on); mandos(true); }, menos: () => { a(V.t - 1e4); mandos(true); }, mas: () => { a(V.t + 1e4); mandos(true); },
-  sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); else P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
+  sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); guardaAjuste(); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
   quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel,
-  pon: (b) => { V[b.dataset.k] = +b.dataset.v; P.motor(b.dataset.k, b.dataset.v); panel(); pasa(); }, archivo: () => P.subtitulo(String(V.x[0]))
+  pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
+  ajusta: () => { q1('.jp').classList.remove('si'); $('j').classList.add('aj'); muestraAjuste(); if (!V.on) pausa(true); }, listo: () => { $('j').classList.remove('aj'); },
+  corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { pausa(false); P.subtitulo(V.id); }
 };
 /** Gestos: un toque enseña los mandos, dos a un lado saltan 10 s, de lado busca y de arriba abajo cambia brillo (izquierda) o volumen (derecha). */
 (() => {
@@ -668,7 +702,7 @@ const JH = {
   const enBarra = (e) => { const c = q1('.jb').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - c.left) / c.width)) * V.dur; };
   j.addEventListener('click', (e) => { const b = e.target.closest('[data-j]'); if (b) JH[b.dataset.j](b); else if (e.target.classList.contains('jp')) e.target.classList.remove('si'); });
   j.addEventListener('pointerdown', (e) => {
-    if (!V || e.target.closest('button,.jp')) return;
+    if (!V || e.target.closest('button,.jp,.jx')) return;
     g = { x: e.clientX, y: e.clientY, t: V.t, b: !!e.target.closest('.jb'), izq: e.clientX < innerWidth / 2, m: '' }; j.setPointerCapture(e.pointerId);
     if (g.b) { V.arr = true; g.t = enBarra(e); V.t = g.t; pasa(); }
   });

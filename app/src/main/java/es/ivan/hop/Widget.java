@@ -206,7 +206,7 @@ public final class Widget extends AppWidgetProvider {
         return l.get(vuelta % l.size());
     }
 
-    private static PendingIntent ver(Context c, long archivo) { return PendingIntent.getActivity(c, 0, Ver.abrir(c, archivo), PendingIntent.FLAG_IMMUTABLE); }
+    private static PendingIntent ver(Context c, long archivo) { return PendingIntent.getActivity(c, 0, new Intent(c, Inicio.class).setData(Uri.parse("hop:ver/" + archivo)).putExtra("ver", archivo), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
     private static boolean libro(Datos.Leyendo l) { return l.categoria.equals("libro"); }
     private static String grupo(Datos.Leyendo l) { return libro(l) ? Lecturas.grupoLibro(l.titulo) : Catalogo.manga(l.titulo); }
     /** Abre el lector por donde ibas. */

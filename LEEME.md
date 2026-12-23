@@ -1,26 +1,26 @@
-# Hop 0.9
+# Hop 1.0
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. Instala VLC. Abre VLC una vez y dale acceso a todos los archivos.
-2. Instala `Hop-0.9.apk` y dale permiso para ver vídeos: "Permitir todo".
+1. VLC es opcional: solo hace falta para los vídeos que Android no sabe reproducir, casi siempre por el sonido (Dolby o DTS).
+2. Instala `Hop-1.0.apk` y dale permiso para ver vídeos: "Permitir todo".
 3. En Ajustes elige una carpeta por categoría, otra de entrada para lo que pases por cable y otra para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
-4. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Cuenta de OpenSubtitles (subtítulos). Las dos son gratuitas.
+4. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
 5. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
 
 ## De dónde sale cada dato
 
 | Qué | Fuente | Precisión |
 | --- | --- | --- |
-| Series, anime y pelis | VLC devuelve el minuto al cerrar | Exacta si abres el vídeo desde esta app o el widget |
+| Series, anime y pelis | El reproductor de Hop | Exacta. Se guarda cada cinco segundos y las pausas no cuentan |
 | Manga y cómic (.cbz, .zip) y libros (.epub sin protección) | El lector de Hop | Exacta. Se guarda en cada página |
-| Subtítulos en español | OpenSubtitles.com, por la huella del archivo y por el nombre | Con wifi se bajan solos y quedan junto al vídeo |
+| Subtítulos en español | SubDL | Con wifi se bajan solos, se recolocan comparándolos con el vídeo y quedan a su lado |
 | Capítulos que existen, portadas y sinopsis | TMDB; portadas de manga, AniList | Se guardan en el móvil |
 | Todo lo demás | Hoy > un día > "Apuntar algo de este día" | La que pongas |
 
-A internet solo salen los títulos y la huella de los vídeos, para buscar portadas, datos y subtítulos, y la consulta a GitHub si hay versión nueva. Horas e historial no salen del móvil.
+A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y la consulta a GitHub si hay versión nueva. Horas e historial no salen del móvil.
 
 ## Qué conserva los datos
 
@@ -37,20 +37,22 @@ A internet solo salen los títulos y la huella de los vídeos, para buscar porta
 | `Widget.java` | El widget grande, nativo |
 | `Calculo.java`, `Ritmo.java` | Qué falta, cuánto ocupa y cuándo acabas |
 | `Catalogo.java` | TMDB y AniList |
-| `Ver.java` | Abre el reproductor y apunta el minuto |
+| `Reproductor.java` | El vídeo, por debajo de la página, que pone los mandos y los subtítulos |
+| `Ver.java` | VLC, para lo que Android no sabe reproducir |
 | `Datos.java` | Base de datos SQLite |
 | `Fuentes.java`, `Orden.java` | Carpetas, reparto de la entrada, copia diaria y "Me falta.txt" |
 | `Lecturas.java`, `Zip.java`, `Comic.java`, `Epub.java` | Manga y libros. Del .epub solo pasa texto e imágenes, sin nada que se pueda ejecutar |
-| `Subtitulos.java`, `Repaso.java` | Subtítulos y repaso con wifi aunque no abras la app |
+| `Srt.java`, `Mkv.java`, `Sincro.java`, `Dentro.java` | Leer subtítulos, los que lleva dentro un .mkv y recolocarlos con el sonido o con otro que ya encaje |
+| `Subtitulos.java`, `Repaso.java` | Buscar subtítulos y repaso con wifi aunque no abras la app |
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 0.9 9` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.0 10` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 ## Pendiente
 
 1. Probar en el Xiaomi: nada se ha ejecutado aún en un móvil.
-2. Reproductor propio (libVLC). Las pantallas ya están en `index.html`, solo se ven en la demo.
+2. Sonido Dolby y DTS sin VLC: hace falta libVLC o mpv.
 3. Diccionario en el lector de libros.
 4. IA local para entender frases.
 
