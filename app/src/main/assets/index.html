@@ -111,6 +111,10 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bp{position:absolute;inset:0;display:none;align-items:flex-end;background:rgba(6,7,9,.45)}.bp.si{display:flex}
 .bp>div{width:100%;max-height:78%;overflow-y:auto;padding:18px 18px calc(var(--ab) + 18px);border-radius:28px 28px 0 0;background:var(--g);color:var(--b);display:flex;flex-direction:column;gap:14px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
 .bp .tr{display:flex;gap:6px}.bp .tr button{flex:1;height:48px;border-radius:16px;background:var(--r);text-align:center;font-weight:500}.bp .tr [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--libro)}
+/* La hora: en los lectores, siempre y en el mismo sitio, por encima de mandos y ventanas; en el vídeo va con los mandos */
+.reloj{font-variant-numeric:tabular-nums}
+.reloj.f{position:absolute;right:20px;top:max(6px,calc(var(--at) / 2 - 11px));z-index:3;padding:0 8px;border-radius:11px;font-size:14px;line-height:22px;font-weight:500;pointer-events:none}
+#l .reloj{background:rgba(0,0,0,.62);color:#D5D8DF}#b .reloj{color:var(--ap)}#b:not(.no) .reloj,#b:has(.bp.si) .reloj{color:#D5D8DF}
 /* Reproductor y lector: capas a pantalla completa. En la app el vídeo va por debajo y esta página, transparente, pone los mandos */
 #j,#l{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:#000;touch-action:none}
 #j.si,#l.si{display:block;animation:sale .18s linear}
@@ -552,6 +556,8 @@ function masOpciones(o, x) {
 function claveLista(e) { const k = $('ke'); if (e) { if (k) k.textContent = e; } else { if (k) k.textContent = 'Guardada. Ya estoy buscando tus portadas'; $('k').value = ''; $('k').blur(); } }
 // ---- Reproductor
 let V = null;
+function reloj() { for (const e of document.querySelectorAll('.reloj')) e.textContent = hora(Date.now()); }
+setInterval(reloj, 1000);
 const crono = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const orden = (c) => c[1] * 1e5 + c[2];
 /** El capítulo que va justo después; null si es una peli o el último. Si no está en el móvil, su id es -1. */
@@ -572,12 +578,12 @@ function abreVideo(o, x) {
   const s = siguiente(o, x), hay = s && s[0] >= 0;
   $('j').className = 'si'; $('j').style.setProperty('--col', COL[o.k]);
   $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div>
-<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${o.k === 'peli' ? '' : `<span style="color:#D5D8DF;font-weight:400">, T${x[1]} E${x[2]}</span>`}</div><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Audio y subtítulos</button></div>
+<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${o.k === 'peli' ? '' : `<span style="color:#D5D8DF;font-weight:400">, T${x[1]} E${x[2]}</span>`}</div><span class="co reloj" style="font-size:19px;margin-right:6px"></span><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Audio y subtítulos</button></div>
 <div class="jm"><button data-j="menos" aria-label="10 segundos atrás">${salto('M12 5a8 8 0 1 1-7.500 5.200M12 1.500L8 5l4 3.500')}</button><button class="g" data-j="para" aria-label="Pausa"></button><button data-j="mas" aria-label="10 segundos adelante">${salto('M12 5a8 8 0 1 0 7.500 5.200M12 1.500L16 5l-4 3.500')}</button></div>
 <div><div class="fila" style="gap:16px"><span class="co" id="jt" style="width:58px;font-size:17px"></span><div class="jb cre" role="slider" aria-label="Por dónde va"><i></i><b></b></div><span class="co" id="jq" style="width:62px;font-size:17px;text-align:right"></span>${hay ? `<button class="pas" data-j="sig" style="background:rgba(16,18,22,.6)">Siguiente</button>` : ''}</div></div></div>
 <div class="jn">${hay ? `<button class="gran" data-j="sig">${PLAY}Ver ${cual(o, s)}</button><button class="cua" data-j="quita" aria-label="Quitar">${ico(X, 20)}</button>` : `<span class="ja si" style="position:static;transform:none">${s ? 'No tienes el ' + s[2] : o.k === 'peli' ? 'Se acabó' : 'Era el último'}</span><button class="gran" data-j="sale" style="padding:0 26px">Salir</button>`}</div>
 <div class="jl"><button class="pas" data-j="cerrojo" style="height:52px;padding:0 24px;border-radius:26px;background:rgba(16,18,22,.86)">Desbloquear</button></div><div class="ja" role="status" id="ja"></div><div class="jp"></div>`;
-  pausa(true); mandos(true); pasa();
+  reloj(); pausa(true); mandos(true); pasa();
 }
 const salto = (d) => `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="${d}"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`;
 const q1 = (c) => $('j').querySelector(c);
@@ -656,9 +662,9 @@ function abreLector(o, i) {
   P.pantalla('lector');
   $('l').className = 'si no';
   $('l').innerHTML = `<div id="lh" style="position:absolute;inset:0"></div><div class="lc a"><button class="cua" data-l="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq">${esc(q[1])}</div></div></div>
-<div class="lc b"><div class="entre"><span class="co" id="lp" style="font-size:19px"></span><button data-l="sentido" aria-haspopup="listbox" aria-label="Sentido de lectura"></button></div><input type="range" min="0" max="${q[2] - 1}" aria-label="Página"></div>`;
+<span class="reloj f"></span><div class="lc b"><div class="entre"><span class="co" id="lp" style="font-size:19px"></span><button data-l="sentido" aria-haspopup="listbox" aria-label="Sentido de lectura"></button></div><input type="range" min="0" max="${q[2] - 1}" aria-label="Página"></div>`;
   L.finh = `<div class="fin"><div><div class="co" style="font-size:36px;line-height:42px">Has acabado el ${esc(q[1].toLowerCase())}</div><div class="gris">${s ? (o.quedan - (q[4] ? 0 : 1) > 1 ? 'Te quedan ' + (o.quedan - (q[4] ? 0 : 1)) : 'Es el que te queda') : 'No tienes más en el móvil'}</div></div>${s ? `<button class="gran" style="background:var(--manga);color:var(--n)" data-l="sig">Leer ${esc(s[1].toLowerCase())}</button>` : ''}<button class="gran osc" data-l="sale">Salir</button></div>`;
-  $('l').querySelector('input').oninput = (e) => { L.n = +e.target.value; hojas(); };
+  reloj(); $('l').querySelector('input').oninput = (e) => { L.n = +e.target.value; hojas(); };
   sentido();
 }
 function sentido() {
@@ -739,8 +745,8 @@ function abreLibro(o, i) {
   $('b').className = 'si no ' + LET.fondo;
   $('b').innerHTML = `<div class="bw"><div class="bt" lang="es"></div></div><div class="bf"><span id="bq"></span><span id="bk"></span></div>
 <div class="lc a"><button class="cua" data-b="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq una" id="bc"></div></div><button class="cua" data-b="indice" aria-label="Capítulos">${ico('M4 6h16M4 12h16M4 18h16', 22)}</button><button class="cua co" data-b="letra" aria-label="Letra y fondo" style="font-size:22px">Aa</button></div>
-<div class="lc b"><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
-  $('b').querySelector('input').onchange = (e) => { let l = e.target.value / 1000 * B.letras, i = 0; while (i < B.caps.length - 1 && l >= B.caps[i][1]) l -= B.caps[i++][1]; B.i = i; B.f = Math.min(.999, l / B.caps[i][1]); capitula(); };
+<span class="reloj f"></span><div class="lc b"><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
+  reloj(); $('b').querySelector('input').onchange = (e) => { let l = e.target.value / 1000 * B.letras, i = 0; while (i < B.caps.length - 1 && l >= B.caps[i][1]) l -= B.caps[i++][1]; B.i = i; B.f = Math.min(.999, l / B.caps[i][1]); capitula(); };
   $('b').querySelector('input').oninput = (e) => { $('bk').textContent = Math.round(e.target.value / 10) + ' %'; };
   capitula();
 }
