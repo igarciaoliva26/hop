@@ -22,6 +22,9 @@ with sync_playwright() as p:
     f.click('#l',position=dict(x=30,y=400)); w(400); ok(f.evaluate('L.n')==9,'izquierda avanza'); f.click('#l',position=dict(x=196,y=400)); w(500); foto(); f.click('[data-l=sentido]'); w(300); foto(); f.click('[role=option]:has-text("Tira")'); w(500); ok(f.evaluate('L.n')==9,'tira conserva'); foto(); f.click('[data-l=sentido]'); w(300); f.click('[role=option]:has-text("Cómic")'); w(300)
     f.evaluate("$('l').classList.add('no')"); w(250); f.dblclick('#l',position=dict(x=196,y=300)); w(300); ok(f.evaluate('L.z')>2,'zoom'); f.evaluate('hojas()')
     bx=f.locator('#l').bounding_box(); g.mouse.move(bx['x']+300,bx['y']+400); g.mouse.down(); g.mouse.move(bx['x']+100,bx['y']+400,steps=5); g.mouse.up(); w(400); ok(f.evaluate('L.n')==10,'arrastrar')
+    ok('quedan' not in f.inner_text('#lp'),'manga sin ritmo aún'); f.evaluate("L.n=0;hojas()")
+    for k in range(11): f.evaluate("L.desde=Date.now()-20000;pagina(1)")
+    ok('quedan 2 min' in f.inner_text('#l') or 'quedan 2 min' in f.evaluate("$('lp').textContent"),'manga: tiempo '+f.evaluate("$('lp').textContent"))
     for i in range(30):
         if f.evaluate('L.n>=L.tot'): break
         f.evaluate('pagina(1)'); w(20)
@@ -38,7 +41,12 @@ with sync_playwright() as p:
     x0=f.evaluate('[B.i,B.n]'); ok(g.is_visible('#s'),'libro: hora y batería siempre'); f.click('#b',position=dict(x=360,y=400)); w(300); ok(f.evaluate('B.n')==x0[1]+1,'pasa página'); f.click('#b',position=dict(x=196,y=400)); w(300); foto(); f.click('[data-b=letra]'); w(300); fr=f.evaluate('B.f'); f.click('[data-b=mide][data-v="1"]'); f.click('[data-v=papel]'); w(300); foto(); ok(abs(f.evaluate('B.n/B.tot')-fr)<.06,'mantiene el sitio'); f.evaluate('atras()'); f.click('[data-b=indice]'); w(300); foto(); f.click('[data-b=va] >> nth=5'); w(300)
     ok(f.evaluate("(()=>{const t=document.querySelector('.bt');return Math.abs((t.scrollWidth+52)/innerWidth-B.tot)<.02})()"),'páginas exactas')
     w(200); g.screenshot(path='/tmp/rp.png'); ok(g.evaluate("document.getElementById('s').className")=='o','barra oscura sobre papel'); f.evaluate('pasaB(-1)'); w(250); ok(f.evaluate('B.i')==4 and f.evaluate('B.n===B.tot-1'),'atrás va al final del anterior'); f.evaluate('pasaB(1)'); 
-    for i in range(80):
+    v0=f.evaluate('B.vel'); f.evaluate("B.i=0;B.f=0;capitula()")
+    for k in range(12): f.evaluate("B.desde=Date.now()-60000;pasaB(1)")
+    v1=f.evaluate('B.vel'); ok(v1<v0*.75,'aprende tu velocidad %s %s'%(v0,v1))
+    for k in range(8): f.evaluate("B.desde=Date.now()-500;pasaB(1)")
+    ok(f.evaluate('B.vel')==v1,'pasar de largo no cuenta'); f.evaluate("B.desde=Date.now()-3600000;pasaB(1)"); ok(f.evaluate('B.vel')==v1,'dejarlo quieto no cuenta')
+    for i in range(200):
         if f.evaluate('B.fin'): break
         f.evaluate('pasaB(1)')
     w(300); ok('Has acabado' in f.inner_text('#b'),'fin del libro'); ok(g.evaluate("document.getElementById('s').className")=='','barra clara sobre panel'); f.click('.bp [data-b=sale]'); w(500); ok('100 %' in f.inner_text('#v'),'leído'); f.evaluate("pest('resumen')"); w(400); foto(); f.evaluate("pest('ajustes')"); w(400); ok('Libros' in f.inner_text('#v'),'ajustes')
