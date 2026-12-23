@@ -19,7 +19,7 @@ import java.util.List;
 
 /** Lo último visto en grande, el resto de categorías en pequeño y las horas de la semana. */
 public final class Widget extends AppWidgetProvider {
-    private static final String OTRA = "es.ivan.hop.OTRA", VISTO = "es.ivan.hop.VISTO";
+    private static final String OTRA = "es.ivan.hop.OTRA";
     static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Manga y cómic" };
     static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFA6E5CB };
     private static final int[] PASTILLAS = { R.drawable.p_serie, R.drawable.p_anime, R.drawable.p_peli, R.drawable.p_manga };
@@ -28,7 +28,7 @@ public final class Widget extends AppWidgetProvider {
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { aparte(c, false, null); }
 
     @Override public void onReceive(Context c, Intent i) {
-        if (OTRA.equals(i.getAction()) || VISTO.equals(i.getAction())) aparte(c, false, i);
+        if (OTRA.equals(i.getAction())) aparte(c, false, i);
         else super.onReceive(c, i);
     }
 
@@ -47,14 +47,9 @@ public final class Widget extends AppWidgetProvider {
     }
 
     private static void pulsado(Context c, Intent i) {
-        if (VISTO.equals(i.getAction())) {
-            Ficha f = Datos.de(c).buscar(i.getLongExtra("archivo", -1));
-            if (f != null) Datos.de(c).marcar(f, true);
-        } else {
-            SharedPreferences a = c.getSharedPreferences("widget", Context.MODE_PRIVATE);
-            String k = i.getStringExtra("cual");
-            a.edit().putInt(k, a.getInt(k, 0) + 1).putLong(k + "_dia", hoy()).apply();
-        }
+        SharedPreferences a = c.getSharedPreferences("widget", Context.MODE_PRIVATE);
+        String k = i.getStringExtra("cual");
+        a.edit().putInt(k, a.getInt(k, 0) + 1).putLong(k + "_dia", hoy()).apply();
     }
 
     private static long hoy() { Calendar k = Calendar.getInstance(); return k.get(Calendar.YEAR) * 1000L + k.get(Calendar.DAY_OF_YEAR); }
@@ -98,7 +93,6 @@ public final class Widget extends AppWidgetProvider {
             v.setTextColor(R.id.cat, 0xFFB9BDC7);
             v.setTextViewText(R.id.titulo, "Aún no hay nada");
             v.setTextViewText(R.id.detalle, "Toca para elegir tus carpetas");
-            v.setViewVisibility(R.id.visto, View.GONE);
             v.setViewVisibility(R.id.seguir, View.GONE);
             v.setViewVisibility(R.id.imagen, View.GONE);
             v.setViewVisibility(R.id.barra, View.GONE);
@@ -115,17 +109,13 @@ public final class Widget extends AppWidgetProvider {
                 abre = leer(c);
                 v.setTextViewText(R.id.titulo, leo.titulo);
                 v.setTextViewText(R.id.detalle, leo.detalle);
-                v.setViewVisibility(R.id.visto, View.GONE);
-            } else {
+                } else {
                 b = Imagenes.archivo(Catalogo.imagen(c, "fondos", obra.grupo));
                 if (b == null) b = Imagenes.de(c, obra.sig.f.archivo);
                 tanto = obra.sig.f.empezado() ? obra.sig.f.porcentaje() : 0;
                 abre = ver(c, obra.sig.f.archivo);
                 v.setTextViewText(R.id.titulo, obra.titulo);
                 v.setTextViewText(R.id.detalle, Textos.detalle(obra.sig));
-                v.setViewVisibility(R.id.visto, View.VISIBLE);
-                v.setOnClickPendingIntent(R.id.visto, PendingIntent.getBroadcast(c, 0, new Intent(c, Widget.class).setAction(VISTO)
-                        .setData(Uri.parse("hop:visto/" + obra.sig.f.archivo)).putExtra("archivo", obra.sig.f.archivo), PendingIntent.FLAG_IMMUTABLE));
             }
             // Límite de memoria de los widgets: la foto grande va a 1,5 puntos por dp
             v.setImageViewBitmap(R.id.imagen, Imagenes.recortar(b, w * 3 / 2, h * 3 / 2, 27, 27, 0));

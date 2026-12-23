@@ -18,6 +18,8 @@ import android.os.Environment;
 import android.os.StatFs;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceResponse;
@@ -88,12 +90,23 @@ public final class Inicio extends Activity {
             @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; } // la página no navega a ningún sitio
         });
         FrameLayout raiz = new FrameLayout(this);
-        raiz.setFitsSystemWindows(true);
+        // Pantalla completa: la página llega a los bordes y solo deja sitio al teclado
+        raiz.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(0, 0, 0, i.getSystemWindowInsetBottom()); return i.consumeSystemWindowInsets(); }
+        });
         raiz.setBackgroundColor(getColor(R.color.fondo));
         raiz.addView(web);
         setContentView(raiz);
         web.loadUrl(CASA + "index.html");
         if (!datos.puedeLeer()) requestPermissions(new String[] { Datos.permiso() }, 1);
+    }
+
+    /** Esconde la hora y los gestos; deslizando desde un borde vuelven a salir un momento. */
+    @SuppressWarnings("deprecation") // el sustituto no existe en la versión con la que se compila
+    @Override public void onWindowFocusChanged(boolean con) {
+        super.onWindowFocusChanged(con);
+        if (con) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
     @Override protected void onResume() { super.onResume(); if (lista) cargar(); }

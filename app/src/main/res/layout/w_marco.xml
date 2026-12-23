@@ -10,7 +10,6 @@
                 <TextView android:id="@+id/titulo" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FFF2F3EE" android:textSize="25sp" android:textStyle="bold" />
                 <TextView android:id="@+id/detalle" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FFB9BDC7" android:textSize="14sp" />
             </LinearLayout>
-            <ImageView android:id="@+id/visto" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/p_gris" android:contentDescription="Marcar como visto" android:padding="12dp" android:src="@drawable/i_visto" />
             <ImageView android:id="@+id/seguir" android:layout_width="60dp" android:layout_height="48dp" android:layout_marginStart="8dp" android:contentDescription="Seguir" android:padding="12dp" android:src="@drawable/i_play" />
         </LinearLayout>
     </LinearLayout>

@@ -157,8 +157,6 @@ final class Calculo {
         else s.append("Unos ").append(gb(total)).append(" en total\r\n\r\n");
         for (Obra o : l) {
             s.append(o.titulo).append(": ").append(texto(o.faltan)).append(" (").append(gb(o.bytesFaltan)).append(")");
-            if (o.diasFalta == 0) s.append(", te toca ya");
-            else if (o.diasFalta > 0) s.append(o.diasFalta == 1 ? ", te toca mañana" : ", te toca en " + o.diasFalta + " días");
             s.append("\r\n");
         }
         if (!deseos.isEmpty()) {

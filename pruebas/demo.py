@@ -28,15 +28,15 @@ window.P=new Proxy({},{get:(_,k)=>(...a)=>hace[k]?hace[k](...a):av(deMovil[k]||'
 '''.replace('__E__',json.dumps(E,ensure_ascii=False).replace('</','<\\/'))
 app=html.replace("<script>\n'use strict';",falso+"<script>\n'use strict';",1); assert falso in app
 app=app.replace('sans-serif-condensed','Roboto Condensed').replace('<style>','<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@700&display=swap"><style>',1)
-# Pantalla del Mi 11 Lite 5G: 1080 x 2400 px a 440 ppp son 393 x 873 puntos, con las barras de Android incluidas
+# Pantalla del Mi 11 Lite 5G: 1080 x 2400 px a 440 ppp son 393 x 873 puntos, a pantalla completa
 fuera='''<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hop para probar</title><meta name="claude:search" content="Maqueta interactiva de Hop, una app de Android para llevar la cuenta de series, anime, pelis y manga. Es la app real a tamaño de pantalla de un Xiaomi Mi 11 Lite 5G, con datos inventados: se toca, se navega por sus pestañas y se prueban calendario, biblioteca, resumen y ajustes.">
 <style>:root{color-scheme:dark}html,body{height:100%}body{margin:0;background:#C9CED6;overflow:hidden;font:500 13px/16px Roboto,system-ui,sans-serif;color:#F2F3EE}
 #t{position:absolute;left:50%;top:50%;width:417px;height:897px;margin:-448.5px 0 0 -208.5px;border-radius:54px;background:#08090B;box-shadow:inset 0 0 0 2px #4A4E57,0 18px 50px rgba(16,18,22,.45)}
 #p{position:absolute;left:12px;top:12px;width:393px;height:873px;border-radius:42px;overflow:hidden;background:#101216;display:flex;flex-direction:column}
-#s{height:38px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px 0 60px}#c{position:absolute;left:24px;top:9px;width:22px;height:22px;border-radius:11px;background:#000;box-shadow:inset 0 0 0 1px #2B2F39,inset 0 0 6px 2px #1E2A44}
-iframe{flex:1;width:393px;border:0;display:block}#g{height:24px;flex:none;display:flex;align-items:center;justify-content:center;background:#1B1E25}#g i{width:108px;height:4px;border-radius:2px;background:#F2F3EE}
+#c{position:absolute;left:24px;top:9px;width:22px;height:22px;border-radius:11px;background:#000;box-shadow:inset 0 0 0 1px #2B2F39,inset 0 0 6px 2px #1E2A44}
+iframe{flex:1;width:393px;border:0;display:block}
 .b{position:absolute;right:-3px;width:3px;border-radius:0 2px 2px 0;background:#4A4E57}</style></head>
-<body><div id="t"><span class="b" style="top:190px;height:96px"></span><span class="b" style="top:316px;height:54px"></span><div id="p"><div id="s" aria-hidden="true"><span>11:00</span><span>87 %</span></div><iframe title="Hop" src="app.html"></iframe><div id="g" aria-hidden="true"><i></i></div><div id="c" aria-hidden="true"></div></div></div>
+<body><div id="t"><span class="b" style="top:190px;height:96px"></span><span class="b" style="top:316px;height:54px"></span><div id="p"><iframe title="Hop" src="app.html"></iframe><div id="c" aria-hidden="true"></div></div></div>
 <script>const t=document.getElementById('t'),q=()=>{t.style.transform='scale('+Math.min(1,(innerHeight-24)/897,(innerWidth-16)/417)+')'};addEventListener('resize',q);q()</script></body></html>'''
 d=sys.argv[1]; os.makedirs(d,exist_ok=True); open(d+'/index.html','w').write(fuera); open(d+'/app.html','w').write(app)

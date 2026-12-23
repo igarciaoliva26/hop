@@ -37,7 +37,7 @@ html=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../app/src/ma
 if __name__=='__main__':
   with sync_playwright() as p:
     b=p.chromium.launch(); errores=[]; mal=0
-    def pag(datos,w=393,h=817):
+    def pag(datos,w=393,h=873):
         g=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1); g.on('pageerror',lambda e:errores.append(str(e)))
         g.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html; charset=utf-8') if r.request.url.endswith('index.html') else r.fulfill(status=404,body=''))
         g.add_init_script('window.LOG=[];const E=%s;window.P=new Proxy({},{get:(_,k)=>(...a)=>{LOG.push([k,...a]);if(k==="lista")setTimeout(()=>llega(E),0);if(k==="buscar")return JSON.stringify(["s|frieren","s|dr. stone"]);if(k==="clave")claveLista(a[0].length===32?null:"Esa no es");}})'%json.dumps(datos).replace('</','<\\/'))
@@ -49,16 +49,16 @@ if __name__=='__main__':
     def ancho(q): ok(g.evaluate("(()=>{const v=document.getElementById('v');return v.scrollWidth<=v.clientWidth+1})()"),'se sale de ancho en '+q)
     txt=lambda:g.inner_text('body'); log=lambda:g.evaluate('LOG.at(-1)'); at=lambda:g.evaluate('atras()'); toca=lambda s:g.click(s,timeout=3000)
     ok('Dark' in txt() and 'te quedan 19 min' in txt(),'hoy: último'); ok('5 caps. y 20 min' in txt(),'hoy: Fargo'); ok('No tienes el 12' in txt(),'hoy: Monster'); ancho('hoy'); foto('hoy')
-    toca('[aria-label="Seguir con Dark"]'); ok(log()[0]=='ver','seguir abre el vídeo'); toca('[aria-label="Marcar como visto"]'); ok(log()==['marcar','s|dark',1,3,True],'marcar visto desde Hoy'); toca('button:has-text("Sigue con")'); ok('No está en el móvil' in txt(),'el título abre la ficha'); at()
+    toca('[aria-label="Seguir con Dark"]'); ok(log()[0]=='ver','seguir abre el vídeo'); ok(g.locator('[aria-label="Marcar como visto"]').count()==0,'sin botón de visto en Hoy'); toca('button:has-text("Sigue con")'); ok('No está en el móvil' in txt(),'el título abre la ficha'); toca('text=Marcar T1 E3 como visto'); ok(log()==['marcar','s|dark',1,3,True],'marcar visto desde la ficha'); at()
     toca('[aria-label="Día 19"]'); foto('dia'); ok('El sábado 19' in txt(),'ventana del día'); toca('text=Apuntar algo de este día'); g.fill('#at','Peli en el cine'); g.fill('#am','120'); foto('apuntar'); toca('text=Guardar'); ok(log()[:3]==['apuntar','serie','Peli en el cine'],'apuntar'); ok(not g.is_visible('#m'),'se cierra')
     toca('[aria-label="Mes anterior"]'); ok('Noviembre' in txt(),'mes anterior'); toca('[aria-label="Mes siguiente"]')
     toca('nav >> text=Biblioteca'); ancho('biblioteca'); foto('biblioteca'); toca('#v >> text=20 min'); ok('Frieren' not in txt() and 'Dark' in txt(),'filtro de 20 minutos'); toca('text=Da igual')
     toca('section:has-text("Series") >> text=Ver todo'); ok('Mindhunter' in txt() and 'Vagabond' not in txt(),'ver todo'); foto('vertodo'); ok(at() and 'Vagabond' in txt(),'atrás desde ver todo')
     g.fill('[name=q]','algo corto'); g.press('[name=q]','Enter'); g.wait_for_timeout(300); ok('Esto encaja' in txt() and 'Dune' not in txt(),'búsqueda'); foto('buscar'); at()
-    toca('button:has-text("Me falta")'); ancho('falta'); foto('falta'); ok('Solo el 6' in txt() and 'Del 12 al 74' in txt(),'me falta'); toca('.pas:has-text("Apuntar") >> nth=0'); g.fill('#qt','Blade Runner'); g.click('#m >> text=Pelis'); toca('#m .gran'); ok(log()==['desear','Blade Runner','peli',True],'desear'); toca('.fila:has-text("True Detective") >> text=Apuntar'); ok(log()[1]=='True Detective','recomendación'); at()
+    toca('button:has-text("Me falta")'); ancho('falta'); foto('falta'); ok('Solo el 6' in txt() and 'Del 12 al 74' in txt() and 'te toca' not in txt(),'me falta'); toca('.pas:has-text("Apuntar") >> nth=0'); g.fill('#qt','Blade Runner'); g.click('#m >> text=Pelis'); toca('#m .gran'); ok(log()==['desear','Blade Runner','peli',True],'desear'); toca('.fila:has-text("True Detective") >> text=Apuntar'); ok(log()[1]=='True Detective','recomendación'); at()
     toca('button:has-text("Liberar")'); toca('button:has-text("Severance")'); ancho('liberar'); foto('liberar'); toca('.gran'); ok(log()[0]=='borrar' and len(log()[1].split(','))==9,'borrar 9 archivos'); at()
     toca('section >> button:has-text("Dark")'); ancho('ficha'); foto('ficha'); toca('.fila:has-text("Sin ver") >> nth=0'); foto('capitulo'); ok('Abrir con otro reproductor' in txt(),'abrir con'); toca('text=Marcar como visto >> nth=0'); ok(log()==['marcar','s|dark',1,4,True],'marcar'); toca('text=Abandonar serie'); foto('abandonar'); toca('#m .gran'); ok(log()==['abandonar','s|dark',True],'abandonar')
-    toca('nav >> text=Resumen'); ancho('resumen'); foto('resumen'); toca('text=Mes >> nth=0'); ancho('resumen mes'); foto('resumenmes'); toca('text=Año'); foto('resumenanio'); ancho('resumen año'); 
+    toca('nav >> text=Resumen'); ancho('resumen'); foto('resumen'); toca('section:has-text("A tu ritmo") >> text=Ver todo'); ancho('ritmo'); foto('ritmo'); ok('Lo normal, 20' in txt() and 'Vagabond' in txt(),'ritmo completo'); at(); toca('text=Mes >> nth=0'); ancho('resumen mes'); foto('resumenmes'); toca('text=Año'); foto('resumenanio'); ancho('resumen año'); 
     toca('text=Tu noviembre'); ancho('rewind'); foto('rewind'); ok(g.locator('.cuad').count()==8,'ocho cuadros')
     qs=g.evaluate("[...document.querySelectorAll('.cuad')].map(x=>x.innerText)"); ok(sum('\n' in q for q in qs)==1,'solo uno descubierto al entrar')
     for i in range(8):
