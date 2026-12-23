@@ -66,6 +66,7 @@ public final class Inicio extends Activity {
     private Catalogo catalogo;
     private volatile Datos.Foto foto;
     private boolean lista;
+    private int arriba, abajo; // lo que ocupan las barras de Android, en píxeles
     private String subDe; // el vídeo para el que se está eligiendo subtítulo
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -90,10 +91,19 @@ public final class Inicio extends Activity {
             @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; } // la página no navega a ningún sitio
         });
         FrameLayout raiz = new FrameLayout(this);
-        // Pantalla completa: la página llega a los bordes y solo deja sitio al teclado
+        // La página llega hasta los bordes, por debajo de las barras de Android. Solo se encoge con el teclado
         raiz.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(0, 0, 0, i.getSystemWindowInsetBottom()); return i.consumeSystemWindowInsets(); }
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
+                boolean teclado = i.getSystemWindowInsetBottom() > i.getStableInsetBottom();
+                v.setPadding(0, 0, 0, teclado ? i.getSystemWindowInsetBottom() : 0);
+                arriba = i.getSystemWindowInsetTop();
+                abajo = teclado ? 0 : i.getSystemWindowInsetBottom();
+                margenes();
+                return i.consumeSystemWindowInsets();
+            }
         });
+        try { android.view.Window.class.getMethod("setNavigationBarContrastEnforced", boolean.class).invoke(getWindow(), false); } // sin velo gris bajo los botones de Android
+        catch (ReflectiveOperationException e) { /* solo cambia el aspecto de esa barra */ }
         raiz.setBackgroundColor(getColor(R.color.fondo));
         raiz.addView(web);
         setContentView(raiz);
@@ -101,12 +111,10 @@ public final class Inicio extends Activity {
         if (!datos.puedeLeer()) requestPermissions(new String[] { Datos.permiso() }, 1);
     }
 
-    /** Esconde la hora y los gestos; deslizando desde un borde vuelven a salir un momento. */
-    @SuppressWarnings("deprecation") // el sustituto no existe en la versión con la que se compila
-    @Override public void onWindowFocusChanged(boolean con) {
-        super.onWindowFocusChanged(con);
-        if (con) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    /** En puntos de la página, que mide siempre 393 de ancho. */
+    private void margenes() {
+        int ancho = getResources().getDisplayMetrics().widthPixels;
+        if (lista) js("margenes(" + Math.round(arriba * 393f / ancho) + "," + Math.round(abajo * 393f / ancho) + ")");
     }
 
     @Override protected void onResume() { super.onResume(); if (lista) cargar(); }
@@ -252,7 +260,7 @@ public final class Inicio extends Activity {
     private void avisar(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     public final class Puente {
-        @JavascriptInterface public void lista() { hacer(new Runnable() { @Override public void run() { lista = true; cargar(); } }); }
+        @JavascriptInterface public void lista() { hacer(new Runnable() { @Override public void run() { lista = true; margenes(); cargar(); } }); }
         @JavascriptInterface public void ver(final String id) { hacer(new Runnable() { @Override public void run() { startActivity(Ver.abrir(Inicio.this, Long.parseLong(id))); } }); }
         @JavascriptInterface public void verCon(final String id) { hacer(new Runnable() { @Override public void run() { startActivity(Ver.abrir(Inicio.this, Long.parseLong(id)).putExtra("elegir", true)); } }); }
         @JavascriptInterface public void subtitulo(final String id) {

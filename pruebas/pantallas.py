@@ -40,14 +40,14 @@ if __name__=='__main__':
     def pag(datos,w=393,h=873):
         g=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1); g.on('pageerror',lambda e:errores.append(str(e)))
         g.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html; charset=utf-8') if r.request.url.endswith('index.html') else r.fulfill(status=404,body=''))
-        g.add_init_script('window.LOG=[];const E=%s;window.P=new Proxy({},{get:(_,k)=>(...a)=>{LOG.push([k,...a]);if(k==="lista")setTimeout(()=>llega(E),0);if(k==="buscar")return JSON.stringify(["s|frieren","s|dr. stone"]);if(k==="clave")claveLista(a[0].length===32?null:"Esa no es");}})'%json.dumps(datos).replace('</','<\\/'))
+        g.add_init_script('window.LOG=[];const E=%s;window.P=new Proxy({},{get:(_,k)=>(...a)=>{LOG.push([k,...a]);if(k==="lista"){margenes(38,24);setTimeout(()=>llega(E),0)};if(k==="buscar")return JSON.stringify(["s|frieren","s|dr. stone"]);if(k==="clave")claveLista(a[0].length===32?null:"Esa no es");}})'%json.dumps(datos).replace('</','<\\/'))
         g.goto('https://hop.invalid/index.html'); g.wait_for_timeout(100); return g
     g=pag(E); foto=lambda n,full=False:g.screenshot(path=f'/tmp/pdi/{n}.png')
     def ok(c,q):
         global mal_
         if not c: errores.append('FALLA: '+q)
     def ancho(q): ok(g.evaluate("(()=>{const v=document.getElementById('v');return v.scrollWidth<=v.clientWidth+1})()"),'se sale de ancho en '+q)
-    txt=lambda:g.inner_text('body'); log=lambda:g.evaluate('LOG.at(-1)'); at=lambda:g.evaluate('atras()'); toca=lambda s:g.click(s,timeout=3000)
+    txt=lambda:g.inner_text('body'); log=lambda:g.evaluate('LOG.at(-1)'); at=lambda:(g.evaluate('atras()'),g.wait_for_timeout(350))[0]; toca=lambda s:(g.wait_for_timeout(320),g.click(s,timeout=3000),g.wait_for_timeout(320))
     ok('Dark' in txt() and 'te quedan 19 min' in txt(),'hoy: último'); ok('5 caps. y 20 min' in txt(),'hoy: Fargo'); ok('No tienes el 12' in txt(),'hoy: Monster'); ancho('hoy'); foto('hoy')
     toca('[aria-label="Seguir con Dark"]'); ok(log()[0]=='ver','seguir abre el vídeo'); ok(g.locator('[aria-label="Marcar como visto"]').count()==0,'sin botón de visto en Hoy'); toca('button:has-text("Sigue con")'); ok('No está en el móvil' in txt(),'el título abre la ficha'); toca('text=Marcar T1 E3 como visto'); ok(log()==['marcar','s|dark',1,3,True],'marcar visto desde la ficha'); at()
     toca('[aria-label="Día 19"]'); foto('dia'); ok('El sábado 19' in txt(),'ventana del día'); toca('text=Apuntar algo de este día'); g.fill('#at','Peli en el cine'); g.fill('#am','120'); foto('apuntar'); toca('text=Guardar'); ok(log()[:3]==['apuntar','serie','Peli en el cine'],'apuntar'); ok(not g.is_visible('#m'),'se cierra')
@@ -66,6 +66,8 @@ if __name__=='__main__':
     foto('rewindabierto'); toca('text=Año'); g.wait_for_timeout(100); foto('rewindanio'); g.locator('.cuad').nth(0).click(); g.wait_for_timeout(380); foto('t_anio'); ancho('año'); at(); at()
     toca('nav >> text=Ajustes'); ancho('ajustes'); foto('ajustes'); toca('text=Dar por visto'); ok(log()==['ajuste','umbral','90'],'umbral'); toca('text=Reproductor'); ok(log()==['ajuste','reproductor','org.videolan.vlc'],'reproductor'); toca('text=Títulos abandonados'); ok('Westworld <b>' in txt(),'texto con símbolos'); toca('text=Recuperar'); ok(log()[2]==False,'recuperar'); at()
     toca('text=Datos de pelis y series'); ancho('clave'); g.fill('#k','corta'); toca('text=Comprobar y guardar'); ok('Esa no es' in txt(),'clave mala'); g.fill('#k','a'*32); toca('text=Comprobar y guardar'); ok('Guardada' in txt(),'clave buena'); foto('clave'); at(); ok(at() and 'Sigue con' in txt(),'atrás va a Hoy'); ok(at() is False,'atrás sale')
+    g=pag(E); toca('nav >> text=Biblioteca'); toca('button:has-text("Me falta")'); g.evaluate('atras();atras();atras()'); g.wait_for_timeout(500); ok('Sigue con' in txt(),'tres atrás seguidos')
+    toca('button:has-text("Sigue con")'); g.evaluate("document.getElementById('v').scrollTop=600"); g.wait_for_timeout(200); ok(g.evaluate("(()=>{const t=document.querySelector('.tit h1').getBoundingClientRect(),m=document.querySelector('.mini').getBoundingClientRect(),c=getComputedStyle(document.querySelector('.mini'));return t.top>=38&&t.bottom<=98&&m.top>=38&&+c.opacity===1&&t.right<m.left+1})()"),'cabecera pegada con título y play'); toca('.mini'); ok(log()[0]=='ver','play de la cabecera')
     g=pag(VACIO); foto('v_hoy'); ok('Falta un permiso' in txt(),'sin permiso')
     for t in ['Biblioteca','Resumen','Ajustes']: toca('nav >> text='+t); ancho('vacío '+t); foto('v_'+t)
     g=pag(E,320,640); 
