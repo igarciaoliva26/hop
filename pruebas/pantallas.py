@@ -37,7 +37,7 @@ html=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../app/src/ma
 if __name__=='__main__':
   with sync_playwright() as p:
     b=p.chromium.launch(); errores=[]; mal=0
-    def pag(datos,w=393,h=851):
+    def pag(datos,w=393,h=817):
         g=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1); g.on('pageerror',lambda e:errores.append(str(e)))
         g.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html; charset=utf-8') if r.request.url.endswith('index.html') else r.fulfill(status=404,body=''))
         g.add_init_script('window.LOG=[];const E=%s;window.P=new Proxy({},{get:(_,k)=>(...a)=>{LOG.push([k,...a]);if(k==="lista")setTimeout(()=>llega(E),0);if(k==="buscar")return JSON.stringify(["s|frieren","s|dr. stone"]);if(k==="clave")claveLista(a[0].length===32?null:"Esa no es");}})'%json.dumps(datos).replace('</','<\\/'))

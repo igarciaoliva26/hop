@@ -21,7 +21,7 @@ import java.util.List;
 public final class Widget extends AppWidgetProvider {
     private static final String OTRA = "es.ivan.hop.OTRA", VISTO = "es.ivan.hop.VISTO";
     static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Manga y cómic" };
-    static final int[] COLORES = { 0xFFE8FF3A, 0xFFFF8A5C, 0xFF7CC4FF, 0xFFB79CFF };
+    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFA6E5CB };
     private static final int[] PASTILLAS = { R.drawable.p_serie, R.drawable.p_anime, R.drawable.p_peli, R.drawable.p_manga };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { aparte(c, true, null); }

@@ -4,9 +4,9 @@
     <path android:fillColor="#FF101216" android:pathData="M46,54.500a1.500,1.500 0,0 1,2.300 -1.300L64.500,64.200a1.500,1.500 0,0 1,0 2.600L48.300,77.800A1.500,1.500 0,0 1,46 76.500z" android:strokeColor="#FF101216" android:strokeLineJoin="round" android:strokeWidth="5" />
     <group>
         <clip-path android:pathData="M46,54.500a1.500,1.500 0,0 1,2.300 -1.300L64.500,64.200a1.500,1.500 0,0 1,0 2.600L48.300,77.800A1.500,1.500 0,0 1,46 76.500z" />
-        <path android:fillColor="#FFE8FF3A" android:pathData="M44,50h24v9.500h-24z" />
-        <path android:fillColor="#FFFF8A5C" android:pathData="M44,59.500h24v6h-24z" />
-        <path android:fillColor="#FF7CC4FF" android:pathData="M44,65.500h24v6h-24z" />
-        <path android:fillColor="#FFB79CFF" android:pathData="M44,71.500h24v9h-24z" />
+        <path android:fillColor="#FFF6E36F" android:pathData="M44,50h24v9.500h-24z" />
+        <path android:fillColor="#FFFFB3A8" android:pathData="M44,59.500h24v6h-24z" />
+        <path android:fillColor="#FF8FC7F5" android:pathData="M44,65.500h24v6h-24z" />
+        <path android:fillColor="#FFA6E5CB" android:pathData="M44,71.500h24v9h-24z" />
     </group>
 </vector>

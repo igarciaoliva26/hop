@@ -3,7 +3,7 @@
     <string name="app_name">Hop</string>
     <color name="fondo">#FF101216</color>
     <color name="negro">#FF101216</color>
-    <color name="acento">#FFE8FF3A</color>
+    <color name="acento">#FFF6E36F</color>
     <color name="suave">#FFB0B4BE</color>
     <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/acento</item>

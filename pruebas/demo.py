@@ -28,11 +28,11 @@ window.P=new Proxy({},{get:(_,k)=>(...a)=>hace[k]?hace[k](...a):av(deMovil[k]||'
 '''.replace('__E__',json.dumps(E,ensure_ascii=False).replace('</','<\\/'))
 app=html.replace("<script>\n'use strict';",falso+"<script>\n'use strict';",1); assert falso in app
 app=app.replace('sans-serif-condensed','Roboto Condensed').replace('<style>','<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@700&display=swap"><style>',1)
+# Pantalla del Mi 11 Lite 5G: 1080 x 2400 px a 440 ppp son 393 x 873 puntos, con las barras de Android incluidas
 fuera='''<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hop para probar</title><meta name="claude:search" content="Maqueta interactiva de Hop, una app de Android para llevar la cuenta de series, anime, pelis y manga. Es la app real dentro de un marco de móvil, con datos inventados: se toca, se navega por sus pestañas y se prueban calendario, biblioteca, resumen y ajustes.">
-<style>:root{color-scheme:dark}body{margin:0;min-height:100vh;background:#3C4654;color:#F2F3EE;font:400 14px/20px Roboto,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;box-sizing:border-box}
-p{margin:0;padding:0 16px;text-align:center}iframe{width:393px;max-width:100vw;height:min(851px,calc(100vh - 60px));min-height:560px;border:0;border-radius:34px;background:#101216;box-shadow:0 0 0 8px #101216}
-@media(max-width:480px){body{padding:0;gap:0}iframe{border-radius:0;box-shadow:none;height:calc(100vh - 36px)}p{padding:8px 16px}}</style></head>
-<body><p>Datos inventados. Todo se puede tocar; al recargar vuelve al principio.</p><iframe id="f" title="Hop" src="app.html"></iframe>
-</body></html>'''
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=393"><title>Hop para probar</title><meta name="claude:search" content="Maqueta interactiva de Hop, una app de Android para llevar la cuenta de series, anime, pelis y manga. Es la app real a tamaño de pantalla de un Xiaomi Mi 11 Lite 5G, con datos inventados: se toca, se navega por sus pestañas y se prueban calendario, biblioteca, resumen y ajustes.">
+<style>:root{color-scheme:dark}html{background:#3C4654}body{margin:0 auto;width:393px;height:873px;background:#101216;color:#F2F3EE;font:500 13px/32px Roboto,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#s{height:32px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 18px 0 52px;position:relative}#s i{position:absolute;left:20px;top:9px;width:14px;height:14px;border-radius:7px;background:#000}
+iframe{flex:1;width:393px;border:0;display:block}#g{height:24px;flex:none;display:flex;align-items:center;justify-content:center;background:#1B1E25}#g i{width:108px;height:4px;border-radius:2px;background:#F2F3EE}</style></head>
+<body><div id="s" aria-hidden="true"><i></i><span>11:00</span><span>87 %</span></div><iframe title="Hop" src="app.html"></iframe><div id="g" aria-hidden="true"><i></i></div></body></html>'''
 d=sys.argv[1]; os.makedirs(d,exist_ok=True); open(d+'/index.html','w').write(fuera); open(d+'/app.html','w').write(app)

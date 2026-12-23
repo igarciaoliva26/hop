@@ -1,11 +1,11 @@
-# Hop 0.6
+# Hop 0.7
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga y cómic: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
 1. Instala Next Player y Mihon.
-2. Instala `Hop-0.6.apk` y dale permiso para ver vídeos: "Permitir todo".
+2. Instala `Hop-0.7.apk` y dale permiso para ver vídeos: "Permitir todo".
 3. En Ajustes elige una carpeta por categoría, la carpeta de almacenamiento de Mihon (dentro tiene `autobackup`) y una carpeta para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
 4. En Ajustes > Datos de pelis y series, sigue los pasos para la clave gratuita de TMDB.
 5. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
@@ -41,7 +41,7 @@ A internet solo salen los títulos, para buscarlos en TMDB y AniList. Horas e hi
 | `Fuentes.java` | Lee Mihon, hace la copia diaria y escribe "Me falta.txt" |
 | `Nombres.java`, `Motor.java`, `Peticion.java`, `Mihon.java` | Entender archivos, decidir qué toca, entender frases y copias de Mihon |
 
-Compilar: `./compilar.sh 0.6 6` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 0.7 7` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 ## Pendiente
 
