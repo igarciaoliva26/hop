@@ -77,7 +77,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .lista>button{width:100%;min-height:64px;padding:8px 16px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--r)}
 .lista>button:last-child{border:0}
 .valor{display:flex;align-items:center;gap:6px;flex:none;height:38px;padding:0 10px 0 14px;border-radius:19px;background:var(--r);font-size:14px;font-weight:500}
-#d{position:fixed;inset:0;z-index:8;display:none}#d.si{display:block}
+#d{position:fixed;inset:0;z-index:30;display:none}#d.si{display:block}
 #d>div{position:absolute;min-width:124px;max-width:300px;max-height:70vh;overflow-y:auto;padding:6px;border-radius:22px;background:#30343F;box-shadow:0 10px 34px rgba(0,0,0,.6);animation:crece .2s cubic-bezier(.2,.8,.2,1)}
 #d button{width:100%;min-height:46px;padding:6px 10px 6px 14px;border-radius:16px;display:flex;align-items:center;gap:14px}
 #d [aria-selected=true]{background:rgba(242,243,238,.12)}
@@ -97,6 +97,49 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bars{display:flex;align-items:flex-end;gap:5px}
 .bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:16px}
 @keyframes abrir{from{transform:scale(.48,.32);opacity:.4}to{transform:none;opacity:1}}
+/* Reproductor y lector: capas a pantalla completa. En la app el vídeo va por debajo y esta página, transparente, pone los mandos */
+#j,#l{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:#000;touch-action:none}
+#j.si,#l.si{display:block;animation:sale .18s linear}
+#j button,#l button{color:inherit}
+.jv{position:absolute;inset:0;background:center/cover}
+.jv i{position:absolute;inset:-6%;background:inherit;animation:pasea 24s ease-in-out infinite alternate}
+@keyframes pasea{from{transform:translateX(-3%) scale(1.02)}to{transform:translateX(3%) scale(1.1)}}
+#j.pa .jv i{animation-play-state:paused}
+.jo{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.js{position:absolute;z-index:1;left:90px;right:90px;bottom:30px;text-align:center;font-size:21px;line-height:28px;font-weight:500;text-shadow:0 0 3px #000,0 1px 5px #000;transition:transform .2s;pointer-events:none}
+.jc{position:absolute;inset:0;padding:14px 28px 16px 56px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.18) 34%,rgba(0,0,0,.18) 60%,rgba(0,0,0,.78));transition:opacity .2s;pointer-events:none}
+.jc>*{pointer-events:none}.jc button,.jb{pointer-events:auto}
+#j.no .jc{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+#j:not(.no) .js{transform:translateY(-62px)}
+.jm{display:flex;align-items:center;justify-content:center;gap:52px}
+.jm button{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;position:relative}
+.jm .g{width:80px;height:80px;border-radius:40px;background:var(--col);color:var(--n)!important}
+.jb{position:relative;height:36px;touch-action:none}
+.jb::before,.jb i{content:'';position:absolute;left:0;top:15px;height:6px;border-radius:3px;background:rgba(242,243,238,.32);width:100%}
+.jb i{background:var(--col);width:0}
+.jb b{position:absolute;top:9px;width:18px;height:18px;margin-left:-9px;border-radius:9px;background:var(--col)}
+.ja{position:absolute;left:50%;top:26px;transform:translateX(-50%);padding:9px 18px;border-radius:20px;background:rgba(16,18,22,.86);font-size:16px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
+.ja.si{opacity:1}
+.jn{position:absolute;right:28px;bottom:84px;display:none;align-items:center;gap:6px}
+.jn.si{display:flex;animation:sube .26s cubic-bezier(.2,.8,.2,1)}
+.jn>.gran{width:auto;padding:0 24px 0 18px;display:flex;align-items:center;gap:10px;background:var(--col);color:var(--n)!important}
+.jn>.cua{width:56px;height:56px;border-radius:28px;background:rgba(16,18,22,.86)}
+.jp{position:absolute;inset:0;display:none;background:rgba(6,7,9,.6)}
+.jp.si{display:block}
+.jp>div{position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;padding:14px 28px 20px 56px;border-radius:28px 28px 0 0;background:var(--g);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
+.jp button{width:100%;min-height:46px;padding:0 14px;border-radius:15px;font-size:15px;display:flex;align-items:center;justify-content:space-between}
+.jp [aria-checked=true]{background:var(--r);font-weight:700}
+.jl{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:34px}
+#j.ce .jl{display:flex}#j.ce .jc{display:none}#j.ce.no .jl{display:none}
+#l .hoja{position:absolute;inset:0;will-change:transform;display:flex;align-items:center;justify-content:center}
+#l .hoja img{max-width:100%;max-height:100%;display:block;-webkit-user-drag:none}
+#l .tira{position:absolute;inset:0;overflow-y:auto;touch-action:pan-y}#l .tira img{width:100%;display:block}
+.fin{width:100%;padding:0 28px;display:flex;flex-direction:column;gap:12px}
+.lc{position:absolute;left:0;right:0;padding:calc(var(--at) + 6px) 12px 10px;background:rgba(16,18,22,.94);display:flex;align-items:center;gap:4px;transition:transform .2s}
+.lc.a{top:0}.lc.b{bottom:0;padding:12px 18px calc(var(--ab) + 14px);flex-direction:column;align-items:stretch;gap:8px}
+#l.no .lc.a{transform:translateY(-100%)}#l.no .lc.b{transform:translateY(100%)}
+#l input{width:100%;height:34px;margin:0;accent-color:var(--manga)}
+@media (prefers-reduced-motion:reduce){.jv i,.jn.si,.jp>div,#j.si,#l.si{animation:none!important}}
 @media (max-width:350px){#v h1{font-size:25px!important}.pas{padding:0 8px!important}}
 @media (prefers-reduced-motion:reduce){.reab,#d>div,#m,#m>div{animation:none!important}}
 </style>
@@ -104,6 +147,8 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 <body>
 <main id="v"></main>
 <nav id="n"></nav>
+<div id="j"></div>
+<div id="l"></div>
 <div id="d"></div>
 <div id="m"></div>
 <script>
@@ -150,6 +195,8 @@ function ir(p, x = {}) { aqui().y = $('v').scrollTop; pila.push({ p, ...x }); ca
 function pest(p) { if (pila.length === 1 && aqui().p === p) { $('v').scrollTo({ top: 0, behavior: 'smooth' }); return; } pila = [{ p }]; cambia('quieto', () => pinta()); }
 function pon(x) { Object.assign(aqui(), x); pinta(true); }
 function atras() {
+  if (V) { videoAtras(); return true; }
+  if (L) { if (!plegar()) cierraLector(); return true; }
   if ($('m').classList.contains('si')) { cierra(); return true; }
   if (plegar()) return true;
   if (aqui().ab) { pon({ ab: null }); return true; }
@@ -209,7 +256,12 @@ function acaba(o) {
   const d = mas(dia0(S.ahora), o.fin), h = new Date(S.ahora), x = new Date(d);
   return o.fin === 0 ? ['acabas', 'hoy'] : o.fin > 60 ? ['acabas hacia', MS[x.getMonth()] + (x.getFullYear() - h.getFullYear() > 1 ? ' ' + x.getFullYear() : '')] : ['acabas el', corta(d)];
 }
-const abrir = (o) => { if (o.k === 'manga') P.leer(); else if (o.sig !== undefined) P.ver(String(o.sig)); };
+const abrir = (o) => { if (o.k === 'manga') leer(o); else if (o.sig !== undefined) ver(o, cap(o)); };
+/** Con el reproductor y el lector propios se abre aquí mismo; sin ellos, en VLC y en Mihon. */
+const ver = (o, x) => S.propio ? abreVideo(o, x) : P.ver(String(x[0]));
+const leer = (o, i) => S.propio && o.caps ? abreLector(o, i === undefined ? sigTomo(o) : i) : P.leer();
+const manga = (o) => S.propio && o.caps ? ir('tomos', { g: o.g }) : P.leer();
+const uds = (o) => o.uni ? pl(o.quedan, o.uni, o.uni + 's') : pl(o.quedan, 'capítulo', 'capítulos');
 const faltan = () => activas().filter((o) => o.falta && (o.ult > 0 || o.falta.dias >= 0)).sort((a, b) => (a.falta.dias < 0 ? 9999 : a.falta.dias) - (b.falta.dias < 0 ? 9999 : b.falta.dias) || b.ult - a.ult);
 const sobran = () => { const r = {}; for (const o of S.obras) for (const c of o.caps) if (c[0] >= 0 && c[5] && c[7] > 0) { const k = o.g + '|' + c[1], x = r[k] = r[k] || { o, t: c[1], ids: [], n: [], by: 0, ult: 0 }; x.ids.push(c[0]); x.n.push(c[2]); x.by += c[7]; x.ult = Math.max(x.ult, c[6]); } return Object.values(r).sort((a, b) => b.by - a.by); };
 const porCat = (l) => { const r = {}; for (const x of l) r[x.k] = (r[x.k] || 0) + x.m; return r; };
@@ -238,12 +290,12 @@ hoy(v) {
   }
   const mover = (n) => pon({ mes: new Date(mes.getFullYear(), mes.getMonth() + n, 1).getTime() });
   return `<div class="tit"><h1 class="cre">Hoy</h1><div class="gris fecha">${DS[h.getDay()]} ${h.getDate()} de ${MS[h.getMonth()]}</div>${u ? `<button class="mini" style="background:${COL[u.k]}" aria-label="Seguir ahora" ${al(() => abrir(u))}>${PLAY}</button>` : ''}</div>${sinPermiso()}`
-    + (u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => u.k === 'manga' ? P.leer() : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'manga' ? u.d : linea(u))}</span></button><button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
+    + (u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => u.k === 'manga' ? manga(u) : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'manga' ? u.d : linea(u))}</span></button><button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
       : S.obras.length || S.lecturas.length ? `<div class="caja"><h2>Aún no has empezado nada</h2><p class="gris" style="margin:4px 0 12px">Elige algo en Biblioteca y aquí saldrá por dónde vas.</p><button class="gran osc" ${al(() => pest('biblioteca'))}>Ir a Biblioteca</button></div>`
       : `<div class="caja"><h2>Todavía no hay nada</h2><p class="gris" style="margin:4px 0 12px">Copia tus vídeos al móvil y di en qué carpeta está cada categoría.</p><button class="gran osc" ${al(() => pest('ajustes'))}>Elegir carpetas</button></div>`)
     + `<div class="caja"><div class="entre" style="align-items:baseline"><div class="co" style="font-size:26px;line-height:30px">${tot ? tiempo(tot) : '0 min'}</div><div class="gris" style="font-size:14px">llevas hoy</div></div>${tot ? `<div style="display:flex;gap:3px;height:14px;margin:10px 0 8px">${CATS.filter((k) => pc[k]).map((k) => `<div style="flex:${pc[k]} 1 0;border-radius:5px;background:${COL[k]}"></div>`).join('')}</div><div class="fila peq" style="gap:16px">${CATS.filter((k) => pc[k]).map((k) => `<div style="color:${COL[k]}">${NOM[k].split(' ')[0]} ${tiempo(pc[k], 1).replace(' min', '')}</div>`).join('')}</div>` : ''}</div>`
-    + (f.length ? `<div><h2 style="margin:0 0 8px 2px;font-size:16px">Para acabar te faltan</h2><div class="dos">${f.map((o) => { const c = cap(o), med = medias(o), n = o.quedan - (med ? 1 : 0), d = o.k === 'peli' ? tiempo(queda(o)) : n && med ? pl(n, 'cap.', 'caps.') + ' y ' + tiempo(queda(o)) : med ? tiempo(queda(o)) : pl(o.quedan, 'capítulo', 'capítulos'), no = o.falta && (o.sig === undefined || o.hueco);
-        return `<button class="fila" style="gap:11px;height:62px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => o.k === 'manga' ? P.leer() : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
+    + (f.length ? `<div><h2 style="margin:0 0 8px 2px;font-size:16px">Para acabar te faltan</h2><div class="dos">${f.map((o) => { const c = cap(o), med = medias(o), n = o.quedan - (med ? 1 : 0), d = o.k === 'peli' ? tiempo(queda(o)) : n && med ? pl(n, 'cap.', 'caps.') + ' y ' + tiempo(queda(o)) : med ? tiempo(queda(o)) : uds(o), no = o.falta && (o.sig === undefined || o.hueco);
+        return `<button class="fila" style="gap:11px;height:62px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => o.k === 'manga' ? manga(o) : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
     + `<div><div class="entre"><button class="cua" style="margin-left:-10px" aria-label="Mes anterior" ${al(() => mover(-1))}>${ico(ATRAS, 20)}</button><h2 style="font-size:16px">${may(MS[mes.getMonth()])}${mes.getFullYear() !== h.getFullYear() ? ' ' + mes.getFullYear() : ''}, ${tiempo(suma(dm, (r) => r.m), 1)}</h2><button class="cua" style="margin-right:-10px;${fin > S.ahora ? 'color:#6B7280' : ''}" aria-label="Mes siguiente" ${fin > S.ahora ? 'disabled' : al(() => mover(1))}>${ico(SIG, 20)}</button></div><div class="cal">${'LMXJVSD'.split('').map((l) => `<span style="font-size:12px;line-height:18px;color:var(--t)">${l}</span>`).join('')}${c}</div></div>`;
 },
 
@@ -255,7 +307,7 @@ biblioteca(v) {
   else todo.sort((a, b) => b.ult - a.ult || a.t.localeCompare(b.t, 'es'));
   const sub = (o) => o.k === 'manga' ? (o.quedan ? o.vistos + ' de ' + o.total + ' leídos' : 'Al día') : o.falta && (o.sig === undefined || o.hueco) ? 'Falta el ' + o.falta.c : o.k === 'peli' ? (o.vistos ? 'Vista' : medias(o) ? 'Quedan ' + tiempo(queda(o), 1) : cap(o) && cap(o)[3] ? tiempo(cap(o)[3]) : 'Sin ver') : o.vistos ? o.vistos + ' de ' + (o.vistos + o.quedan) + ' vistos' : o.ult ? 'Empezada' : 'Sin empezar';
   const grupo = (k) => { const l = todo.filter((o) => o.k === k); if (!l.length || cat && cat !== k) return '';
-    return `<section style="padding:12px 14px 14px;border-radius:24px;background:${COL[k]};color:var(--n)"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">${NOM[k]}</div><button class="pas" style="background:#fff;font-weight:700;padding:0 18px" ${al(() => pon({ cat: cat ? null : k }))}>${cat ? 'Volver' : 'Ver todo'}</button></div><div class="tres">${(cat || v.q ? l : l.slice(0, 3)).map((o) => `<button style="min-width:0" ${al(() => o.k === 'manga' ? P.leer() : ir('ficha', { g: o.g }))}>${portada(o)}<span class="una" style="display:block;margin-top:6px;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span class="una" style="display:block;font-size:12px;line-height:16px">${sub(o)}</span></button>`).join('')}</div></section>`; };
+    return `<section style="padding:12px 14px 14px;border-radius:24px;background:${COL[k]};color:var(--n)"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">${NOM[k]}</div><button class="pas" style="background:#fff;font-weight:700;padding:0 18px" ${al(() => pon({ cat: cat ? null : k }))}>${cat ? 'Volver' : 'Ver todo'}</button></div><div class="tres">${(cat || v.q ? l : l.slice(0, 3)).map((o) => `<button style="min-width:0" ${al(() => o.k === 'manga' ? manga(o) : ir('ficha', { g: o.g }))}>${portada(o)}<span class="una" style="display:block;margin-top:6px;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span class="una" style="display:block;font-size:12px;line-height:16px">${sub(o)}</span></button>`).join('')}</div></section>`; };
   const g = CATS.map(grupo).join('');
   return `<div class="tit"><h1>Biblioteca</h1></div>${sinPermiso()}<div class="dos">${[['Me falta', nf, 'falta'], ['Liberar', ns, 'liberar']].map(([t, b, p]) => `<button class="entre" style="height:52px;padding:0 16px;border-radius:18px;background:var(--g);font-weight:500" ${al(() => ir(p))}>${t}<span class="co" style="font-size:20px">${b ? gb(b) : '0'}</span></button>`).join('')}</div>`
     + `<form onsubmit="event.preventDefault();const q=this.q.value.trim();document.activeElement.blur();pendiente=false;pon({q:q||null,cat:null})"><input class="campo" name="q" enterkeyhint="search" autocomplete="off" aria-label="Qué te apetece" placeholder="Algo corto de anime, una peli de 90 min..." value="${esc(v.q || '')}"></form>`
@@ -281,7 +333,7 @@ resumen(v) {
 },
 
 ritmo() {
-  return cab('A tu ritmo') + '<p class="gris" style="margin-top:-8px;font-size:14px">Según lo que ves cada día de la semana y cómo vas últimamente con cada título.</p>' + conRitmo().map((o) => { const [p, f] = acaba(o); return `<div class="fila" style="background:var(--c);border-radius:20px;padding:14px 16px;margin-top:-6px">${palo(o.k)}<div class="cre"><div class="una" style="font-size:17px;font-weight:500">${esc(o.t)}</div><div style="font-size:14px;line-height:20px;color:#D5D8DF">Te ${o.quedan === 1 ? 'queda' : 'quedan'} ${pl(o.quedan, 'capítulo', 'capítulos')}</div><div class="peq" style="color:var(--t)">${o.fin < 0 ? 'Aún aprendiendo tu ritmo' : `Ahora, ${Math.round(o.rec)} min al día. Lo normal, ${Math.round(o.nor)}`}</div></div>${f ? `<div style="text-align:right"><div style="font-size:12px;line-height:16px;color:var(--t)">${p}</div><div class="co" style="font-size:20px;line-height:25px;color:${COL[o.k]}">${f}</div></div>` : ''}</div>`; }).join('');
+  return cab('A tu ritmo') + '<p class="gris" style="margin-top:-8px;font-size:14px">Según lo que ves cada día de la semana y cómo vas últimamente con cada título.</p>' + conRitmo().map((o) => { const [p, f] = acaba(o); return `<div class="fila" style="background:var(--c);border-radius:20px;padding:14px 16px;margin-top:-6px">${palo(o.k)}<div class="cre"><div class="una" style="font-size:17px;font-weight:500">${esc(o.t)}</div><div style="font-size:14px;line-height:20px;color:#D5D8DF">Te ${o.quedan === 1 ? 'queda' : 'quedan'} ${uds(o)}</div><div class="peq" style="color:var(--t)">${o.fin < 0 ? 'Aún aprendiendo tu ritmo' : `Ahora, ${Math.round(o.rec)} min al día. Lo normal, ${Math.round(o.nor)}`}</div></div>${f ? `<div style="text-align:right"><div style="font-size:12px;line-height:16px;color:var(--t)">${p}</div><div class="co" style="font-size:20px;line-height:25px;color:${COL[o.k]}">${f}</div></div>` : ''}</div>`; }).join('');
 },
 
 ajustes() {
@@ -291,7 +343,7 @@ ajustes() {
   const des = (k, t, d, valor, ops) => f(t, d, (b) => desplegar(b, t, ops, (x) => { P.ajuste(k, x); a[k] = +x; pinta(true); }), null, `<span class="valor">${esc(valor)}${ico('M5 9l7 7 7-7', 18)}</span>`, 'aria-haspopup="listbox"');
   const n = (k) => S.obras.filter((o) => o.k === k).reduce((x, o) => x + o.caps.filter((c) => c[0] >= 0).length, 0), ab = S.obras.filter((o) => o.ab);
   return `<div class="tit"><h1>Ajustes</h1></div>${sinPermiso()}`
-    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), f(NOM.manga, 'Mihon · ' + a.mihon, () => P.carpeta(3), COL.manga)])
+    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), f(NOM.manga, S.propio ? a.manga : 'Mihon · ' + a.mihon, () => P.carpeta(3), COL.manga)])
     + g('Reproducción', [...(a.vlc ? [] : [f('Falta instalar VLC', 'Es con lo que se abren los vídeos. Está en F-Droid', () => {}, null, '')]),
       des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', '', x === a.umbral]))])
     + g('Biblioteca', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Clave de TMDB', a.clave ? 'Puesta' : 'Falta. Es gratuita y te digo cómo sacarla', () => ir('clave')), f('Títulos abandonados', ab.length ? pl(ab.length, 'título', 'títulos') + ' · se pueden recuperar' : 'Ninguno', () => ir('abandonados'))])
@@ -354,6 +406,17 @@ ficha(v) {
       : `<div>${ts.length > 1 ? `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px">${ts.map((n) => `<button class="pas ${n === t ? 'si' : ''}" ${al(() => pon({ t: n }))}>T${n}</button>`).join('')}</div>` : ''}${[...vis.values()].sort((a, b) => a[2] - b[2]).map((x) => { const med = !x[5] && x[4] > 60000, no = x[0] < 0 && !x[5]; return `<button class="fila" style="width:100%;gap:14px;min-height:52px;border-bottom:1px solid var(--g);color:${med ? c : x[5] ? 'var(--t)' : no ? 'var(--av)' : 'var(--b)'}" ${al(() => capitulo(o, x))}><span class="co" style="width:34px;font-size:20px">${x[2]}</span><span class="cre">${x[5] ? 'Visto ' + cuando(x[6]) : med ? 'A medias, te quedan ' + tiempo(x[3] - x[4]) : no ? 'No está en el móvil' : 'Sin ver'}</span><span class="peq" style="color:var(--t)">${x[3] ? tiempo(x[3]) : ''}</span></button>`; }).join('')}</div>`)
     + (par.length ? `<div><h2 style="margin-bottom:10px">Si te gusta, tienes en el móvil</h2><div class="dos">${par.map((x) => `<button style="padding:12px 14px;border-radius:16px;background:var(--c);min-width:0" ${al(() => ir('ficha', { g: x.g }))}><span class="una" style="display:block;font-weight:500">${esc(x.t)}</span><span class="gris peq una" style="display:block">${esc(x.gen)}</span></button>`).join('')}</div></div>` : '')
     + `<button class="gran osc" ${al(() => o.ab ? P.abandonar(o.g, false) : pregunta('¿Abandonar?', 'Dejará de salir, pero conserva su historial. Se recupera en Ajustes.', 'Abandonar', () => { P.abandonar(o.g, true); atras(); }))}>${o.ab ? 'Recuperar' : o.k === 'peli' ? 'Abandonar peli' : 'Abandonar ' + (o.k === 'anime' ? 'anime' : 'serie')}</button>`;
+},
+
+tomos(v) {
+  const o = S.lecturas.find((x) => x.g === v.g); if (!o) return cab('Ya no está');
+  const i = sigTomo(o), x = o.caps[i], c = COL.manga, u = may(o.uni), ded = suma(S.ratos.filter((r) => r.k === 'manga' && r.t === o.t), (r) => r.m), tt = o.t.length > 15 ? 30 : 38, src = o.fondo || o.img;
+  const dato = (a, b) => `<div><div class="co" style="font-size:24px;line-height:29px">${a}</div><div class="peq" style="color:var(--t)">${b}</div></div>`;
+  return `<div id="hero" style="position:relative;height:250px;margin:calc(-8px - var(--at)) -16px -34px;background:var(--r);overflow:hidden;view-transition-name:portada">${src ? `<img src="${src}" alt="" onerror="this.remove()" style="width:100%;height:100%;object-fit:cover">` : ''}<div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--n))"></div></div><button class="cua flecha" aria-label="Volver" ${al(() => atras())}>${ico(ATRAS, 22)}</button>`
+    + `<div class="tit" style="--x:48px;--k:${(21 / tt).toFixed(3)}"><h1 class="una" style="font-size:${tt}px;line-height:44px;max-width:100%">${esc(o.t)}</h1>${x ? `<button class="mini" style="background:${c}" aria-label="Seguir ahora" ${al(() => leer(o))}>${PLAY}</button>` : ''}</div><div class="gris" style="margin-top:-16px">${NOM.manga}</div>`
+    + (x ? `<button class="gran" style="background:${c}" ${al(() => leer(o))}>${x[3] ? 'Seguir ' : 'Leer '}${esc(x[1].toLowerCase())}${x[3] ? ', página ' + (x[3] + 1) : ''}</button>` : '')
+    + `<div class="entre" style="align-items:flex-start">${dato(o.vistos + ' de ' + (o.vistos + o.quedan), 'leídos')}${dato(ded ? tiempo(ded, 1) : '0', 'dedicados')}${dato(o.fin > 0 ? (o.fin > 60 ? may(MS[new Date(mas(S.ahora, o.fin)).getMonth()]) : corta(mas(S.ahora, o.fin))) : '', o.fin > 0 ? 'lo acabas a tu ritmo' : '')}</div>`
+    + `<div>${o.caps.map((q, n) => `<button class="fila" style="width:100%;gap:14px;min-height:52px;border-bottom:1px solid var(--g);color:${q[4] ? 'var(--t)' : q[3] ? c : 'var(--b)'}" ${al(() => tomo(o, n))}><span class="co" style="width:78px;font-size:18px">${esc(q[1])}</span><span class="cre">${q[4] ? 'Leído' : q[3] ? 'Vas por la ' + (q[3] + 1) : 'Sin leer'}</span><span class="peq" style="color:var(--t)">${q[2]} pág.</span></button>`).join('')}</div>`;
 },
 
 rewind(v) {
@@ -445,7 +508,7 @@ function capitulo(o, x) {
   const med = !x[5] && x[4] > 60000, no = x[0] < 0, n = 'Temporada ' + x[1] + ', capítulo ' + x[2];
   const dur = no && !x[5] ? 'No está en el móvil' : [x[3] ? tiempo(x[3]) : '', med ? 'te quedan ' + tiempo(x[3] - x[4]) : x[5] ? 'visto' : ''].filter(Boolean).join(' · ');
   abre(cabM(esc(o.t), n) + (dur ? `<div><div class="co" style="font-size:22px;line-height:28px">${dur}</div>${med ? `<div style="height:6px;margin-top:8px;border-radius:3px;background:var(--r);overflow:hidden"><div style="width:${x[4] / x[3] * 100}%;height:6px;background:${COL[o.k]}"></div></div>` : ''}</div>` : '')
-    + (no ? '' : `<button class="gran" style="background:${COL[o.k]}" ${al(() => { cierra(); P.ver(String(x[0])); })}>${med ? 'Seguir en el minuto ' + Math.floor(x[4] / 6e4) : x[5] ? 'Volver a ver' : 'Ver'}</button>`)
+    + (no ? '' : `<button class="gran" style="background:${COL[o.k]}" ${al(() => { cierra(); ver(o, x); })}>${med ? 'Seguir en el minuto ' + Math.floor(x[4] / 6e4) : x[5] ? 'Volver a ver' : 'Ver'}</button>`)
     + opcion(x[5] ? 'Marcar como no visto' : 'Marcar como visto', () => P.marcar(o.g, x[1], x[2], !x[5])) + `<button class="gran osc" ${al(() => masOpciones(o, x))}>Más</button>`);
 }
 function masOpciones(o, x) {
@@ -455,6 +518,172 @@ function masOpciones(o, x) {
       + opcion('Corregir el nombre', () => { abre(cabM('Cómo se llama', 'Por ejemplo, Dark S01E03 o Dune (2021). El archivo no se toca.') + `<input class="campo" id="cn" autocomplete="off" aria-label="Nombre" value="${esc(mal)}"><button class="gran" ${al(() => { const v = $('cn').value.trim(); if (v) { P.corregir(String(x[0]), v); cierra(); } })}>Guardar</button>`); }) : ''));
 }
 function claveLista(e) { const k = $('ke'); if (e) { if (k) k.textContent = e; } else { if (k) k.textContent = 'Guardada. Ya estoy buscando tus portadas'; $('k').value = ''; $('k').blur(); } }
+// ---- Reproductor
+let V = null;
+const crono = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+const orden = (c) => c[1] * 1e5 + c[2];
+/** El capítulo que va justo después; null si es una peli o el último. Si no está en el móvil, su id es -1. */
+function siguiente(o, x) { return o.k === 'peli' ? null : o.caps.filter((c) => orden(c) > orden(x)).sort((a, b) => orden(a) - orden(b) || b[0] - a[0])[0] || null; }
+function abreVideo(o, x) {
+  const an = V;
+  V = { g: o.g, k: o.k, x, dur: x[3], t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, vel: an ? an.vel : 1, aud: an ? an.aud : 0, sub: an ? an.sub : 1, bri: an ? an.bri : 1, vol: an ? an.vol : .6, fuera: false, fin: false };
+  if (!an) P.pantalla('video');
+  const s = siguiente(o, x), hay = s && s[0] >= 0;
+  $('j').className = 'si'; $('j').style.setProperty('--col', COL[o.k]);
+  $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div>
+<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${o.k === 'peli' ? '' : `<span style="color:#D5D8DF;font-weight:400">, T${x[1]} E${x[2]}</span>`}</div><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Audio y subtítulos</button></div>
+<div class="jm"><button data-j="menos" aria-label="10 segundos atrás">${salto('M12 5a8 8 0 1 1-7.500 5.200M12 1.500L8 5l4 3.500')}</button><button class="g" data-j="para" aria-label="Pausa"></button><button data-j="mas" aria-label="10 segundos adelante">${salto('M12 5a8 8 0 1 0 7.500 5.200M12 1.500L16 5l-4 3.500')}</button></div>
+<div><div class="fila" style="gap:16px"><span class="co" id="jt" style="width:58px;font-size:17px"></span><div class="jb cre" role="slider" aria-label="Por dónde va"><i></i><b></b></div><span class="co" id="jq" style="width:62px;font-size:17px;text-align:right"></span>${hay ? `<button class="pas" data-j="sig" style="background:rgba(16,18,22,.6)">Siguiente</button>` : ''}</div></div></div>
+<div class="jn">${hay ? `<button class="gran" data-j="sig">${PLAY}Ver ${cual(o, s)}</button><button class="cua" data-j="quita" aria-label="Quitar">${ico(X, 20)}</button>` : `<span class="ja si" style="position:static;transform:none">${s ? 'No tienes el ' + s[2] : o.k === 'peli' ? 'Se acabó' : 'Era el último'}</span><button class="gran" data-j="sale" style="padding:0 26px">Salir</button>`}</div>
+<div class="jl"><button class="pas" data-j="cerrojo" style="height:52px;padding:0 24px;border-radius:26px;background:rgba(16,18,22,.86)">Desbloquear</button></div><div class="ja" role="status" id="ja"></div><div class="jp"></div>`;
+  pausa(true); mandos(true); pasa();
+}
+const salto = (d) => `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="${d}"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`;
+const q1 = (c) => $('j').querySelector(c);
+function pausa(on) { V.on = on; $('j').classList.toggle('pa', !on); const b = q1('.g'); b.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY.replace(/width="24" height="24"/, 'width="36" height="36"'); b.setAttribute('aria-label', on ? 'Pausa' : 'Seguir'); P.motor(on ? 'sigue' : 'pausa', ''); }
+/** Los mandos se esconden solos a los 3,5 segundos, salvo en pausa. */
+function mandos(si) { $('j').classList.toggle('no', !si); clearTimeout(V.th); if (si) V.th = setTimeout(() => { if (V && V.on && !V.arr) mandos(false); }, 3500); }
+function aviso(t) { const a = $('ja'); a.textContent = t; a.classList.add('si'); clearTimeout(V.ta); V.ta = setTimeout(() => a.classList.remove('si'), 700); }
+function pasa() {
+  const f = Math.min(1, V.dur ? V.t / V.dur : 0) * 100;
+  q1('.jb i').style.width = f + '%'; q1('.jb b').style.left = f + '%'; $('jt').textContent = crono(V.t); $('jq').textContent = '-' + crono(V.dur - V.t);
+  if (S.demo) q1('.js').textContent = V.sub && Math.floor(V.t / 4000) % 3 < 2 ? ['', 'Aquí salen los subtítulos', 'Subtitles go here'][V.sub] : '';
+  const acaba = V.t >= V.dur && V.dur > 0;
+  if (acaba && !V.fin) { V.fin = true; visto(); pausa(false); mandos(false); }
+  if (!acaba) V.fin = false;
+  q1('.jn').classList.toggle('si', acaba || !V.fuera && V.k !== 'peli' && V.dur - V.t < 9e4 && !!q1('.jn [data-j=sig]'));
+}
+function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); P.motor('a', String(Math.round(V.t))); pasa(); }
+const visto = () => P.marcar(V.g, V.x[1], V.x[2], true);
+setInterval(() => { if (V && V.on && !V.arr) { V.t = Math.min(V.dur, V.t + 250 * V.vel); pasa(); } }, 250); // en la app el minuto lo da el motor
+function cierraVideo() { clearTimeout(V.th); clearTimeout(V.ta); if (!V.fin) P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); V = null; $('j').className = ''; $('j').innerHTML = ''; P.pantalla(''); }
+function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) p.classList.remove('si'); else cierraVideo(); }
+function panel() {
+  const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`).join('')}</div>`;
+  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Español'], [1, 'Original']])}${col('Subtítulos', 'sub', V.subs || [[0, 'Sin subtítulos'], [1, 'Español'], [2, 'Inglés']]).replace(/<\/div>$/, '') + '<button data-j="archivo">Elegir un archivo</button></div>'}${col('Velocidad', 'vel', [[.75, '0,75x'], [1, 'Normal'], [1.25, '1,25x'], [1.5, '1,5x'], [2, '2x']])}</div>`;
+  q1('.jp').classList.add('si');
+}
+const JH = {
+  sale: () => cierraVideo(), para: () => { if (V.fin) a(0); pausa(!V.on); mandos(true); }, menos: () => { a(V.t - 1e4); mandos(true); }, mas: () => { a(V.t + 1e4); mandos(true); },
+  sig() { const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); else P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s)); },
+  quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel,
+  pon: (b) => { V[b.dataset.k] = +b.dataset.v; P.motor(b.dataset.k, b.dataset.v); panel(); pasa(); }, archivo: () => P.subtitulo(String(V.x[0]))
+};
+/** Gestos: un toque enseña los mandos, dos a un lado saltan 10 s, de lado busca y de arriba abajo cambia brillo (izquierda) o volumen (derecha). */
+(() => {
+  const j = $('j'); let g = null, ult = 0, tu = 0;
+  const enBarra = (e) => { const c = q1('.jb').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - c.left) / c.width)) * V.dur; };
+  j.addEventListener('click', (e) => { const b = e.target.closest('[data-j]'); if (b) JH[b.dataset.j](b); else if (e.target.classList.contains('jp')) e.target.classList.remove('si'); });
+  j.addEventListener('pointerdown', (e) => {
+    if (!V || e.target.closest('button,.jp')) return;
+    g = { x: e.clientX, y: e.clientY, t: V.t, b: !!e.target.closest('.jb'), izq: e.clientX < innerWidth / 2, m: '' }; j.setPointerCapture(e.pointerId);
+    if (g.b) { V.arr = true; g.t = enBarra(e); V.t = g.t; pasa(); }
+  });
+  j.addEventListener('pointermove', (e) => {
+    if (!g || !V || j.classList.contains('ce')) return;
+    if (g.b) { V.t = enBarra(e); pasa(); return; }
+    const x = e.clientX - g.x, y = e.clientY - g.y;
+    if (!g.m && Math.hypot(x, y) > 14) { g.m = Math.abs(x) > Math.abs(y) ? 'busca' : g.izq ? 'bri' : 'vol'; g.v = V[g.m]; if (g.m === 'busca') V.arr = true; }
+    if (g.m === 'busca') { V.t = Math.max(0, Math.min(V.dur, g.t + x * 200)); pasa(); aviso(crono(V.t) + '  (' + (V.t < g.t ? '-' : '+') + crono(Math.abs(V.t - g.t)) + ')'); }
+    else if (g.m) { V[g.m] = Math.max(g.m === 'bri' ? .05 : 0, Math.min(1, g.v - y / 260)); aviso((g.m === 'bri' ? 'Brillo ' : 'Volumen ') + Math.round(V[g.m] * 100) + ' %'); P.motor(g.m, String(V[g.m])); if (S.demo && g.m === 'bri') q1('.jo').style.opacity = (1 - V.bri) * .8; }
+  });
+  const suelta = (e) => {
+    if (!g || !V) { g = null; return; } const h = g; g = null; V.arr = false;
+    if (h.b || h.m === 'busca') { a(V.t); mandos(!j.classList.contains('no')); return; }
+    if (h.m || e.type === 'pointercancel') return;
+    const lado = h.x < innerWidth * .35 ? -1 : h.x > innerWidth * .65 ? 1 : 0, ya = Date.now();
+    if (lado && ya - ult < 300 && !j.classList.contains('ce')) { clearTimeout(tu); ult = ya; a(V.t + lado * 1e4); aviso(lado < 0 ? '-10 s' : '+10 s'); return; }
+    ult = ya; clearTimeout(tu); tu = setTimeout(() => { if (V) mandos(j.classList.contains('no')); }, lado ? 240 : 0);
+  };
+  j.addEventListener('pointerup', suelta); j.addEventListener('pointercancel', suelta);
+})();
+
+// ---- Lector de manga y cómic. Cada tomo: [id, nombre, páginas, por cuál vas, leído]
+let L = null;
+const sigTomo = (o) => { const i = o.caps.findIndex((c) => !c[4]); return i < 0 ? 0 : i; };
+const urlPag = (id, n) => window.pagDemo ? pagDemo(id, n) : 'pag/' + id + '/' + n;
+const SENT = [['manga', 'Manga', 'De derecha a izquierda'], ['comic', 'Cómic', 'De izquierda a derecha'], ['tira', 'Tira', 'Hacia abajo']];
+function tomo(o, i) {
+  const q = o.caps[i];
+  abre(cabM(esc(o.t), esc(q[1])) + `<div class="co" style="font-size:22px;line-height:28px">${q[2]} páginas${q[4] ? ' · leído' : q[3] ? ' · vas por la ' + (q[3] + 1) : ''}</div><button class="gran" style="background:var(--manga)" ${al(() => { cierra(); leer(o, i); })}>${q[4] ? 'Volver a leer' : q[3] ? 'Seguir en la página ' + (q[3] + 1) : 'Leer'}</button>` + opcion(q[4] ? 'Marcar como no leído' : 'Marcar como leído', () => P.leido(o.g, i, !q[4])));
+}
+function abreLector(o, i) {
+  const q = o.caps[i], s = o.caps[i + 1];
+  L = { g: o.g, i, n: q[4] ? 0 : q[3], tot: q[2], id: q[0], sen: o.sen || 'manga', z: 1, zx: 0, zy: 0 };
+  P.pantalla('lector');
+  $('l').className = 'si no';
+  $('l').innerHTML = `<div id="lh" style="position:absolute;inset:0"></div><div class="lc a"><button class="cua" data-l="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq">${esc(q[1])}</div></div></div>
+<div class="lc b"><div class="entre"><span class="co" id="lp" style="font-size:19px"></span><button data-l="sentido" aria-haspopup="listbox" aria-label="Sentido de lectura"></button></div><input type="range" min="0" max="${q[2] - 1}" aria-label="Página"></div>`;
+  L.finh = `<div class="fin"><div><div class="co" style="font-size:36px;line-height:42px">Has acabado el ${esc(q[1].toLowerCase())}</div><div class="gris">${s ? (o.quedan - (q[4] ? 0 : 1) > 1 ? 'Te quedan ' + (o.quedan - (q[4] ? 0 : 1)) : 'Es el que te queda') : 'No tienes más en el móvil'}</div></div>${s ? `<button class="gran" style="background:var(--manga);color:var(--n)" data-l="sig">Leer ${esc(s[1].toLowerCase())}</button>` : ''}<button class="gran osc" data-l="sale">Salir</button></div>`;
+  $('l').querySelector('input').oninput = (e) => { L.n = +e.target.value; hojas(); };
+  sentido();
+}
+function sentido() {
+  const l = $('l'); l.querySelector('[data-l=sentido]').innerHTML = `<span class="valor">${SENT.find((x) => x[0] === L.sen)[1]}${ico('M5 9l7 7 7-7', 18)}</span>`;
+  l.querySelector('input').style.direction = L.sen === 'manga' ? 'rtl' : 'ltr';
+  if (L.sen === 'tira') {
+    $('lh').innerHTML = `<div class="tira">${Array.from({ length: L.tot }, (_, n) => `<img src="${urlPag(L.id, n)}" width="1000" height="1450" style="height:auto" loading="lazy" alt="Página ${n + 1}">`).join('')}<div style="height:100%;display:flex;align-items:center">${L.finh}</div></div>`;
+    const t = $('lh').firstChild; t.onscroll = () => { if (!L) return; const h = t.children[0].offsetHeight, n = Math.min(L.tot - 1, Math.floor((t.scrollTop + innerHeight * .4) / h)); if (t.scrollTop + innerHeight > t.scrollHeight - 80) acabado(); if (n !== L.n) { L.n = n; pie(); } };
+  }
+  hojas();
+}
+const paso = () => L.sen === 'manga' ? -1 : 1; // hacia dónde queda la página siguiente
+function hojas() {
+  if (L.sen === 'tira') { const t = $('lh').firstChild; t.scrollTop = t.children[0].offsetHeight * L.n; pie(); return; }
+  L.z = 1; L.zx = L.zy = 0;
+  $('lh').innerHTML = [-1, 0, 1].map((d) => { const n = L.n + d; return n < 0 || n > L.tot ? '' : `<div class="hoja" data-d="${d}" style="transform:translateX(${d * paso() * 100}%)">${n === L.tot ? L.finh : `<img src="${urlPag(L.id, n)}" alt="Página ${n + 1}" draggable="false">`}</div>`; }).join('');
+  if (L.n === L.tot) acabado();
+  pie();
+}
+function pie() { $('lp').textContent = L.n >= L.tot ? 'Fin' : L.n + 1 + ' de ' + L.tot; $('l').querySelector('input').value = L.n; }
+function acabado() { if (!L.fin) { L.fin = true; P.leido(L.g, L.i, true); } }
+function mueve(dx, anim) { for (const h of $('lh').children) { h.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none'; h.style.transform = `translateX(calc(${h.dataset.d * paso() * 100}% + ${dx}px))`; } }
+/** d: 1 la siguiente, -1 la anterior. Dos toques rápidos no se pisan: la primera se da por pasada. */
+function pagina(d) {
+  if (L.tp) { clearTimeout(L.tp); L.tp = 0; hojas(); }
+  const n = L.n + d; if (n < 0 || n > L.tot) { mueve(0, true); return; }
+  L.n = n; mueve(-d * paso() * innerWidth, true); pie(); L.tp = setTimeout(() => { if (L) { L.tp = 0; hojas(); } }, 220);
+}
+function amplia(z, x, y) { const h = $('lh').querySelector('[data-d="0"]'); L.z = Math.max(1, Math.min(4, z)); const mx = innerWidth * (L.z - 1) / 2, my = innerHeight * (L.z - 1) / 2; L.zx = Math.max(-mx, Math.min(mx, x)); L.zy = Math.max(-my, Math.min(my, y)); h.style.transform = `translate(${L.zx}px,${L.zy}px) scale(${L.z})`; }
+function cierraLector() { clearTimeout(L.tp); if (!L.fin) P.pagina(L.g, L.i, L.n); L = null; $('l').className = ''; $('l').innerHTML = ''; P.pantalla(''); }
+const LH = {
+  sale: cierraLector, sig() { const o = S.lecturas.find((x) => x.g === L.g), i = L.i + 1; abreLector(o, i); },
+  sentido: (b) => desplegar(b, 'Sentido de lectura', SENT.map(([k, t, n]) => [k, t, n, k === L.sen]), (k) => { L.sen = k; P.sentido(L.g, k); if (L.n >= L.tot) L.n = L.tot - 1; sentido(); })
+};
+/** Toques a los lados pasan página, en el centro salen los mandos y dos en el centro amplían; con dos dedos, también. */
+(() => {
+  const l = $('l'), ded = new Map(); let g = null, tu = 0, ult = 0;
+  l.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-l]'); if (b) { LH[b.dataset.l](b); return; }
+    if (L && L.sen === 'tira' && !e.target.closest('.lc')) l.classList.toggle('no');
+  });
+  l.addEventListener('pointerdown', (e) => {
+    if (!L || L.sen === 'tira' || e.target.closest('.lc,button')) return;
+    ded.set(e.pointerId, e); l.setPointerCapture(e.pointerId);
+    if (L.tp) { clearTimeout(L.tp); L.tp = 0; hojas(); }
+    if (ded.size === 2) { const [a, b] = [...ded.values()]; g = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: L.z, zx: L.zx, zy: L.zy, dos: true }; mueve(0); }
+    else if (ded.size === 1) g = { x: e.clientX, y: e.clientY, zx: L.zx, zy: L.zy, m: false };
+  });
+  l.addEventListener('pointermove', (e) => {
+    if (!g || !L || !ded.has(e.pointerId)) return; ded.set(e.pointerId, e);
+    if (g.dos) { if (ded.size === 2 && L.n < L.tot) { const [a, b] = [...ded.values()], z = g.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / g.d; amplia(z, g.zx * z / g.z, g.zy * z / g.z); } return; }
+    const x = e.clientX - g.x, y = e.clientY - g.y; if (!g.m && Math.hypot(x, y) < 10) return; g.m = true;
+    if (L.z > 1) amplia(L.z, g.zx + x, g.zy + y); else mueve(x);
+  });
+  const suelta = (e) => {
+    if (!ded.delete(e.pointerId) || !g || !L) return;
+    if (g.dos) { if (!ded.size) { g = null; if (L.z < 1.05) hojas(); } return; }
+    const h = g, x = e.clientX - h.x; g = null;
+    if (h.m) { if (L.z === 1) { if (Math.abs(x) > 50) pagina(x * paso() < 0 ? 1 : -1); else mueve(0, true); } return; }
+    if (e.type === 'pointercancel') return;
+    const lado = h.x < innerWidth * .3 ? -1 : h.x > innerWidth * .7 ? 1 : 0;
+    if (lado && L.z === 1) { pagina(lado * paso()); return; }
+    const ya = Date.now(), dos = ya - ult < 300; ult = dos ? 0 : ya; clearTimeout(tu);
+    if (dos && L.n < L.tot) { if (L.z > 1) { hojas(); } else amplia(2.2, (innerWidth / 2 - h.x) * 1.2, (innerHeight / 2 - h.y) * 1.2); }
+    else tu = setTimeout(() => { if (L) l.classList.toggle('no'); }, 240);
+  };
+  l.addEventListener('pointerup', suelta); l.addEventListener('pointercancel', suelta);
+})();
 P.lista();
 </script>
 </body>
