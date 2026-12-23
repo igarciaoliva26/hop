@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=393, user-scalable=no">
 <title>Hop</title>
 <style>
-:root{--n:#101216;--c:#1B1E25;--g:#23262F;--r:#2B2F39;--b:#F2F3EE;--s:#B9BDC7;--t:#A9AEB9;--serie:#F6E36F;--anime:#FFB3A8;--peli:#8FC7F5;--manga:#A6E5CB;--av:#FF9270;--at:0px;--ab:0px;--ga:16px;--co:'sans-serif-condensed','Roboto Condensed',sans-serif}
+:root{--n:#101216;--c:#1B1E25;--g:#23262F;--r:#2B2F39;--b:#F2F3EE;--s:#B9BDC7;--t:#A9AEB9;--serie:#F6E36F;--anime:#FFB3A8;--peli:#8FC7F5;--manga:#A6E5CB;--libro:#C9B8F5;--av:#FF9270;--at:0px;--ab:0px;--ga:16px;--co:'sans-serif-condensed','Roboto Condensed',sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--n);color:var(--b);font:400 15px/21px Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 body{display:flex;flex-direction:column}
@@ -97,6 +97,20 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bars{display:flex;align-items:flex-end;gap:5px}
 .bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:16px}
 @keyframes abrir{from{transform:scale(.48,.32);opacity:.4}to{transform:none;opacity:1}}
+#b{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;touch-action:none;background:var(--pa);color:var(--ti)}
+#b.si{display:block;animation:sale .18s linear}
+#b.negro{--pa:#000;--ti:#CFD1D6;--ap:#8C919C}#b.papel{--pa:#F4EBD9;--ti:#2B2419;--ap:#75684F}#b.claro{--pa:#FFFFFF;--ti:#16181D;--ap:#666B75}
+.bw{position:absolute;left:0;right:0;top:calc(var(--at) + 14px);bottom:calc(var(--ab) + 34px);overflow:hidden}
+.bt{height:100%;margin:0 26px;column-width:341px;column-gap:52px;column-fill:auto;hyphens:auto;overflow-wrap:break-word}
+.bt h2{font-size:1.5em;line-height:1.2;margin:.6em 0 1.1em}
+.bt p{margin:0;text-indent:1.4em;orphans:2;widows:2}.bt h2+p{text-indent:0}
+.bf{position:absolute;left:26px;right:26px;bottom:calc(var(--ab) + 6px);display:flex;justify-content:space-between;font-size:12px;line-height:18px;color:var(--ap)}
+#b .lc{color:var(--b)}#b.no .lc.a{transform:translateY(-100%)}#b.no .lc.b{transform:translateY(100%)}
+#b input{width:100%;height:34px;margin:0;accent-color:var(--libro)}
+#b button{color:inherit}
+.bp{position:absolute;inset:0;display:none;align-items:flex-end;background:rgba(6,7,9,.45)}.bp.si{display:flex}
+.bp>div{width:100%;max-height:78%;overflow-y:auto;padding:18px 18px calc(var(--ab) + 18px);border-radius:28px 28px 0 0;background:var(--g);color:var(--b);display:flex;flex-direction:column;gap:14px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
+.bp .tr{display:flex;gap:6px}.bp .tr button{flex:1;height:48px;border-radius:16px;background:var(--r);text-align:center;font-weight:500}.bp .tr [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--libro)}
 /* Reproductor y lector: capas a pantalla completa. En la app el vídeo va por debajo y esta página, transparente, pone los mandos */
 #j,#l{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:#000;touch-action:none}
 #j.si,#l.si{display:block;animation:sale .18s linear}
@@ -139,7 +153,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .lc.a{top:0}.lc.b{bottom:0;padding:12px 18px calc(var(--ab) + 14px);flex-direction:column;align-items:stretch;gap:8px}
 #l.no .lc.a{transform:translateY(-100%)}#l.no .lc.b{transform:translateY(100%)}
 #l input{width:100%;height:34px;margin:0;accent-color:var(--manga)}
-@media (prefers-reduced-motion:reduce){.jv i,.jn.si,.jp>div,#j.si,#l.si{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.jv i,.jn.si,.jp>div,.bp>div,#j.si,#l.si,#b.si{animation:none!important}}
 @media (max-width:350px){#v h1{font-size:25px!important}.pas{padding:0 8px!important}}
 @media (prefers-reduced-motion:reduce){.reab,#d>div,#m,#m>div{animation:none!important}}
 </style>
@@ -149,14 +163,15 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 <nav id="n"></nav>
 <div id="j"></div>
 <div id="l"></div>
+<div id="b"></div>
 <div id="d"></div>
 <div id="m"></div>
 <script>
 'use strict';
 let S = null, pila = [{ p: 'hoy' }], A = [], pendiente = false, reveladas = {};
 const $ = (i) => document.getElementById(i);
-const COL = { serie: 'var(--serie)', anime: 'var(--anime)', peli: 'var(--peli)', manga: 'var(--manga)', libro: 'var(--t)' };
-const NOM = { serie: 'Series', anime: 'Anime', peli: 'Pelis', manga: 'Manga y cómic' };
+const COL = { serie: 'var(--serie)', anime: 'var(--anime)', peli: 'var(--peli)', manga: 'var(--manga)', libro: 'var(--libro)' };
+const NOM = { serie: 'Series', anime: 'Anime', peli: 'Pelis', manga: 'Manga y cómic', libro: 'Libros' };
 const CATS = ['serie', 'anime', 'peli', 'manga'];
 const DS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -174,13 +189,15 @@ const hora = (t) => { const d = new Date(t); return d.getHours() + ':' + String(
 const R = (r) => ({ id: r[0], k: r[1], t: r[2], d: r[3], i: r[4], m: r[5], o: r[6] });
 const ico = (p, t = 24) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none"><path d="${p}"/></svg>`;
 const PLAY = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+const LIBRO = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5q5-2 9 1v14q-4-3-9-1zM22 5q-5-2-9 1v14q4-3 9-1z"/></svg>';
 const ATRAS = 'M15 4l-8 8 8 8', SIG = 'M9 4l8 8-8 8', X = 'M5 5l14 14M19 5L5 19';
 const palo = (k) => `<span class="palo" style="background:${COL[k] || 'var(--t)'}"></span>`;
 const cab = (t, d = '') => `<div class="tit" style="margin-left:-12px;--k:.78"><button class="cua" aria-label="Volver" ${al(() => atras())}>${ico(ATRAS)}</button><h1 class="cre una" style="font-size:28px">${t}</h1>${d}</div>`;
 
 // ---- Movimiento entre pantallas
-function llega(s) { S = s; s.ratos = s.ratos.map(R); if (document.activeElement && document.activeElement.tagName === 'INPUT') pendiente = true; else pinta(true); }
+function llega(s) { S = s; if (s.propio && !CATS.includes('libro')) CATS.push('libro'); s.ratos = s.ratos.map(R); if (document.activeElement && document.activeElement.tagName === 'INPUT') pendiente = true; else pinta(true); }
 document.addEventListener('focusout', () => setTimeout(() => { if (pendiente && document.activeElement.tagName !== 'INPUT') { pendiente = false; if (!$('m').classList.contains('si')) pinta(true); } }, 200));
+const lee = (o) => o.k === 'manga' || o.k === 'libro';
 const aqui = () => pila[pila.length - 1];
 /** El estado ya ha cambiado al llamar aquí; esto solo pinta, para que dos toques seguidos no se pisen.
  * Cambia de pantalla con transición: entra por la derecha, vuelve por la izquierda, y la portada que tocas crece hasta la ficha. */
@@ -195,6 +212,7 @@ function ir(p, x = {}) { aqui().y = $('v').scrollTop; pila.push({ p, ...x }); ca
 function pest(p) { if (pila.length === 1 && aqui().p === p) { $('v').scrollTo({ top: 0, behavior: 'smooth' }); return; } pila = [{ p }]; cambia('quieto', () => pinta()); }
 function pon(x) { Object.assign(aqui(), x); pinta(true); }
 function atras() {
+  if (B) { if ($('b').querySelector('.bp.si')) $('b').querySelector('.bp').classList.remove('si'); else cierraLibro(); return true; }
   if (V) { videoAtras(); return true; }
   if (L) { if (!plegar()) cierraLector(); return true; }
   if ($('m').classList.contains('si')) { cierra(); return true; }
@@ -246,22 +264,22 @@ const medias = (o) => { const c = cap(o); return !!c && !c[5] && c[4] > 60000; }
 const cual = (o, c) => o.k === 'peli' ? '' : 'T' + c[1] + ' E' + c[2];
 function linea(o) { const c = cap(o), e = cual(o, c); return [e, c[3] ? (medias(o) ? 'te quedan ' + tiempo(queda(o)) : (o.ult && e ? 'siguiente, ' : '') + tiempo(c[3])) : ''].filter(Boolean).join(' · '); }
 function ultimo() {
-  const o = activas().filter((x) => x.sig !== undefined && x.ult > 0).sort((a, b) => b.ult - a.ult)[0], l = S.lecturas.filter((x) => x.k === 'manga' && x.quedan > 0).sort((a, b) => b.ult - a.ult)[0];
+  const o = activas().filter((x) => x.sig !== undefined && x.ult > 0).sort((a, b) => b.ult - a.ult)[0], l = S.lecturas.filter((x) => lee(x) && x.quedan > 0).sort((a, b) => b.ult - a.ult)[0];
   return l && (!o || l.ult > o.ult) ? l : o;
 }
-const enMarcha = () => activas().filter((o) => o.ult > 0 && o.quedan > 0).concat(S.lecturas.filter((l) => l.k === 'manga' && l.quedan > 0)).sort((a, b) => b.ult - a.ult);
+const enMarcha = () => activas().filter((o) => o.ult > 0 && o.quedan > 0).concat(S.lecturas.filter((l) => lee(l) && l.quedan > 0)).sort((a, b) => b.ult - a.ult);
 const conRitmo = () => enMarcha().filter((o) => o.k !== 'peli');
 function acaba(o) {
   if (o.fin < 0) return ['', ''];
   const d = mas(dia0(S.ahora), o.fin), h = new Date(S.ahora), x = new Date(d);
   return o.fin === 0 ? ['acabas', 'hoy'] : o.fin > 60 ? ['acabas hacia', MS[x.getMonth()] + (x.getFullYear() - h.getFullYear() > 1 ? ' ' + x.getFullYear() : '')] : ['acabas el', corta(d)];
 }
-const abrir = (o) => { if (o.k === 'manga') leer(o); else if (o.sig !== undefined) ver(o, cap(o)); };
+const abrir = (o) => { if (o.k === 'libro') abreLibro(o); else if (o.k === 'manga') leer(o); else if (o.sig !== undefined) ver(o, cap(o)); };
 /** Con el reproductor y el lector propios se abre aquí mismo; sin ellos, en VLC y en Mihon. */
 const ver = (o, x) => S.propio ? abreVideo(o, x) : P.ver(String(x[0]));
 const leer = (o, i) => S.propio && o.caps ? abreLector(o, i === undefined ? sigTomo(o) : i) : P.leer();
-const manga = (o) => S.propio && o.caps ? ir('tomos', { g: o.g }) : P.leer();
-const uds = (o) => o.uni ? pl(o.quedan, o.uni, o.uni + 's') : pl(o.quedan, 'capítulo', 'capítulos');
+const manga = (o) => o.k === 'libro' ? ir('libro', { g: o.g }) : S.propio && o.caps ? ir('tomos', { g: o.g }) : P.leer();
+const uds = (o) => o.k === 'libro' ? tiempo(o.quedaMs) : o.uni ? pl(o.quedan, o.uni, o.uni + 's') : pl(o.quedan, 'capítulo', 'capítulos');
 const faltan = () => activas().filter((o) => o.falta && (o.ult > 0 || o.falta.dias >= 0)).sort((a, b) => (a.falta.dias < 0 ? 9999 : a.falta.dias) - (b.falta.dias < 0 ? 9999 : b.falta.dias) || b.ult - a.ult);
 const sobran = () => { const r = {}; for (const o of S.obras) for (const c of o.caps) if (c[0] >= 0 && c[5] && c[7] > 0) { const k = o.g + '|' + c[1], x = r[k] = r[k] || { o, t: c[1], ids: [], n: [], by: 0, ult: 0 }; x.ids.push(c[0]); x.n.push(c[2]); x.by += c[7]; x.ult = Math.max(x.ult, c[6]); } return Object.values(r).sort((a, b) => b.by - a.by); };
 const porCat = (l) => { const r = {}; for (const x of l) r[x.k] = (r[x.k] || 0) + x.m; return r; };
@@ -277,7 +295,9 @@ const sinPermiso = () => S.permiso ? '' : `<div class="caja"><h2>Falta un permis
 const PANT = {
 hoy(v) {
   const h = new Date(S.ahora), hoy0 = dia0(S.ahora), u = ultimo(), hh = entre(hoy0, mas(hoy0, 1)), pc = porCat(hh), tot = suma(hh, (r) => r.m);
-  const f = enMarcha().filter((o) => o !== u).slice(0, 4);
+  const uv = S.propio && enMarcha().find((o) => !lee(o) && o.sig !== undefined), ul = S.propio && enMarcha().find(lee), dos = uv && ul;
+  const f = enMarcha().filter((o) => dos ? o !== uv && o !== ul : o !== u).slice(0, 4);
+  const med = (o, t) => `<div style="position:relative;height:150px;border-radius:24px;background:${COL[o.k]};color:var(--n)"><button style="width:100%;height:100%;padding:13px 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start" ${al(() => lee(o) ? manga(o) : ir('ficha', { g: o.g }))}><span style="font-size:14px;font-weight:500">${t}</span><span class="co" style="margin-top:1px;font-size:${tam(o.t, 24, 12)}px;line-height:26px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(o.t)}</span><span style="margin-top:auto;padding-right:56px;font-size:13px;line-height:17px">${lee(o) ? esc(o.d) : [cual(o, cap(o)), medias(o) ? 'quedan ' + tiempo(queda(o), 1) : tiempo(cap(o)[3])].filter(Boolean).join('<br>')}</span></button><button aria-label="Seguir con ${esc(o.t)}" style="position:absolute;right:12px;bottom:12px;width:50px;height:50px;border-radius:25px;background:var(--n);color:${COL[o.k]};display:flex;align-items:center;justify-content:center" ${al(() => abrir(o))}>${lee(o) ? LIBRO : PLAY}</button></div>`;
   const mes = v.mes === undefined ? new Date(h.getFullYear(), h.getMonth(), 1) : new Date(v.mes), fin = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   const dm = entre(mes.getTime(), fin.getTime()), porDia = {};
   for (const r of dm) { const d = new Date(r.i).getDate(); porDia[d] = (porDia[d] || 0) + r.m; }
@@ -290,24 +310,25 @@ hoy(v) {
   }
   const mover = (n) => pon({ mes: new Date(mes.getFullYear(), mes.getMonth() + n, 1).getTime() });
   return `<div class="tit"><h1 class="cre">Hoy</h1><div class="gris fecha">${DS[h.getDay()]} ${h.getDate()} de ${MS[h.getMonth()]}</div>${u ? `<button class="mini" style="background:${COL[u.k]}" aria-label="Seguir ahora" ${al(() => abrir(u))}>${PLAY}</button>` : ''}</div>${sinPermiso()}`
-    + (u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => u.k === 'manga' ? manga(u) : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'manga' ? u.d : linea(u))}</span></button><button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
+    + (dos ? `<div class="dos">${uv.ult >= ul.ult ? med(uv, 'Sigue viendo') + med(ul, 'Sigue leyendo') : med(ul, 'Sigue leyendo') + med(uv, 'Sigue viendo')}</div>`
+      : u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => lee(u) ? manga(u) : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(lee(u) ? u.d : linea(u))}</span></button><button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
       : S.obras.length || S.lecturas.length ? `<div class="caja"><h2>Aún no has empezado nada</h2><p class="gris" style="margin:4px 0 12px">Elige algo en Biblioteca y aquí saldrá por dónde vas.</p><button class="gran osc" ${al(() => pest('biblioteca'))}>Ir a Biblioteca</button></div>`
       : `<div class="caja"><h2>Todavía no hay nada</h2><p class="gris" style="margin:4px 0 12px">Copia tus vídeos al móvil y di en qué carpeta está cada categoría.</p><button class="gran osc" ${al(() => pest('ajustes'))}>Elegir carpetas</button></div>`)
     + `<div class="caja"><div class="entre" style="align-items:baseline"><div class="co" style="font-size:26px;line-height:30px">${tot ? tiempo(tot) : '0 min'}</div><div class="gris" style="font-size:14px">llevas hoy</div></div>${tot ? `<div style="display:flex;gap:3px;height:14px;margin:10px 0 8px">${CATS.filter((k) => pc[k]).map((k) => `<div style="flex:${pc[k]} 1 0;border-radius:5px;background:${COL[k]}"></div>`).join('')}</div><div class="fila peq" style="gap:16px">${CATS.filter((k) => pc[k]).map((k) => `<div style="color:${COL[k]}">${NOM[k].split(' ')[0]} ${tiempo(pc[k], 1).replace(' min', '')}</div>`).join('')}</div>` : ''}</div>`
     + (f.length ? `<div><h2 style="margin:0 0 8px 2px;font-size:16px">Para acabar te faltan</h2><div class="dos">${f.map((o) => { const c = cap(o), med = medias(o), n = o.quedan - (med ? 1 : 0), d = o.k === 'peli' ? tiempo(queda(o)) : n && med ? pl(n, 'cap.', 'caps.') + ' y ' + tiempo(queda(o)) : med ? tiempo(queda(o)) : uds(o), no = o.falta && (o.sig === undefined || o.hueco);
-        return `<button class="fila" style="gap:11px;height:62px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => o.k === 'manga' ? manga(o) : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
+        return `<button class="fila" style="gap:11px;height:62px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => lee(o) ? manga(o) : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
     + `<div><div class="entre"><button class="cua" style="margin-left:-10px" aria-label="Mes anterior" ${al(() => mover(-1))}>${ico(ATRAS, 20)}</button><h2 style="font-size:16px">${may(MS[mes.getMonth()])}${mes.getFullYear() !== h.getFullYear() ? ' ' + mes.getFullYear() : ''}, ${tiempo(suma(dm, (r) => r.m), 1)}</h2><button class="cua" style="margin-right:-10px;${fin > S.ahora ? 'color:#6B7280' : ''}" aria-label="Mes siguiente" ${fin > S.ahora ? 'disabled' : al(() => mover(1))}>${ico(SIG, 20)}</button></div><div class="cal">${'LMXJVSD'.split('').map((l) => `<span style="font-size:12px;line-height:18px;color:var(--t)">${l}</span>`).join('')}${c}</div></div>`;
 },
 
 biblioteca(v) {
   const lim = v.min || 0, cat = v.cat, nf = suma(faltan(), (o) => o.falta.by), ns = suma(sobran(), (x) => x.by);
-  let todo = activas().filter((o) => o.caps.some((c) => c[0] >= 0) || o.ult > 0).concat(S.lecturas.filter((l) => l.k === 'manga'));
-  if (lim) todo = todo.filter((o) => o.k === 'manga' ? o.quedan > 0 : o.sig !== undefined && queda(o) > 0 && queda(o) <= lim * 6e4);
+  let todo = activas().filter((o) => o.caps.some((c) => c[0] >= 0) || o.ult > 0).concat(S.lecturas.filter((l) => lee(l)));
+  if (lim) todo = todo.filter((o) => lee(o) ? o.quedan > 0 : o.sig !== undefined && queda(o) > 0 && queda(o) <= lim * 6e4);
   if (v.q) { const g = JSON.parse(P.buscar(v.q)); todo = g.map((x) => todo.find((o) => o.g === x)).filter(Boolean); }
   else todo.sort((a, b) => b.ult - a.ult || a.t.localeCompare(b.t, 'es'));
-  const sub = (o) => o.k === 'manga' ? (o.quedan ? o.vistos + ' de ' + o.total + ' leídos' : 'Al día') : o.falta && (o.sig === undefined || o.hueco) ? 'Falta el ' + o.falta.c : o.k === 'peli' ? (o.vistos ? 'Vista' : medias(o) ? 'Quedan ' + tiempo(queda(o), 1) : cap(o) && cap(o)[3] ? tiempo(cap(o)[3]) : 'Sin ver') : o.vistos ? o.vistos + ' de ' + (o.vistos + o.quedan) + ' vistos' : o.ult ? 'Empezada' : 'Sin empezar';
+  const sub = (o) => o.k === 'libro' ? (o.quedan ? o.vistos ? o.vistos + ' % · ' + tiempo(o.quedaMs, 1) : 'Sin empezar' : 'Leído') : o.k === 'manga' ? (o.quedan ? o.vistos + ' de ' + o.total + ' leídos' : 'Al día') : o.falta && (o.sig === undefined || o.hueco) ? 'Falta el ' + o.falta.c : o.k === 'peli' ? (o.vistos ? 'Vista' : medias(o) ? 'Quedan ' + tiempo(queda(o), 1) : cap(o) && cap(o)[3] ? tiempo(cap(o)[3]) : 'Sin ver') : o.vistos ? o.vistos + ' de ' + (o.vistos + o.quedan) + ' vistos' : o.ult ? 'Empezada' : 'Sin empezar';
   const grupo = (k) => { const l = todo.filter((o) => o.k === k); if (!l.length || cat && cat !== k) return '';
-    return `<section style="padding:12px 14px 14px;border-radius:24px;background:${COL[k]};color:var(--n)"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">${NOM[k]}</div><button class="pas" style="background:#fff;font-weight:700;padding:0 18px" ${al(() => pon({ cat: cat ? null : k }))}>${cat ? 'Volver' : 'Ver todo'}</button></div><div class="tres">${(cat || v.q ? l : l.slice(0, 3)).map((o) => `<button style="min-width:0" ${al(() => o.k === 'manga' ? manga(o) : ir('ficha', { g: o.g }))}>${portada(o)}<span class="una" style="display:block;margin-top:6px;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span class="una" style="display:block;font-size:12px;line-height:16px">${sub(o)}</span></button>`).join('')}</div></section>`; };
+    return `<section style="padding:12px 14px 14px;border-radius:24px;background:${COL[k]};color:var(--n)"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">${NOM[k]}</div><button class="pas" style="background:#fff;font-weight:700;padding:0 18px" ${al(() => pon({ cat: cat ? null : k }))}>${cat ? 'Volver' : 'Ver todo'}</button></div><div class="tres">${(cat || v.q ? l : l.slice(0, 3)).map((o) => `<button style="min-width:0" ${al(() => lee(o) ? manga(o) : ir('ficha', { g: o.g }))}>${portada(o)}<span class="una" style="display:block;margin-top:6px;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span class="una" style="display:block;font-size:12px;line-height:16px">${sub(o)}</span></button>`).join('')}</div></section>`; };
   const g = CATS.map(grupo).join('');
   return `<div class="tit"><h1>Biblioteca</h1></div>${sinPermiso()}<div class="dos">${[['Me falta', nf, 'falta'], ['Liberar', ns, 'liberar']].map(([t, b, p]) => `<button class="entre" style="height:52px;padding:0 16px;border-radius:18px;background:var(--g);font-weight:500" ${al(() => ir(p))}>${t}<span class="co" style="font-size:20px">${b ? gb(b) : '0'}</span></button>`).join('')}</div>`
     + `<form onsubmit="event.preventDefault();const q=this.q.value.trim();document.activeElement.blur();pendiente=false;pon({q:q||null,cat:null})"><input class="campo" name="q" enterkeyhint="search" autocomplete="off" aria-label="Qué te apetece" placeholder="Algo corto de anime, una peli de 90 min..." value="${esc(v.q || '')}"></form>`
@@ -328,7 +349,7 @@ resumen(v) {
     + `<div><div class="co" style="font-size:58px;line-height:62px;letter-spacing:-.01em">${tiempo(tot, tot > 6e6 * 6)}</div><div class="gris">${!a ? 'Aún no hay con qué comparar' : Math.abs(dif) < 6e4 ? 'Igual que ' + tit : tiempo(Math.abs(dif)) + (dif > 0 ? ' más que ' : ' menos que ') + tit}</div></div>`
     + `<div class="bars" role="img" aria-label="Tiempo por ${per === 2 ? 'mes' : 'día'} y categoría" style="gap:${per === 1 ? 3 : 10}px;height:170px">${col.map((c, i) => `<div><div style="width:100%;display:flex;flex-direction:column;gap:2px">${CATS.filter((k) => c[k]).map((k) => `<div style="height:${Math.max(3, c[k] / mayor * 138)}px;border-radius:${per === 1 ? 2 : 4}px;background:${COL[k]}"></div>`).join('') || '<div style="height:3px;border-radius:2px;background:#3A3F4A"></div>'}</div><div class="${i === col.length - 1 ? '' : 'gris'}" style="height:16px;white-space:nowrap">${et(cor[i], i)}</div></div>`).join('')}</div>`
     + `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px 20px">${CATS.map((k) => `<div class="fila" style="gap:9px"><div style="width:12px;height:12px;border-radius:4px;background:${COL[k]}"></div><div class="cre una">${NOM[k]}</div><div class="co" style="font-size:16px">${pc[k] ? tiempo(pc[k], 1) : '0'}</div></div>`).join('')}</div>`
-    + (rit.length ? `<section class="caja" style="padding:12px 14px 14px"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">A tu ritmo</div><button class="pas" style="background:#fff;color:var(--n);font-weight:700;padding:0 18px" ${al(() => ir('ritmo'))}>Ver todo</button></div><div class="dos">${rit.slice(0, 4).map((o) => { const [p, f] = acaba(o); return `<button style="min-width:0;padding:12px 14px;border-radius:18px;background:var(--g)" ${al(() => o.k === 'manga' ? ir('ritmo') : ir('ficha', { g: o.g }))}><span class="una" style="display:block;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span style="display:block;margin-top:6px;font-size:12px;line-height:16px;color:var(--s)">${f ? p : 'aún aprendiendo'}</span><span class="co" style="display:block;font-size:24px;line-height:28px;color:${COL[o.k]}">${f || '...'}</span></button>`; }).join('')}</div></section>` : '')
+    + (rit.length ? `<section class="caja" style="padding:12px 14px 14px"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">A tu ritmo</div><button class="pas" style="background:#fff;color:var(--n);font-weight:700;padding:0 18px" ${al(() => ir('ritmo'))}>Ver todo</button></div><div class="dos">${rit.slice(0, 4).map((o) => { const [p, f] = acaba(o); return `<button style="min-width:0;padding:12px 14px;border-radius:18px;background:var(--g)" ${al(() => lee(o) ? ir('ritmo') : ir('ficha', { g: o.g }))}><span class="una" style="display:block;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span style="display:block;margin-top:6px;font-size:12px;line-height:16px;color:var(--s)">${f ? p : 'aún aprendiendo'}</span><span class="co" style="display:block;font-size:24px;line-height:28px;color:${COL[o.k]}">${f || '...'}</span></button>`; }).join('')}</div></section>` : '')
     + (rw ? `<button class="entre" style="padding:16px;border-radius:16px;background:var(--b);color:var(--n)" ${al(() => ir('rewind', { per: 'mes', a: rw.a }))}><span><span class="co" style="display:block;font-size:22px;line-height:26px">Tu ${rw.nombre.toLowerCase()}</span><span style="display:block;font-size:14px;line-height:20px">${(() => { const n = tarjetas(rw).filter((t) => !vista(rw, t)).length; return rw.enCurso ? 'Aún sin terminar el mes' : n ? pl(n, 'tarjeta', 'tarjetas') + ' por abrir' : 'Ya lo has abierto todo'; })()}</span></span>${PLAY}</button>` : '');
 },
 
@@ -343,7 +364,7 @@ ajustes() {
   const des = (k, t, d, valor, ops) => f(t, d, (b) => desplegar(b, t, ops, (x) => { P.ajuste(k, x); a[k] = +x; pinta(true); }), null, `<span class="valor">${esc(valor)}${ico('M5 9l7 7 7-7', 18)}</span>`, 'aria-haspopup="listbox"');
   const n = (k) => S.obras.filter((o) => o.k === k).reduce((x, o) => x + o.caps.filter((c) => c[0] >= 0).length, 0), ab = S.obras.filter((o) => o.ab);
   return `<div class="tit"><h1>Ajustes</h1></div>${sinPermiso()}`
-    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), f(NOM.manga, S.propio ? a.manga : 'Mihon · ' + a.mihon, () => P.carpeta(3), COL.manga)])
+    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), f(NOM.manga, S.propio ? a.manga : 'Mihon · ' + a.mihon, () => P.carpeta(3), COL.manga), ...(S.propio ? [f(NOM.libro, a.libros, () => P.carpeta(5), COL.libro)] : [])])
     + g('Reproducción', [...(a.vlc ? [] : [f('Falta instalar VLC', 'Es con lo que se abren los vídeos. Está en F-Droid', () => {}, null, '')]),
       des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', '', x === a.umbral]))])
     + g('Biblioteca', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Clave de TMDB', a.clave ? 'Puesta' : 'Falta. Es gratuita y te digo cómo sacarla', () => ir('clave')), f('Títulos abandonados', ab.length ? pl(ab.length, 'título', 'títulos') + ' · se pueden recuperar' : 'Ninguno', () => ir('abandonados'))])
@@ -417,6 +438,17 @@ tomos(v) {
     + (x ? `<button class="gran" style="background:${c}" ${al(() => leer(o))}>${x[3] ? 'Seguir ' : 'Leer '}${esc(x[1].toLowerCase())}${x[3] ? ', página ' + (x[3] + 1) : ''}</button>` : '')
     + `<div class="entre" style="align-items:flex-start">${dato(o.vistos + ' de ' + (o.vistos + o.quedan), 'leídos')}${dato(ded ? tiempo(ded, 1) : '0', 'dedicados')}${dato(o.fin > 0 ? (o.fin > 60 ? may(MS[new Date(mas(S.ahora, o.fin)).getMonth()]) : corta(mas(S.ahora, o.fin))) : '', o.fin > 0 ? 'lo acabas a tu ritmo' : '')}</div>`
     + `<div>${o.caps.map((q, n) => `<button class="fila" style="width:100%;gap:14px;min-height:52px;border-bottom:1px solid var(--g);color:${q[4] ? 'var(--t)' : q[3] ? c : 'var(--b)'}" ${al(() => tomo(o, n))}><span class="co" style="width:78px;font-size:18px">${esc(q[1])}</span><span class="cre">${q[4] ? 'Leído' : q[3] ? 'Vas por la ' + (q[3] + 1) : 'Sin leer'}</span><span class="peq" style="color:var(--t)">${q[2]} pág.</span></button>`).join('')}</div>`;
+},
+
+libro(v) {
+  const o = S.lecturas.find((x) => x.g === v.g); if (!o) return cab('Ya no está');
+  const c = COL.libro, ded = suma(S.ratos.filter((r) => r.k === 'libro' && r.t === o.t), (r) => r.m), tt = o.t.length > 24 ? 24 : o.t.length > 15 ? 28 : 38, src = o.fondo || o.img;
+  const dato = (a, b) => `<div><div class="co" style="font-size:24px;line-height:29px">${a}</div><div class="peq" style="color:var(--t)">${b}</div></div>`;
+  return `<div id="hero" style="position:relative;height:250px;margin:calc(-8px - var(--at)) -16px -34px;background:var(--r);overflow:hidden;view-transition-name:portada">${src ? `<img src="${src}" alt="" onerror="this.remove()" style="width:100%;height:100%;object-fit:cover">` : ''}<div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--n))"></div></div><button class="cua flecha" aria-label="Volver" ${al(() => atras())}>${ico(ATRAS, 22)}</button>`
+    + `<div class="tit" style="--x:48px;--k:${(21 / tt).toFixed(3)}"><h1 class="una" style="font-size:${tt}px;line-height:44px;max-width:100%">${esc(o.t)}</h1><button class="mini" style="background:${c}" aria-label="Seguir ahora" ${al(() => abreLibro(o))}>${LIBRO}</button></div><div class="gris" style="margin-top:-16px">${esc(o.autor)}</div>`
+    + `<button class="gran" style="background:${c}" ${al(() => abreLibro(o))}>${!o.quedan ? 'Volver a leer' : o.vistos ? 'Seguir por el ' + o.vistos + ' %' : 'Empezar a leer'}</button>`
+    + `<div class="entre" style="align-items:flex-start">${dato(o.vistos + ' %', 'leído')}${dato(o.quedan ? tiempo(o.quedaMs, 1) : '0', 'te quedan')}${dato(ded ? tiempo(ded, 1) : '0', 'dedicados')}</div>`
+    + `<div>${o.caps.map((q, n) => { const ya = !o.quedan || n < o.i, aq = o.quedan && n === o.i && o.vistos > 0; return `<button class="fila" style="width:100%;gap:14px;min-height:52px;border-bottom:1px solid var(--g);color:${ya ? 'var(--t)' : aq ? c : 'var(--b)'}" ${al(() => abreLibro(o, aq ? undefined : n))}><span class="cre una">${esc(q[0])}</span><span class="peq" style="color:${aq ? c : 'var(--t)'}">${ya ? 'Leído' : aq ? 'Vas por aquí' : tiempo(q[1] / VEL)}</span></button>`; }).join('')}</div>`;
 },
 
 rewind(v) {
@@ -524,9 +556,18 @@ const crono = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.f
 const orden = (c) => c[1] * 1e5 + c[2];
 /** El capítulo que va justo después; null si es una peli o el último. Si no está en el móvil, su id es -1. */
 function siguiente(o, x) { return o.k === 'peli' ? null : o.caps.filter((c) => orden(c) > orden(x)).sort((a, b) => orden(a) - orden(b) || b[0] - a[0])[0] || null; }
+/** Cuánto antes del final sale "Ver el siguiente". Empieza en 90 s y, desde el segundo salto en un título, usa la mediana de los cinco últimos. */
+function antes(o) { const l = (o.saltos || []).slice(-5).sort((a, b) => a - b); return l.length < 2 ? 9e4 : Math.round((l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2) + 3e3; }
+/** Apunta a qué distancia del final has dejado el capítulo. Si has pulsado nada más salir el botón, cuenta cuando salió, para que no se retrase cada vez. */
+function aprende() {
+  const o = S.obras.find((z) => z.g === V.g), q = V.fin ? 0 : V.dur - V.t;
+  if (o.k === 'peli' || q > Math.min(36e4, V.dur * .2)) return ''; // tan lejos del final no son los créditos
+  P.salto(V.g, Math.round(V.sale && q <= V.des && V.sale - q < 5e3 && q > 0 ? Math.max(0, V.sale - 3e3) : q));
+  return true;
+}
 function abreVideo(o, x) {
   const an = V;
-  V = { g: o.g, k: o.k, x, dur: x[3], t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, vel: an ? an.vel : 1, aud: an ? an.aud : 0, sub: an ? an.sub : 1, bri: an ? an.bri : 1, vol: an ? an.vol : .6, fuera: false, fin: false };
+  V = { g: o.g, k: o.k, x, dur: x[3], t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, vel: an ? an.vel : 1, aud: an ? an.aud : 0, sub: an ? an.sub : 1, bri: an ? an.bri : 1, vol: an ? an.vol : .6, fuera: false, fin: false, des: antes(o), sale: 0 };
   if (!an) P.pantalla('video');
   const s = siguiente(o, x), hay = s && s[0] >= 0;
   $('j').className = 'si'; $('j').style.setProperty('--col', COL[o.k]);
@@ -543,7 +584,7 @@ const q1 = (c) => $('j').querySelector(c);
 function pausa(on) { V.on = on; $('j').classList.toggle('pa', !on); const b = q1('.g'); b.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY.replace(/width="24" height="24"/, 'width="36" height="36"'); b.setAttribute('aria-label', on ? 'Pausa' : 'Seguir'); P.motor(on ? 'sigue' : 'pausa', ''); }
 /** Los mandos se esconden solos a los 3,5 segundos, salvo en pausa. */
 function mandos(si) { $('j').classList.toggle('no', !si); clearTimeout(V.th); if (si) V.th = setTimeout(() => { if (V && V.on && !V.arr) mandos(false); }, 3500); }
-function aviso(t) { const a = $('ja'); a.textContent = t; a.classList.add('si'); clearTimeout(V.ta); V.ta = setTimeout(() => a.classList.remove('si'), 700); }
+function aviso(t) { const a = $('ja'); a.textContent = t; a.classList.add('si'); clearTimeout(V.ta); V.ta = setTimeout(() => a.classList.remove('si'), t.length > 30 ? 2800 : 700); }
 function pasa() {
   const f = Math.min(1, V.dur ? V.t / V.dur : 0) * 100;
   q1('.jb i').style.width = f + '%'; q1('.jb b').style.left = f + '%'; $('jt').textContent = crono(V.t); $('jq').textContent = '-' + crono(V.dur - V.t);
@@ -551,12 +592,14 @@ function pasa() {
   const acaba = V.t >= V.dur && V.dur > 0;
   if (acaba && !V.fin) { V.fin = true; visto(); pausa(false); mandos(false); }
   if (!acaba) V.fin = false;
-  q1('.jn').classList.toggle('si', acaba || !V.fuera && V.k !== 'peli' && V.dur - V.t < 9e4 && !!q1('.jn [data-j=sig]'));
+  const toca = !V.fuera && V.k !== 'peli' && V.dur - V.t <= V.des && !!q1('.jn [data-j=sig]');
+  if (toca && !V.sale) V.sale = V.dur - V.t; else if (!toca) V.sale = 0;
+  q1('.jn').classList.toggle('si', acaba || toca);
 }
 function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); P.motor('a', String(Math.round(V.t))); pasa(); }
 const visto = () => P.marcar(V.g, V.x[1], V.x[2], true);
 setInterval(() => { if (V && V.on && !V.arr) { V.t = Math.min(V.dur, V.t + 250 * V.vel); pasa(); } }, 250); // en la app el minuto lo da el motor
-function cierraVideo() { clearTimeout(V.th); clearTimeout(V.ta); if (!V.fin) P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); V = null; $('j').className = ''; $('j').innerHTML = ''; P.pantalla(''); }
+function cierraVideo() { if (V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta); if (!V.fin) P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); V = null; $('j').className = ''; $('j').innerHTML = ''; P.pantalla(''); }
 function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) p.classList.remove('si'); else cierraVideo(); }
 function panel() {
   const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`).join('')}</div>`;
@@ -565,7 +608,7 @@ function panel() {
 }
 const JH = {
   sale: () => cierraVideo(), para: () => { if (V.fin) a(0); pausa(!V.on); mandos(true); }, menos: () => { a(V.t - 1e4); mandos(true); }, mas: () => { a(V.t + 1e4); mandos(true); },
-  sig() { const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); else P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s)); },
+  sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); else P.sitio(V.g, V.x[1], V.x[2], Math.round(V.t)); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
   quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel,
   pon: (b) => { V[b.dataset.k] = +b.dataset.v; P.motor(b.dataset.k, b.dataset.v); panel(); pasa(); }, archivo: () => P.subtitulo(String(V.x[0]))
 };
@@ -683,6 +726,67 @@ const LH = {
     else tu = setTimeout(() => { if (L) l.classList.toggle('no'); }, 240);
   };
   l.addEventListener('pointerup', suelta); l.addEventListener('pointercancel', suelta);
+})();
+// ---- Lector de libros. Cada capítulo: [título, letras]. La posición es el capítulo y qué parte llevas, así aguanta los cambios de letra
+let B = null;
+const VEL = 1300 / 6e4; // letras por milisegundo, unas 220 palabras por minuto
+const LET = { tam: 19, tipo: 'serif', fondo: 'negro' };
+function abreLibro(o, i) {
+  if (B) clearTimeout(B.tp);
+  if (!B) P.pantalla('lector');
+  const de = i === undefined;
+  B = { g: o.g, i: de ? o.quedan ? o.i || 0 : 0 : i, f: de && o.quedan ? o.f || 0 : 0, n: 0, tot: 1, caps: o.caps, letras: suma(o.caps, (c) => c[1]) };
+  $('b').className = 'si no ' + LET.fondo;
+  $('b').innerHTML = `<div class="bw"><div class="bt" lang="es"></div></div><div class="bf"><span id="bq"></span><span id="bk"></span></div>
+<div class="lc a"><button class="cua" data-b="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq una" id="bc"></div></div><button class="cua" data-b="indice" aria-label="Capítulos">${ico('M4 6h16M4 12h16M4 18h16', 22)}</button><button class="cua co" data-b="letra" aria-label="Letra y fondo" style="font-size:22px">Aa</button></div>
+<div class="lc b"><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
+  $('b').querySelector('input').onchange = (e) => { let l = e.target.value / 1000 * B.letras, i = 0; while (i < B.caps.length - 1 && l >= B.caps[i][1]) l -= B.caps[i++][1]; B.i = i; B.f = Math.min(.999, l / B.caps[i][1]); capitula(); };
+  $('b').querySelector('input').oninput = (e) => { $('bk').textContent = Math.round(e.target.value / 10) + ' %'; };
+  capitula();
+}
+const textoCap = (g, i) => window.textoDemo ? textoDemo(g, i) : P.capitulo(g, i);
+function capitula() { B.fin = false; const t = $('b').querySelector('.bt'); t.innerHTML = `<h2>${esc(B.caps[B.i][0])}</h2>` + textoCap(B.g, B.i); $('bc').textContent = B.caps[B.i][0]; compon(); }
+/** Reparte el capítulo en páginas con la letra puesta y vuelve al mismo punto. */
+function compon() {
+  const t = $('b').querySelector('.bt'); t.style.transition = 'none'; t.style.transform = 'none'; t.style.font = `400 ${LET.tam}px/1.55 ${LET.tipo === 'serif' ? "'Noto Serif',Georgia,serif" : 'Roboto,sans-serif'}`;
+  t.style.columnWidth = innerWidth - 52 + 'px';
+  B.tot = Math.max(1, Math.round((t.scrollWidth + 52) / innerWidth)); B.n = Math.min(B.tot - 1, Math.floor(B.f * B.tot + .001)); aPag(0, false);
+}
+function aPag(dx, anim) { const t = $('b').querySelector('.bt'); t.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none'; t.style.transform = `translateX(${-B.n * innerWidth + dx}px)`; if (!dx) pieB(); }
+const llevo = () => (suma(B.caps.slice(0, B.i), (c) => c[1]) + B.caps[B.i][1] * (B.fin ? 1 : B.n / B.tot)) / B.letras;
+function pieB() { const m = Math.max(1, Math.round(B.caps[B.i][1] * (1 - B.n / B.tot) / VEL / 6e4)), p = llevo(); $('bq').textContent = 'Quedan ' + m + ' min del capítulo'; $('bk').textContent = Math.round(p * 100) + ' %'; $('b').querySelector('input').value = Math.round(p * 1000); }
+function pasaB(d) {
+  const n = B.n + d;
+  if (n >= 0 && n < B.tot) { B.n = n; B.f = n / B.tot; aPag(0, true); return; }
+  const i = B.i + d; if (i < 0) { aPag(0, true); return; }
+  if (i >= B.caps.length) { aPag(0, true); acabaLibro(); return; }
+  B.i = i; B.f = d < 0 ? .9999 : 0; capitula(); $('b').querySelector('.bt').animate?.([{ opacity: 0 }, { opacity: 1 }], 160);
+}
+function acabaLibro() { B.fin = true; const o = S.lecturas.find((x) => x.g === B.g); $('b').querySelector('.bp').innerHTML = `<div><div class="co" style="font-size:32px;line-height:38px">Has acabado el libro</div><div class="gris">${esc(o.t)}</div><button class="gran" style="background:var(--libro);color:var(--n)" data-b="sale">Salir</button></div>`; $('b').querySelector('.bp').classList.add('si'); }
+function cierraLibro() { P.libro(B.g, B.i, B.n / B.tot, B.fin ? 100 : Math.min(99, Math.round(llevo() * 100))); B = null; $('b').className = ''; $('b').innerHTML = ''; P.pantalla(''); }
+const BH = {
+  sale: cierraLibro,
+  indice() { const p = $('b').querySelector('.bp'); p.innerHTML = `<div style="gap:4px"><h2 style="margin:0 0 6px 4px">Capítulos</h2>${B.caps.map((c, i) => `<button class="fila" data-b="va" data-i="${i}" style="min-height:48px;flex:none;padding:0 12px;border-radius:14px;${i === B.i ? 'background:var(--r);font-weight:700' : ''}"><span class="cre una">${esc(c[0])}</span><span class="peq gris">${tiempo(c[1] / VEL)}</span></button>`).join('')}</div>`; p.classList.add('si'); },
+  va(b) { B.i = +b.dataset.i; B.f = 0; $('b').querySelector('.bp').classList.remove('si'); $('b').classList.add('no'); capitula(); },
+  letra() {
+    const p = $('b').querySelector('.bp'), bt = (k, v, t, x = '') => `<button data-b="pon" data-k="${k}" data-v="${v}" aria-pressed="${LET[k] === v}" style="${x}">${t}</button>`;
+    p.innerHTML = `<div><div class="entre"><h2>Tamaño</h2><div class="fila" style="gap:8px"><button class="pas co" style="width:60px;background:var(--r)" data-b="mide" data-v="-1" aria-label="Más pequeña">A</button><span class="co" style="width:26px;text-align:center">${LET.tam}</span><button class="pas co" style="width:60px;background:var(--r);font-size:21px" data-b="mide" data-v="1" aria-label="Más grande">A</button></div></div><div class="tr">${bt('tipo', 'serif', 'Con serifa', "font-family:'Noto Serif',Georgia,serif")}${bt('tipo', 'sans', 'Sin serifa')}</div><div class="tr">${bt('fondo', 'negro', 'Negro', 'background:#000;color:#CFD1D6')}${bt('fondo', 'papel', 'Papel', 'background:#F4EBD9;color:#2B2419')}${bt('fondo', 'claro', 'Claro', 'background:#fff;color:#16181D')}</div></div>`; p.classList.add('si');
+  },
+  mide(b) { LET.tam = Math.max(14, Math.min(30, LET.tam + +b.dataset.v)); compon(); BH.letra(); },
+  pon(b) { LET[b.dataset.k] = b.dataset.v; $('b').className = 'si ' + LET.fondo; compon(); BH.letra(); }
+};
+(() => {
+  const b = $('b'); let g = null;
+  b.addEventListener('click', (e) => { const x = e.target.closest('[data-b]'); if (x) BH[x.dataset.b](x); else if (e.target.classList.contains('bp') && B && !B.fin) e.target.classList.remove('si'); });
+  b.addEventListener('pointerdown', (e) => { if (!B || e.target.closest('.lc,.bp,button')) return; g = { x: e.clientX, m: false }; b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointermove', (e) => { if (!g || !B) return; const x = e.clientX - g.x; if (g.m || Math.abs(x) > 10) { g.m = true; aPag(x, false); } });
+  const suelta = (e) => {
+    if (!g || !B) { g = null; return; } const h = g, x = e.clientX - h.x; g = null;
+    if (h.m) { if (Math.abs(x) > 50 && e.type === 'pointerup') pasaB(x < 0 ? 1 : -1); else aPag(0, true); return; }
+    if (e.type !== 'pointerup') return;
+    if (!b.classList.contains('no')) b.classList.add('no'); else if (h.x < innerWidth * .3) pasaB(-1); else if (h.x > innerWidth * .7) pasaB(1); else b.classList.remove('no');
+  };
+  b.addEventListener('pointerup', suelta); b.addEventListener('pointercancel', suelta);
 })();
 P.lista();
 </script>

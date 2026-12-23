@@ -4,7 +4,7 @@ import re
 with sync_playwright() as p:
     b=p.chromium.launch(); g=b.new_page(viewport=dict(width=1000,height=920)); er=[]
     g.on('pageerror',lambda e:er.append(str(e))); g.route('**/fonts.g*/**',lambda r:r.abort())
-    g.goto('file:///home/claude/hop-demo/index.html'); g.wait_for_timeout(700)
+    g.goto('file:///home/claude/hop-demo/index.html'); g.wait_for_timeout(700); g.screenshot(path='/tmp/r0.png')
     f=g.frames[1]; n=0
     def foto():
         global n; n+=1; g.screenshot(path=f'/tmp/r{n}.png')
@@ -25,4 +25,20 @@ with sync_playwright() as p:
         if f.evaluate('L.n>=L.tot'): break
         f.evaluate('pagina(1)'); w(20)
     w(400); foto(); f.click('#l [data-l=sig]'); w(400); ok(f.evaluate('L.i')==5 and f.evaluate('L.n')==0,'tomo 6'); f.evaluate('atras()'); w(300); ok('5 de 37' in f.inner_text('#v'),'cuenta leídos'); f.evaluate("pest('hoy')"); w(500); foto()
+    # el botón aprende
+    f.evaluate("ver(S.obras.find((o)=>o.t==='Frieren'),S.obras.find((o)=>o.t==='Frieren').caps[0])"); w(400); ok(f.evaluate('V.des')==90000,'empieza en 90 s')
+    for k in (150000,148000): f.evaluate('a(V.dur-%d)'%k); w(100); f.evaluate('mandos(true)'); f.click('.jc [data-j=sig]'); w(300)
+    foto(); d=f.evaluate('V.des'); ok(148000<d<153000,'aprende %s'%d); f.evaluate('a(V.dur-140000)'); w(300); ok(f.is_visible('.jn'),'sale cuando toca')
+    for k in range(4): f.evaluate('a(V.dur-V.des-300)'); w(900); f.click('.jn [data-j=sig]'); w(250)
+    ok(abs(f.evaluate('V.des')-d)<3000,'no se va moviendo %s'%f.evaluate('V.des')); f.evaluate('a(60000)'); f.evaluate('mandos(true)'); f.click('.jc [data-j=sig]'); w(200); ok(abs(f.evaluate('V.des')-d)<3000,'un salto a mitad no cuenta'); f.evaluate('cierraVideo()'); w(500)
+    # libros
+    f.evaluate("pest('hoy')"); w(400); ok('Sigue leyendo' in f.inner_text('#v'),'hoy con lectura')
+    f.evaluate("pest('biblioteca')"); w(400); f.evaluate("$('v').scrollTop=9999"); w(300); foto(); f.click('section >> button:has-text("Olmos")'); w(500); foto(); f.click('.gran'); w(500); foto()
+    x0=f.evaluate('[B.i,B.n]'); f.click('#b',position=dict(x=360,y=400)); w(300); ok(f.evaluate('B.n')==x0[1]+1,'pasa página'); f.click('#b',position=dict(x=196,y=400)); w(300); foto(); f.click('[data-b=letra]'); w(300); fr=f.evaluate('B.f'); f.click('[data-b=mide][data-v="1"]'); f.click('[data-v=papel]'); w(300); foto(); ok(abs(f.evaluate('B.n/B.tot')-fr)<.06,'mantiene el sitio'); f.evaluate('atras()'); f.click('[data-b=indice]'); w(300); foto(); f.click('[data-b=va] >> nth=5'); w(300)
+    ok(f.evaluate("(()=>{const t=document.querySelector('.bt');return Math.abs((t.scrollWidth+52)/innerWidth-B.tot)<.02})()"),'páginas exactas')
+    f.evaluate('pasaB(-1)'); w(250); ok(f.evaluate('B.i')==4 and f.evaluate('B.n===B.tot-1'),'atrás va al final del anterior'); f.evaluate('pasaB(1)'); 
+    for i in range(80):
+        if f.evaluate('B.fin'): break
+        f.evaluate('pasaB(1)')
+    w(300); ok('Has acabado' in f.inner_text('#b'),'fin del libro'); f.click('.bp [data-b=sale]'); w(500); ok('100 %' in f.inner_text('#v'),'leído'); f.evaluate("pest('resumen')"); w(400); foto(); f.evaluate("pest('ajustes')"); w(400); ok('Libros' in f.inner_text('#v'),'ajustes')
     print(er or 'todo bien',n)
