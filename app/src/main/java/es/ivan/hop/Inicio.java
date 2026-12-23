@@ -80,6 +80,8 @@ public final class Inicio extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
+        s.setUseWideViewPort(true); // respeta el ancho fijo de la página
+        s.setLoadWithOverviewMode(true);
         web.addJavascriptInterface(new Puente(), "P");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest r) { return servir(r.getUrl().toString()); }
