@@ -111,10 +111,10 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bp{position:absolute;inset:0;display:none;align-items:flex-end;background:rgba(6,7,9,.45)}.bp.si{display:flex}
 .bp>div{width:100%;max-height:78%;overflow-y:auto;padding:18px 18px calc(var(--ab) + 18px);border-radius:28px 28px 0 0;background:var(--g);color:var(--b);display:flex;flex-direction:column;gap:14px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
 .bp .tr{display:flex;gap:6px}.bp .tr button{flex:1;height:48px;border-radius:16px;background:var(--r);text-align:center;font-weight:500}.bp .tr [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--libro)}
-/* La hora: en los lectores, siempre y en el mismo sitio, por encima de mandos y ventanas; en el vídeo va con los mandos */
+/* La hora: en los lectores, siempre y tal cual sale en la barra de estado; en el vídeo va con los mandos */
 .reloj{font-variant-numeric:tabular-nums}
-.reloj.f{position:absolute;left:50%;transform:translateX(-50%);top:max(6px,calc(var(--at) / 2 - 11px));z-index:3;padding:0 8px;border-radius:11px;font-size:14px;line-height:22px;font-weight:500;pointer-events:none}
-#l .reloj{background:rgba(0,0,0,.62);color:#D5D8DF}#b .reloj{color:var(--ap)}#b:not(.no) .reloj,#b:has(.bp.si) .reloj{color:#D5D8DF}
+.reloj.f{position:absolute;left:60px;top:0;height:var(--at);z-index:3;display:flex;align-items:center;font-size:13px;line-height:16px;font-weight:500;pointer-events:none}
+#l .reloj{color:var(--b);text-shadow:0 0 3px #000,0 0 5px #000}#b .reloj{color:var(--ti)}#b:not(.no) .reloj,#b.negro .reloj,#b:has(.bp.si) .reloj{color:var(--b)}
 /* Reproductor y lector: capas a pantalla completa. En la app el vídeo va por debajo y esta página, transparente, pone los mandos */
 #j,#l{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:#000;touch-action:none}
 #j.si,#l.si{display:block;animation:sale .18s linear}
