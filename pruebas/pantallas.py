@@ -49,7 +49,7 @@ if __name__=='__main__':
     def ancho(q): ok(g.evaluate("(()=>{const v=document.getElementById('v');return v.scrollWidth<=v.clientWidth+1})()"),'se sale de ancho en '+q)
     txt=lambda:g.inner_text('body'); log=lambda:g.evaluate('LOG.at(-1)'); at=lambda:g.evaluate('atras()'); toca=lambda s:g.click(s,timeout=3000)
     ok('Dark' in txt() and 'te quedan 19 min' in txt(),'hoy: último'); ok('5 caps. y 20 min' in txt(),'hoy: Fargo'); ok('No tienes el 12' in txt(),'hoy: Monster'); ancho('hoy'); foto('hoy')
-    toca('button:has-text("Sigue con")'); ok(log()[0]=='ver','seguir abre el vídeo')
+    toca('[aria-label="Seguir con Dark"]'); ok(log()[0]=='ver','seguir abre el vídeo'); toca('[aria-label="Marcar como visto"]'); ok(log()==['marcar','s|dark',1,3,True],'marcar visto desde Hoy'); toca('button:has-text("Sigue con")'); ok('No está en el móvil' in txt(),'el título abre la ficha'); at()
     toca('[aria-label="Día 19"]'); foto('dia'); ok('El sábado 19' in txt(),'ventana del día'); toca('text=Apuntar algo de este día'); g.fill('#at','Peli en el cine'); g.fill('#am','120'); foto('apuntar'); toca('text=Guardar'); ok(log()[:3]==['apuntar','serie','Peli en el cine'],'apuntar'); ok(not g.is_visible('#m'),'se cierra')
     toca('[aria-label="Mes anterior"]'); ok('Noviembre' in txt(),'mes anterior'); toca('[aria-label="Mes siguiente"]')
     toca('nav >> text=Biblioteca'); ancho('biblioteca'); foto('biblioteca'); toca('#v >> text=20 min'); ok('Frieren' not in txt() and 'Dark' in txt(),'filtro de 20 minutos'); toca('text=Da igual')

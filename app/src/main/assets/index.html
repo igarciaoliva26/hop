@@ -16,6 +16,7 @@ button:active,.toca:active{opacity:.7}
 button:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:2px}
 #v{flex:1;min-height:0;overflow-y:auto;padding:22px 16px 18px;display:flex;flex-direction:column;gap:16px;overscroll-behavior:none}
 #v>*{flex:none}
+#v.hoy{gap:12px;padding:14px 16px 10px}
 #v::-webkit-scrollbar{display:none}
 nav{flex:none;display:flex;height:64px;background:var(--c)}
 nav button{flex:1;text-align:center;font-size:14px;color:var(--s)}
@@ -45,7 +46,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .pista{position:absolute;left:8px;right:8px;bottom:8px;height:5px;border-radius:3px;background:var(--n)}
 .pista i{display:block;height:5px;border-radius:3px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
-.cal button{height:44px;border-radius:11px;font-size:14px;font-weight:500;text-align:center}
+.cal button{height:39px;border-radius:11px;font-size:14px;font-weight:500;text-align:center}
 .lista{border-radius:24px;overflow:hidden;background:var(--c)}
 .lista>button{width:100%;min-height:64px;padding:8px 16px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--r)}
 .lista>button:last-child{border:0}
@@ -117,6 +118,7 @@ function pinta(igual) {
   if (!S) return;
   const y = $('v').scrollTop;
   A = [];
+  $('v').className = aqui().p;
   $('v').innerHTML = PANT[aqui().p](aqui());
   $('n').style.display = pila.length > 1 ? 'none' : '';
   $('n').innerHTML = [['hoy', 'Hoy'], ['biblioteca', 'Biblioteca'], ['resumen', 'Resumen'], ['ajustes', 'Ajustes']].map(([p, t]) => `<button ${p === pila[0].p ? 'aria-current="page"' : ''} ${al(() => pest(p))}>${t}</button>`).join('');
@@ -159,7 +161,7 @@ const sinPermiso = () => S.permiso ? '' : `<div class="caja"><h2>Falta un permis
 const PANT = {
 hoy(v) {
   const h = new Date(S.ahora), hoy0 = dia0(S.ahora), u = ultimo(), hh = entre(hoy0, mas(hoy0, 1)), pc = porCat(hh), tot = suma(hh, (r) => r.m);
-  const f = enMarcha().filter((o) => o !== u).slice(0, 6);
+  const f = enMarcha().filter((o) => o !== u).slice(0, 4);
   const mes = v.mes === undefined ? new Date(h.getFullYear(), h.getMonth(), 1) : new Date(v.mes), fin = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   const dm = entre(mes.getTime(), fin.getTime()), porDia = {};
   for (const r of dm) { const d = new Date(r.i).getDate(); porDia[d] = (porDia[d] || 0) + r.m; }
@@ -172,12 +174,12 @@ hoy(v) {
   }
   const mover = (n) => pon({ mes: new Date(mes.getFullYear(), mes.getMonth() + n, 1).getTime() });
   return `<div class="entre" style="align-items:baseline"><h1>Hoy</h1><div class="gris">${DS[h.getDay()]} ${h.getDate()} de ${MS[h.getMonth()]}</div></div>${sinPermiso()}`
-    + (u ? `<button class="fila" style="padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)" ${al(() => abrir(u))}><span class="cre"><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'manga' ? u.d : linea(u))}</span></span><span style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none">${PLAY}</span></button>`
+    + (u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => u.k === 'manga' ? P.leer() : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'manga' ? u.d : linea(u))}</span></button>${u.k === 'manga' ? '' : `<button class="cua" style="width:48px;height:48px;border-radius:24px;border:2px solid var(--n)" aria-label="Marcar como visto" ${al(() => { const c = cap(u); P.marcar(u.g, c[1], c[2], true); })}>${ico('M4 12.5l5.5 5.5L20 6.5', 22)}</button>`}<button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
       : S.obras.length || S.lecturas.length ? `<div class="caja"><h2>Aún no has empezado nada</h2><p class="gris" style="margin:4px 0 12px">Elige algo en Biblioteca y aquí saldrá por dónde vas.</p><button class="gran osc" ${al(() => pest('biblioteca'))}>Ir a Biblioteca</button></div>`
       : `<div class="caja"><h2>Todavía no hay nada</h2><p class="gris" style="margin:4px 0 12px">Copia tus vídeos al móvil y di en qué carpeta está cada categoría.</p><button class="gran osc" ${al(() => pest('ajustes'))}>Elegir carpetas</button></div>`)
     + `<div class="caja"><div class="entre" style="align-items:baseline"><div class="co" style="font-size:26px;line-height:30px">${tot ? tiempo(tot) : '0 min'}</div><div class="gris" style="font-size:14px">llevas hoy</div></div>${tot ? `<div style="display:flex;gap:3px;height:14px;margin:10px 0 8px">${CATS.filter((k) => pc[k]).map((k) => `<div style="flex:${pc[k]} 1 0;border-radius:5px;background:${COL[k]}"></div>`).join('')}</div><div class="fila peq" style="gap:16px">${CATS.filter((k) => pc[k]).map((k) => `<div style="color:${COL[k]}">${NOM[k].split(' ')[0]} ${tiempo(pc[k], 1).replace(' min', '')}</div>`).join('')}</div>` : ''}</div>`
     + (f.length ? `<div><h2 style="margin:0 0 8px 2px;font-size:16px">Para acabar te faltan</h2><div class="dos">${f.map((o) => { const c = cap(o), med = medias(o), n = o.quedan - (med ? 1 : 0), d = o.k === 'peli' ? tiempo(queda(o)) : n && med ? pl(n, 'cap.', 'caps.') + ' y ' + tiempo(queda(o)) : med ? tiempo(queda(o)) : pl(o.quedan, 'capítulo', 'capítulos'), no = o.falta && (o.sig === undefined || o.hueco);
-        return `<button class="fila" style="gap:11px;height:66px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => o.k === 'manga' ? P.leer() : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
+        return `<button class="fila" style="gap:11px;height:62px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => o.k === 'manga' ? P.leer() : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
     + `<div><div class="entre"><button class="cua" style="margin-left:-10px" aria-label="Mes anterior" ${al(() => mover(-1))}>${ico(ATRAS, 20)}</button><h2 style="font-size:16px">${may(MS[mes.getMonth()])}${mes.getFullYear() !== h.getFullYear() ? ' ' + mes.getFullYear() : ''}, ${tiempo(suma(dm, (r) => r.m), 1)}</h2><button class="cua" style="margin-right:-10px;${fin > S.ahora ? 'color:#6B7280' : ''}" aria-label="Mes siguiente" ${fin > S.ahora ? 'disabled' : al(() => mover(1))}>${ico(SIG, 20)}</button></div><div class="cal">${'LMXJVSD'.split('').map((l) => `<span style="font-size:12px;line-height:18px;color:var(--t)">${l}</span>`).join('')}${c}</div></div>`;
 },
 
