@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+<!-- Solo para portadas y datos: los títulos se consultan en TMDB y AniList. Tu historial no sale del móvil. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" android:scheme="content" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:icon="@drawable/icono"
+        android:label="@string/app_name"
+        android:theme="@style/Tema">
+
+        <activity
+            android:name="es.ivan.hop.Inicio"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="stateHidden|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Puente invisible: abre el reproductor, espera a que lo cierres y apunta el minuto. -->
+        <activity
+            android:name="es.ivan.hop.Ver"
+            android:exported="false"
+            android:taskAffinity="es.ivan.hop.ver"
+            android:theme="@style/Transparente" />
+
+        <receiver
+            android:name="es.ivan.hop.Widget"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
+    </application>
+</manifest>

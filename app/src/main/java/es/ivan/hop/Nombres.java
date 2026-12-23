@@ -1,0 +1,138 @@
+package es.ivan.hop;
+
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Saca serie, temporada, capítulo o peli del nombre del archivo y de sus carpetas. */
+final class Nombres {
+    private Nombres() { }
+
+    private static final int I = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static final Pattern SXE = Pattern.compile("(?<![a-z0-9])[st](\\d{1,2})[ ._-]*(?:e|ep|cap)[ ._]*(\\d{1,4})(?!\\d)", I);
+    private static final Pattern NXN = Pattern.compile("(?<!\\d)(\\d{1,2})x(\\d{2,3})(?!\\d)", I);
+    private static final Pattern LARGO = Pattern.compile("(?:temporada|temp|season)[ ._]*(\\d{1,2})\\D{1,12}?(?:episodio|episode|cap[ií]tulo|cap|ep)[ ._]*(\\d{1,4})", I);
+    private static final Pattern SOLO_CAP = Pattern.compile("(?<![a-z])(?:episodio|episode|cap[ií]tulo|cap|ep|e)[ ._]*(\\d{1,4})(?!\\d)", I);
+    private static final Pattern GUION = Pattern.compile("\\s-\\s*(\\d{1,4})(?:v\\d)?(?=\\s|$)");
+    private static final Pattern CARPETA_T = Pattern.compile("^(?:temporada|temp|season|s|t)[ ._]*(\\d{1,2})$", I);
+    private static final Pattern ANIO = Pattern.compile("[(\\[]?\\b((?:19|20)\\d{2})\\b[)\\]]?");
+    private static final Pattern ANIO_PAR = Pattern.compile("[(\\[]((?:19|20)\\d{2})[)\\]]");
+    private static final Pattern BASURA = Pattern.compile("(?<![a-z0-9])(?:\\d{3,4}[pi]|4k|uhd|hdr10?|bluray|blu-ray|bdrip|brrip|web-?dl|web-?rip|hdtv|dvdrip|x26[45]|h\\.?26[45]|hevc|avc|av1|"
+            + "10bits?|aac|ac3|e-?ac3|dts|flac|multi|dual|castellano|latino|vose|spanish|remux|proper|repack|amzn|nf|dsnp)(?![a-z0-9]).*$", I);
+    private static final Pattern GENERICA = Pattern.compile("^(?:movies|pel[ií]culas|pelis|series?|anime|v[ií]deos?|downloads?|descargas?|dcim|camera|storage|emulated|0|tv|tv shows|shows)$", I);
+
+    static Ficha leer(String ruta) { return leer(ruta, false); }
+
+    /** Con peli=true no busca capítulos: es lo que se hace en la carpeta de pelis. */
+    static Ficha leer(String ruta, boolean peli) {
+        String[] p = ruta.split("/");
+        String nombre = p[p.length - 1].replaceFirst("\\.[A-Za-z0-9]{2,4}$", "");
+        Ficha f = new Ficha();
+        f.ruta = ruta;
+
+        // Carpetas: la de temporada, y la primera por encima que no sea genérica
+        String carpeta = null;
+        int temporadaCarpeta = -1;
+        boolean anime = false;
+        for (int i = p.length - 2; i >= 0; i--) {
+            String c = p[i].trim();
+            if (c.equalsIgnoreCase("anime")) anime = true;
+            Matcher t = CARPETA_T.matcher(c);
+            if (t.matches()) { if (temporadaCarpeta < 0) temporadaCarpeta = Integer.parseInt(t.group(1)); }
+            else if (carpeta == null && c.length() > 0 && !GENERICA.matcher(c).matches()) carpeta = c;
+        }
+
+        String limpio = nombre;
+        if (nombre.startsWith("[") && nombre.indexOf(']') > 0 && nombre.indexOf(']') < nombre.length() - 3) {
+            limpio = nombre.substring(nombre.indexOf(']') + 1).trim(); // "[Grupo] Serie - 05 [1080p]"
+        }
+
+        int corte = -1;
+        Matcher m;
+        if (peli) corte = 0;
+        else if ((m = SXE.matcher(limpio)).find() || (m = LARGO.matcher(limpio)).find() || (m = NXN.matcher(limpio)).find()) {
+            f.temporada = Integer.parseInt(m.group(1));
+            f.capitulo = Integer.parseInt(m.group(2));
+            corte = m.start();
+        } else if ((m = SOLO_CAP.matcher(limpio)).find() || (m = GUION.matcher(sinPuntos(limpio))).find()) {
+            f.capitulo = Integer.parseInt(m.group(1));
+            if (temporadaCarpeta >= 0) f.temporada = temporadaCarpeta;
+            corte = m.start();
+        } else if (temporadaCarpeta >= 0 && (m = Pattern.compile("^(\\d{1,4})(?!\\d)").matcher(limpio)).find()) {
+            f.temporada = temporadaCarpeta; // "Dark/Temporada 1/03.mkv"
+            f.capitulo = Integer.parseInt(m.group(1));
+            corte = 0;
+        }
+
+        if (f.episodio()) {
+            String t = titulo(limpio.substring(0, corte));
+            Matcher a = ANIO_PAR.matcher(t);
+            if (a.find()) t = titulo(t.substring(0, a.start()));
+            if (t.isEmpty() && carpeta != null) t = titulo(ANIO_PAR.matcher(carpeta).replaceAll(""));
+            f.titulo = t.isEmpty() ? "Sin nombre" : t;
+            f.tipo = anime || nombre.startsWith("[") ? Ficha.ANIME : Ficha.SERIE;
+        } else {
+            String t = limpio;
+            // El año bueno es el que va entre paréntesis o, si no, el último: "Blade Runner 2049 (2017)"
+            Matcher a = ANIO_PAR.matcher(t);
+            int desde = -1;
+            if (a.find() && a.start() > 0) { desde = a.start(); f.anio = Integer.parseInt(a.group(1)); }
+            else {
+                a = ANIO.matcher(BASURA.matcher(t).replaceFirst(""));
+                while (a.find()) if (a.start() > 0) { desde = a.start(); f.anio = Integer.parseInt(a.group(1)); }
+                // Un año suelto solo cuenta si detrás venía calidad o códec: "Blade Runner 2049" es título
+                if (desde > 0 && !BASURA.matcher(t).find()) { desde = -1; f.anio = 0; }
+            }
+            f.titulo = titulo(desde > 0 ? t.substring(0, desde) : t);
+            if (f.titulo.isEmpty()) f.titulo = nombre;
+        }
+        return f;
+    }
+
+    private static String sinPuntos(String s) { return s.replace('_', ' ').replace('.', ' '); }
+
+    private static String titulo(String s) {
+        s = BASURA.matcher(s).replaceFirst("");
+        // Los puntos hacen de espacio solo si no hay espacios de verdad ("Dr. Stone" se queda igual)
+        s = s.replace('_', ' ');
+        if (!s.trim().contains(" ")) s = s.replace('.', ' ');
+        s = s.replaceAll("[\\[{(][^\\])}]*$", "").replaceAll("\\s+", " ");
+        return s.replaceAll("^[\\s\\-–.]+|[\\s\\-–]+$", "").trim();
+    }
+
+    static boolean esVideo(String n) { return n.toLowerCase(Locale.ROOT).matches(".*\\.(mkv|mp4|m4v|avi|webm|mov|ts)"); }
+    static boolean esSubtitulo(String n) { return n.toLowerCase(Locale.ROOT).matches(".*\\.(srt|ass|ssa|vtt|ttml)"); }
+    static boolean carpetaDeSubtitulos(String n) { return normal(n).matches("(subs?|subtitles?|subtitulos?)( .*)?"); }
+
+    /**
+     * Cuánto encaja un subtítulo con un vídeo: 4 se llaman igual, 3 mismo título y capítulo, 2 mismo capítulo en la carpeta de esa serie,
+     * 1 no hay otro vídeo con el que confundirse, 0 no es suyo.
+     * solo: es el único vídeo de la carpeta. misma: todos los vídeos de la carpeta son de la misma serie.
+     */
+    static int encaja(String video, String sub, boolean solo, boolean misma) {
+        String dir = video.substring(0, video.lastIndexOf('/') + 1);
+        String v = video.substring(dir.length()).replaceFirst("\\.[^.]+$", "").toLowerCase(Locale.ROOT), b = sub.toLowerCase(Locale.ROOT);
+        if (b.startsWith(v) && !b.substring(v.length()).matches("[a-z0-9].*")) return 4;
+        Ficha f = leer(video), s = leer(dir + sub);
+        String t = normal(f.titulo), u = normal(s.titulo);
+        boolean titulo = !u.isEmpty() && ((" " + u + " ").contains(" " + t + " ") || (" " + t + " ").contains(" " + u + " "));
+        if (f.episodio()) {
+            if (s.episodio()) return s.capitulo != f.capitulo || s.temporada != f.temporada ? 0 : titulo ? 3 : misma ? 2 : 0;
+            Matcher m = Pattern.compile("(?<!\\d)\\d{1,3}(?!\\d)").matcher(sub.replaceFirst("\\.[^.]+$", "")); // "03.srt", "Capitulo tres 03 castellano.srt"
+            if (m.find()) return misma && Integer.parseInt(m.group()) == f.capitulo ? 2 : 0;
+        } else {
+            if (s.episodio()) return 0;
+            if (titulo && (s.anio == 0 || f.anio == 0 || s.anio == f.anio)) return 3;
+        }
+        return solo ? 1 : 0;
+    }
+
+    /** Para poner antes los que están en español. */
+    static boolean espanol(String n) { return (" " + normal(n) + " ").matches(".* (es|esp|spa|spanish|espanol|castellano|latino|es es|es la) .*"); }
+
+    static String normal(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+}

@@ -1,0 +1,29 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "es.ivan.hop"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "es.ivan.hop"
+        minSdk 35
+        targetSdk 35
+        versionCode 6
+        versionName "0.6"
+    }
+
+    // Clave solo de pruebas. Con ella, lo que compiles se instala encima de la APK ya entregada sin perder el registro.
+    signingConfigs {
+        pruebas {
+            storeFile file("pruebas.keystore")
+            storePassword "android"
+            keyAlias "pruebas"
+            keyPassword "android"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.pruebas }
+    }
+}

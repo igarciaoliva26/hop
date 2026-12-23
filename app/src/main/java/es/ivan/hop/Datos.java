@@ -1,0 +1,416 @@
+package es.ivan.hop;
+
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import android.net.Uri;
+import android.provider.MediaStore;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Tu historial (SQLite, nunca sale del móvil) cruzado con los vídeos que hay ahora en el móvil. */
+final class Datos extends SQLiteOpenHelper {
+    private static Datos unico;
+    private final Context ctx;
+
+    static synchronized Datos de(Context c) {
+        if (unico == null) {
+            antesDeActualizar(c.getApplicationContext());
+            unico = new Datos(c.getApplicationContext());
+        }
+        return unico;
+    }
+
+    /**
+     * La primera vez que arranca una versión nueva, y antes de que toque nada, guarda la base de datos tal como estaba.
+     * Se conservan las dos últimas. Si no se puede copiar no se sigue: mejor un aviso que perder el historial.
+     */
+    private static void antesDeActualizar(Context c) {
+        android.content.SharedPreferences a = c.getSharedPreferences("version", Context.MODE_PRIVATE);
+        int ahora, antes = a.getInt("codigo", 0);
+        try { ahora = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; }
+        catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
+        if (antes == ahora) return;
+        java.io.File db = c.getDatabasePath("historial.db"), dir = new java.io.File(c.getFilesDir(), "antes");
+        if (db.exists()) {
+            try { Guarda.copiar(db, dir, "historial-" + antes + ".db", 2); }
+            catch (java.io.IOException e) { throw new IllegalStateException("No hay sitio para guardar tu historial antes de actualizar", e); }
+        }
+        a.edit().putInt("codigo", ahora).commit();
+    }
+
+    private Datos(Context c) { super(c, "historial.db", null, 2); ctx = c; }
+
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE historia(clave TEXT PRIMARY KEY, tipo TEXT NOT NULL, titulo TEXT NOT NULL, temporada INTEGER, capitulo INTEGER, anio INTEGER,"
+                + " duracion INTEGER, posicion INTEGER NOT NULL DEFAULT 0, acumulado INTEGER NOT NULL DEFAULT 0, visto INTEGER NOT NULL DEFAULT 0, ultima INTEGER NOT NULL)");
+        // Cada rato que dedicas a algo, venga de donde venga. "ref" evita apuntar dos veces lo mismo al releer Mihon o KOReader.
+        db.execSQL("CREATE TABLE actividad(id INTEGER PRIMARY KEY, categoria TEXT NOT NULL, titulo TEXT NOT NULL, detalle TEXT NOT NULL, inicio INTEGER NOT NULL,"
+                + " duro INTEGER NOT NULL, origen TEXT NOT NULL, ref TEXT NOT NULL, UNIQUE(origen, ref))");
+        db.execSQL("CREATE INDEX actividad_inicio ON actividad(inicio)");
+        // Por dónde vas en manga y libros
+        db.execSQL("CREATE TABLE lectura(categoria TEXT NOT NULL, titulo TEXT NOT NULL, detalle TEXT NOT NULL, hecho INTEGER NOT NULL, total INTEGER NOT NULL,"
+                + " ultima INTEGER NOT NULL, PRIMARY KEY(categoria, titulo))");
+        db.execSQL("CREATE TABLE correccion(ruta TEXT PRIMARY KEY, nombre TEXT NOT NULL)");
+        dos(db);
+    }
+
+    /** Tablas de la 0.4. */
+    private static void dos(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE abandono(grupo TEXT PRIMARY KEY, cuando INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE deseo(titulo TEXT PRIMARY KEY, tipo TEXT NOT NULL, cuando INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE abierta(clave TEXT PRIMARY KEY)"); // cuadros del rewind que ya has descubierto
+        // Se puede volver a descargar, por eso no entra en la copia
+        db.execSQL("CREATE TABLE catalogo(grupo TEXT PRIMARY KEY, sinopsis TEXT NOT NULL DEFAULT '', generos TEXT NOT NULL DEFAULT '', anio INTEGER NOT NULL DEFAULT 0,"
+                + " temporadas TEXT NOT NULL DEFAULT '', minutos INTEGER NOT NULL DEFAULT 0, recomienda TEXT NOT NULL DEFAULT '[]', mirado INTEGER NOT NULL)");
+    }
+
+    /**
+     * Al cambiar las tablas: subir la versión del constructor y añadir aquí un "if (de < N)" con ALTER o CREATE.
+     * Nunca borrar tablas: esto es lo que conserva el historial entre versiones de la app.
+     */
+    @Override public void onUpgrade(SQLiteDatabase db, int de, int a) { if (de < 2) dos(db); }
+
+    static String permiso() { return "android.permission.READ_MEDIA_VIDEO"; }
+
+    boolean puedeLeer() { return ctx.checkSelfPermission(permiso()) == PackageManager.PERMISSION_GRANTED; }
+
+    static Uri uri(long archivo) { return ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, archivo); }
+
+    /** Vídeos presentes más el historial de los que ya has borrado (archivo = -1). */
+    List<Ficha> todo() {
+        Map<String, String> corregidos = new HashMap<String, String>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT ruta, nombre FROM correccion", null);
+        while (c.moveToNext()) corregidos.put(c.getString(0), c.getString(1));
+        c.close();
+
+        String[] carpetas = new String[3];
+        for (int i = 0; i < 3; i++) carpetas[i] = Fuentes.ruta(ctx, Fuentes.VIDEO[i]);
+        List<Ficha> r = new ArrayList<Ficha>();
+        Map<String, List<Ficha>> porClave = new HashMap<String, List<Ficha>>();
+        if (puedeLeer()) {
+            String[] cols = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DATA, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.SIZE };
+            c = ctx.getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String ruta = c.getString(1);
+                    if (ruta == null || ruta.contains("/DCIM/") || ruta.contains("/WhatsApp") || ruta.contains("/Screen")) continue; // vídeos de la cámara y similares
+                    Ficha f = leer(ruta, corregidos.get(ruta), carpetas);
+                    f.archivo = c.getLong(0);
+                    f.duracion = c.getLong(2);
+                    f.anadido = c.getLong(3) * 1000;
+                    f.bytes = c.getLong(4);
+                    r.add(f);
+                    List<Ficha> l = porClave.get(f.clave());
+                    if (l == null) porClave.put(f.clave(), l = new ArrayList<Ficha>());
+                    l.add(f);
+                }
+                c.close();
+            }
+        }
+        c = getReadableDatabase().rawQuery("SELECT clave, tipo, titulo, temporada, capitulo, anio, duracion, posicion, acumulado, visto, ultima FROM historia", null);
+        while (c.moveToNext()) {
+            List<Ficha> l = porClave.get(c.getString(0));
+            if (l == null) {
+                Ficha f = new Ficha();
+                f.tipo = c.getString(1); f.titulo = c.getString(2); f.temporada = c.getInt(3); f.capitulo = c.getInt(4); f.anio = c.getInt(5); f.duracion = c.getLong(6);
+                r.add(f);
+                l = new ArrayList<Ficha>();
+                l.add(f);
+            }
+            for (Ficha f : l) {
+                f.posicion = c.getLong(7); f.acumulado = c.getLong(8); f.visto = c.getInt(9) == 1; f.ultima = c.getLong(10);
+                if (f.duracion <= 0) f.duracion = c.getLong(6);
+            }
+        }
+        c.close();
+        return r;
+    }
+
+    /** La carpeta que has elegido para cada categoría manda sobre lo que parezca el nombre. */
+    private static Ficha leer(String ruta, String corregido, String[] carpetas) {
+        int cual = -1;
+        for (int i = 0; i < 3; i++) if (carpetas[i] != null && ruta.startsWith(carpetas[i])) cual = i;
+        Ficha f = Nombres.leer(corregido == null ? ruta : ruta.substring(0, ruta.lastIndexOf('/') + 1) + corregido + ".mkv", cual == 2);
+        if (cual >= 0 && f.episodio()) f.tipo = cual == 0 ? Ficha.SERIE : Ficha.ANIME;
+        f.ruta = ruta;
+        return f;
+    }
+
+    void corregir(Ficha f, String nombre) {
+        ContentValues v = new ContentValues();
+        v.put("ruta", f.ruta);
+        v.put("nombre", nombre.replace('/', '-'));
+        getWritableDatabase().insertWithOnConflict("correccion", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    Ficha buscar(long archivo) {
+        for (Ficha f : todo()) if (f.archivo == archivo) return f;
+        return null;
+    }
+
+    void guardar(Ficha f) {
+        ContentValues v = new ContentValues();
+        v.put("clave", f.clave());
+        v.put("tipo", f.tipo); v.put("titulo", f.titulo); v.put("temporada", f.temporada); v.put("capitulo", f.capitulo); v.put("anio", f.anio);
+        v.put("duracion", f.duracion); v.put("posicion", f.posicion); v.put("acumulado", f.acumulado); v.put("visto", f.visto ? 1 : 0); v.put("ultima", f.ultima);
+        getWritableDatabase().insertWithOnConflict("historia", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    void actividad(String categoria, String titulo, String detalle, long inicio, long duro, String origen, String ref) {
+        ContentValues v = new ContentValues();
+        v.put("categoria", categoria); v.put("titulo", titulo); v.put("detalle", detalle);
+        v.put("inicio", inicio); v.put("duro", duro); v.put("origen", origen); v.put("ref", ref);
+        getWritableDatabase().insertWithOnConflict("actividad", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    void lectura(String categoria, String titulo, String detalle, int hecho, int total, long ultima) {
+        ContentValues v = new ContentValues();
+        v.put("categoria", categoria); v.put("titulo", titulo); v.put("detalle", detalle);
+        v.put("hecho", hecho); v.put("total", total); v.put("ultima", ultima);
+        getWritableDatabase().insertWithOnConflict("lectura", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    // ---- Abandonos, deseos, rewind y catálogo
+
+    void abandonar(String grupo, boolean si) {
+        if (!si) { getWritableDatabase().delete("abandono", "grupo=?", new String[] { grupo }); return; }
+        ContentValues v = new ContentValues();
+        v.put("grupo", grupo); v.put("cuando", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("abandono", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    void desear(String titulo, String tipo, boolean si) {
+        if (!si) { getWritableDatabase().delete("deseo", "titulo=?", new String[] { titulo }); return; }
+        ContentValues v = new ContentValues();
+        v.put("titulo", titulo); v.put("tipo", tipo); v.put("cuando", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("deseo", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    List<String[]> deseos() {
+        List<String[]> r = new ArrayList<String[]>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT titulo, tipo FROM deseo ORDER BY cuando DESC", null);
+        while (c.moveToNext()) r.add(new String[] { c.getString(0), c.getString(1) });
+        c.close();
+        return r;
+    }
+
+    void abrir(String clave) {
+        ContentValues v = new ContentValues();
+        v.put("clave", clave);
+        getWritableDatabase().insertWithOnConflict("abierta", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    JSONArray abiertas() {
+        JSONArray r = new JSONArray();
+        Cursor c = getReadableDatabase().rawQuery("SELECT clave FROM abierta", null);
+        while (c.moveToNext()) r.put(c.getString(0));
+        c.close();
+        return r;
+    }
+
+    static final class Entrada { String sinopsis, generos, recomienda; int anio; long mirado; Obra.Info info = new Obra.Info(); }
+
+    Map<String, Entrada> catalogo() {
+        Map<String, Entrada> r = new HashMap<String, Entrada>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT grupo, sinopsis, generos, anio, temporadas, minutos, recomienda, mirado FROM catalogo", null);
+        while (c.moveToNext()) {
+            Entrada e = new Entrada();
+            e.sinopsis = c.getString(1); e.generos = c.getString(2); e.anio = c.getInt(3); e.recomienda = c.getString(6); e.mirado = c.getLong(7);
+            String[] t = c.getString(4).length() == 0 ? new String[0] : c.getString(4).split(",");
+            e.info.temporadas = new int[t.length];
+            for (int i = 0; i < t.length; i++) e.info.temporadas[i] = Integer.parseInt(t[i]);
+            e.info.minutos = c.getInt(5);
+            r.put(c.getString(0), e);
+        }
+        c.close();
+        return r;
+    }
+
+    void catalogo(String grupo, ContentValues v) {
+        v.put("grupo", grupo);
+        v.put("mirado", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("catalogo", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** Todo calculado: lo usan la app, el widget y la lista para el PC. */
+    static final class Foto {
+        List<Ficha> todas;
+        List<Motor.Propuesta> propuestas;
+        List<Obra> obras;
+        List<Rato> ratos;
+        List<Leyendo> leyendo;
+        Map<String, Entrada> catalogo;
+        Ritmo ritmo;
+    }
+
+    Foto foto() {
+        Foto x = new Foto();
+        long ahora = System.currentTimeMillis();
+        x.todas = todo();
+        x.propuestas = propuestas(x.todas);
+        x.ratos = ratos(0, 100000);
+        x.leyendo = leyendo();
+        x.catalogo = catalogo();
+        Map<String, Obra.Info> infos = new HashMap<String, Obra.Info>();
+        for (Map.Entry<String, Entrada> e : x.catalogo.entrySet()) if (e.getValue().info.temporadas.length > 0) infos.put(e.getKey(), e.getValue().info);
+        Map<String, Long> ab = new HashMap<String, Long>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT grupo, cuando FROM abandono", null);
+        while (c.moveToNext()) ab.put(c.getString(0), c.getLong(1));
+        c.close();
+        x.obras = Calculo.obras(x.todas, infos, ab, x.propuestas);
+        x.ritmo = new Ritmo(x.ratos, ahora, java.util.TimeZone.getDefault());
+        for (Obra o : x.obras) x.ritmo.aplicar(o);
+        return x;
+    }
+
+    static final class Rato { long id, inicio, duro; String categoria, titulo, detalle, origen; }
+    static final class Leyendo { String categoria, titulo, detalle; int hecho, total; long ultima; }
+
+    List<Rato> ratos(long desde, int maximo) {
+        List<Rato> r = new ArrayList<Rato>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT id, categoria, titulo, detalle, inicio, duro, origen FROM actividad WHERE inicio >= " + desde
+                + " ORDER BY inicio DESC LIMIT " + maximo, null);
+        while (c.moveToNext()) {
+            Rato x = new Rato();
+            x.id = c.getLong(0); x.categoria = c.getString(1); x.titulo = c.getString(2); x.detalle = c.getString(3);
+            x.inicio = c.getLong(4); x.duro = c.getLong(5); x.origen = c.getString(6);
+            r.add(x);
+        }
+        c.close();
+        return r;
+    }
+
+    void borrarRato(long id) { getWritableDatabase().delete("actividad", "id=" + id, null); }
+
+    /** Milisegundos por categoría desde una fecha. */
+    Map<String, Long> horas(long desde) {
+        Map<String, Long> r = new HashMap<String, Long>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT categoria, SUM(duro) FROM actividad WHERE inicio >= " + desde + " GROUP BY categoria", null);
+        while (c.moveToNext()) r.put(c.getString(0), c.getLong(1));
+        c.close();
+        return r;
+    }
+
+    /** Tiempo total dedicado a cada título: "categoria|titulo" a milisegundos. */
+    Map<String, Long> porTitulo() {
+        Map<String, Long> r = new HashMap<String, Long>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT categoria, titulo, SUM(duro) FROM actividad GROUP BY categoria, titulo", null);
+        while (c.moveToNext()) r.put(c.getString(0) + "|" + c.getString(1), c.getLong(2));
+        c.close();
+        return r;
+    }
+
+    List<Leyendo> leyendo() {
+        List<Leyendo> r = new ArrayList<Leyendo>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT categoria, titulo, detalle, hecho, total, ultima FROM lectura ORDER BY ultima DESC", null);
+        while (c.moveToNext()) {
+            Leyendo l = new Leyendo();
+            l.categoria = c.getString(0); l.titulo = c.getString(1); l.detalle = c.getString(2);
+            l.hecho = c.getInt(3); l.total = c.getInt(4); l.ultima = c.getLong(5);
+            r.add(l);
+        }
+        c.close();
+        return r;
+    }
+
+    void marcar(Ficha f, boolean visto) {
+        f.visto = visto;
+        f.posicion = 0;
+        f.acumulado = 0;
+        f.ultima = System.currentTimeMillis();
+        guardar(f);
+    }
+
+    /** Marca como vistos todos los capítulos de la serie anteriores a este. */
+    void marcarAnteriores(Ficha hasta) {
+        for (Ficha f : todo()) {
+            if (!f.visto && f.grupo().equals(hasta.grupo())
+                    && (f.temporada < hasta.temporada || f.temporada == hasta.temporada && f.capitulo < hasta.capitulo)) marcar(f, true);
+        }
+    }
+
+    List<Motor.Propuesta> propuestas(List<Ficha> todas) {
+        List<int[]> s = new ArrayList<int[]>();
+        long desde = System.currentTimeMillis() - 60L * 86400000;
+        Cursor c = getReadableDatabase().rawQuery("SELECT inicio, categoria FROM actividad WHERE origen='video' AND duro > 300000 AND inicio > " + desde, null);
+        Calendar k = Calendar.getInstance();
+        while (c.moveToNext()) {
+            k.setTimeInMillis(c.getLong(0));
+            s.add(new int[] { k.get(Calendar.HOUR_OF_DAY), finde(k) ? 1 : 0, Motor.indice(c.getString(1)) });
+        }
+        c.close();
+        k.setTimeInMillis(System.currentTimeMillis());
+        return Motor.proponer(todas, System.currentTimeMillis(), Motor.rutina(s, k.get(Calendar.HOUR_OF_DAY), finde(k)));
+    }
+
+    private static boolean finde(Calendar k) {
+        int d = k.get(Calendar.DAY_OF_WEEK);
+        return d == Calendar.SATURDAY || d == Calendar.SUNDAY;
+    }
+
+    private static final String[] TABLAS = { "historia", "correccion", "actividad", "lectura", "abandono", "deseo", "abierta" };
+
+    String exportar() throws JSONException {
+        JSONObject j = new JSONObject();
+        j.put("app", "hop");
+        j.put("formato", 1);
+        for (String t : TABLAS) {
+            JSONArray filas = new JSONArray();
+            Cursor c = getReadableDatabase().rawQuery("SELECT * FROM " + t, null);
+            while (c.moveToNext()) {
+                JSONObject f = new JSONObject();
+                for (int i = 0; i < c.getColumnCount(); i++) {
+                    if (c.isNull(i)) continue;
+                    if (c.getType(i) == Cursor.FIELD_TYPE_INTEGER) f.put(c.getColumnName(i), c.getLong(i));
+                    else f.put(c.getColumnName(i), c.getString(i));
+                }
+                filas.put(f);
+            }
+            c.close();
+            j.put(t, filas);
+        }
+        return j.toString(1);
+    }
+
+    /** Sustituye todo por la copia. Si el archivo está mal, no toca nada. */
+    void importar(String texto) throws JSONException {
+        JSONObject j = new JSONObject(texto);
+        if (!"hop".equals(j.optString("app")) || j.optInt("formato") != 1) throw new JSONException("no es una copia de esta app");
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (String t : TABLAS) {
+                db.delete(t, null, null);
+                Cursor c = db.rawQuery("SELECT * FROM " + t + " LIMIT 0", null);
+                String[] cols = c.getColumnNames();
+                c.close();
+                JSONArray filas = j.optJSONArray(t); // las copias de versiones anteriores no traen todas
+                if (filas == null) continue;
+                for (int i = 0; i < filas.length(); i++) {
+                    JSONObject f = filas.getJSONObject(i);
+                    ContentValues v = new ContentValues();
+                    for (String col : cols) if (f.has(col)) v.put(col, f.getString(col));
+                    db.insertOrThrow(t, null, v);
+                }
+            }
+            db.setTransactionSuccessful();
+        } catch (android.database.SQLException e) {
+            throw new JSONException("copia dañada: " + e.getMessage());
+        } finally {
+            db.endTransaction();
+        }
+    }
+}
