@@ -69,6 +69,7 @@ public final class Inicio extends Activity {
     private final Map<String, String> obliga = new java.util.concurrent.ConcurrentHashMap<String, String>(); // categorías cambiadas a mano en Ordenar
     private String abre;      // lo que hay que abrir al arrancar desde el widget: un vídeo o algo de leer
     private Reproductor rep;
+    private final java.util.concurrent.atomic.AtomicInteger turnos = new java.util.concurrent.atomic.AtomicInteger(); // por si cierras el vídeo mientras se está abriendo
     private FrameLayout raiz;
     private String[] version; // la que se ha encontrado en GitHub
     private volatile Datos.Foto foto;
@@ -355,17 +356,18 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
 
         // ---- Reproductor
-        /** Vacío si Android puede con este vídeo; si no, qué le falta. */
-        @JavascriptInterface public String puede(String id) { String p = Dentro.pega(Inicio.this, Long.parseLong(id)); return p == null ? "" : p; }
         @JavascriptInterface public String volumen() { return String.valueOf(rep.volumen()); }
         @JavascriptInterface public void abrirVideo(final String id, final int ms) {
+            final int turno = turnos.incrementAndGet();
             fondo.execute(new Runnable() { @Override public void run() {
                 final Ficha f = datos.buscar(Long.parseLong(id));
-                hacer(new Runnable() { @Override public void run() { if (f == null) js("motorFallo('Ese vídeo ya no está en el móvil')"); else rep.abrir(f, ms, umbral()); } });
+                final boolean vlc = f != null && Dentro.pega(Inicio.this, f.archivo) != null;
+                if (vlc) Vlc.arrancar(Inicio.this); // que tarde aquí y no en el hilo de la pantalla
+                hacer(new Runnable() { @Override public void run() { if (turno != turnos.get()) return; if (f == null) js("motorFallo('Ese vídeo ya no está en el móvil')"); else rep.abrir(f, ms, umbral(), vlc); } });
             } });
         }
         @JavascriptInterface public void motor(final String que, final String v) { hacer(new Runnable() { @Override public void run() { rep.mandar(que, v); } }); }
-        @JavascriptInterface public void cerrarVideo() { hacer(new Runnable() { @Override public void run() { rep.cerrar(umbral()); fondo.execute(new Runnable() { @Override public void run() { mandar(); Widget.actualizar(Inicio.this); } }); } }); }
+        @JavascriptInterface public void cerrarVideo() { turnos.incrementAndGet(); hacer(new Runnable() { @Override public void run() { rep.cerrar(umbral()); fondo.execute(new Runnable() { @Override public void run() { mandar(); Widget.actualizar(Inicio.this); } }); } }); }
         /** Qué subtítulos hay para este vídeo y cuál conviene poner. */
         @JavascriptInterface public void subsDe(final String id) { new Thread() { @Override public void run() { subsHay(Long.parseLong(id)); } }.start(); }
         @JavascriptInterface public void frases(final String id, final String cual) {

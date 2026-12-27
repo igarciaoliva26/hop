@@ -283,11 +283,7 @@ function acaba(o) {
   return o.fin === 0 ? ['acabas', 'hoy'] : o.fin > 60 ? ['acabas hacia', MS[x.getMonth()] + (x.getFullYear() - h.getFullYear() > 1 ? ' ' + x.getFullYear() : '')] : ['acabas el', corta(d)];
 }
 const abrir = (o) => { if (o.k === 'libro') abreLibro(o); else if (o.k === 'manga') leer(o); else if (o.sig !== undefined) ver(o, cap(o)); };
-/** Se ve aquí mismo. Solo si Android no sabe con ese formato se abre en VLC, si está instalado. */
-function ver(o, x) {
-  const q = P.puede(String(x[0])); if (!q) { abreVideo(o, x); return; }
-  if (S.ajustes.vlc) P.ver(String(x[0])); else abre(cabM('Este vídeo no se puede ver aquí', esc(q)) + '<p>El Xiaomi no trae con qué reproducirlo. Si instalas VLC, que está en F-Droid, Hop lo abrirá ahí y apuntará el minuto igual.</p>');
-}
+const ver = (o, x) => abreVideo(o, x);
 /** Desde el widget. */
 function abreVer(id) { for (const o of S.obras) for (const c of o.caps) if (c[0] === id) { cierra(); ver(o, c); return; } }
 const leer = (o, i) => abreLector(o, i === undefined ? sigTomo(o) : i);
@@ -386,7 +382,8 @@ ajustes() {
     + g('Subtítulos en español', [f('Descargarlos solos', !a.subsAuto ? 'Apagado. Se pueden buscar a mano' : (a.subsEstado || 'Con wifi, los de todo lo que no has visto') + (a.subs ? '' : '. Sin clave, solo anime'), () => P.ajuste('subs_auto', a.subsAuto ? '0' : '1'), null, sw(a.subsAuto)), f('Clave de SubDL', a.subs ? 'Puesta' : 'Gratuita, para series y pelis. Te digo cómo sacarla', () => ir('subs'))])
     + g('Biblioteca', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Clave de TMDB', a.clave ? 'Puesta' : 'Falta. Es gratuita y te digo cómo sacarla', () => ir('clave')), f('Títulos abandonados', ab.length ? pl(ab.length, 'título', 'títulos') + ' · se pueden recuperar' : 'Ninguno', () => ir('abandonados'))])
     + g('Copias de seguridad', [f('Carpeta', a.copias, () => P.carpeta(4)), ...(a.hayCopias ? [f('Hacer una copia ahora', 'Se hace sola cada día y guarda 7', () => P.copiar())] : []), f('Restaurar una copia', 'Sustituye lo que hay ahora', () => pregunta('Restaurar', 'Se sustituye todo tu historial por el de la copia que elijas.', 'Elegir copia', () => P.restaurar()))])
-    + g('Hop ' + esc(a.version || ''), [f('Buscar actualizaciones', 'Mira si hay una versión nueva publicada', () => { abre(cabM('Buscando...', 'Un momento')); P.buscarVersion(); })]);
+    + g('Hop ' + esc(a.version || ''), [f('Buscar actualizaciones', 'Mira si hay una versión nueva publicada', () => { abre(cabM('Buscando...', 'Un momento')); P.buscarVersion(); })])
+    + '<p style="font-size:13px;line-height:18px;padding:0 18px;color:var(--s)">El motor de vídeo es libVLC 3.7.6, de VideoLAN, con licencia LGPL.</p>';
 },
 
 abandonados() {
@@ -671,7 +668,7 @@ function motorListo(dur, auds) { if (!V) return; if (dur > 0) V.dur = dur; V.aud
 function motorVa(ms, on) { if (!V) return; V.va = on; if (!V.arr && !V.fin) { V.base = ms; V.ya = Date.now(); if (Math.abs(V.t - ms) > 150 || !on) { V.t = ms; pasa(); } } }
 function motorFin() { if (V) { V.t = V.dur; pasa(); } }
 function motorPausa() { if (V && V.on) { pausa(false); mandos(true); } }
-function motorFallo(t) { if (V) { V.roto = true; cierraVideo(); } abre(cabM('No se ha podido ver', esc(t)) + (S.ajustes.vlc ? '<p>Prueba a abrirlo desde VLC.</p>' : '')); }
+function motorFallo(t) { const id = V && V.x[0]; if (V) { V.roto = true; cierraVideo(); } abre(cabM('No se ha podido ver', esc(t)) + (S.ajustes.vlc && id ? `<button class="gran" ${al(() => { P.ver(String(id)); cierra(); })}>Probar en la app de VLC</button>` : '')); }
 /** Los subtítulos que hay y el que conviene. */
 function subsHay(id, l, k) { if (!V || V.id !== id) return; V.subs = [[0, 'Sin subtítulos'], ...l]; V.subs.pon = k; ponSub(k || 0); }
 function ponSub(k) { V.sub = k; V.cues = []; V.h = null; V.esc = 1; V.des2 = 0; frase(); if (k) P.frases(V.id, k); }

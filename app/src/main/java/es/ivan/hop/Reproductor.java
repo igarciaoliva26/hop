@@ -5,9 +5,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.PixelFormat;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 import android.os.Handler;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
@@ -19,82 +18,97 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * El reproductor. El vídeo va en una superficie por debajo de la página, que es transparente y pone los mandos y los subtítulos.
+ * El reproductor. Usa la máquina de Android y, con lo que ella no entiende, la de VLC. El vídeo va en una superficie por debajo de la página, que es transparente y pone los mandos y los subtítulos.
  * Guarda el minuto cada pocos segundos y cuenta solo el tiempo que de verdad está en marcha. Se usa siempre desde el hilo principal.
  */
-final class Reproductor implements SurfaceHolder.Callback {
+final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     interface Pagina { void js(String s); }
 
     private final Activity act;
     private final Datos datos;
     private final Pagina pagina;
     private final FrameLayout marco;
-    private final SurfaceView vista;
     private final AudioManager sonido;
     private final Handler reloj = new Handler();
-    private MediaPlayer mp;
+    private SurfaceView vista, encima;
+    private Maquina mp;
     private Ficha f;
-    private boolean listo, conSuperficie, quiere, terminado;
+    private boolean listo, quiere, terminado, conVlc;
     private volatile boolean visto;
     private int ancho, alto, vueltas;
+    private float fx, fy;
     private long desde, inicio, rato, tic;
     private float velocidad = 1;
-    private final List<Integer> audios = new ArrayList<Integer>();
 
     Reproductor(Activity a, FrameLayout marco, Pagina p) {
         act = a; this.marco = marco; pagina = p; datos = Datos.de(a);
         sonido = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
-        vista = new SurfaceView(a);
-        vista.getHolder().addCallback(this);
     }
 
     boolean abierto() { return f != null; }
 
-    void abrir(Ficha x, long ms, int umbral) {
+    /** Con vlc a cierto va directamente a VLC, porque ya se sabe que Android no puede. */
+    void abrir(Ficha x, long ms, int umbral, boolean vlc) {
         rematar(umbral);
         soltar();
-        f = x; desde = ms; listo = false; quiere = true; terminado = false; visto = false; rato = 0; velocidad = 1; ancho = alto = 0;
+        f = x; desde = ms; quiere = true; terminado = false; visto = false; rato = 0; velocidad = 1;
         inicio = System.currentTimeMillis();
-        if (vista.getParent() == null) marco.addView(vista, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
-        else if (conSuperficie) preparar();
+        montar(vlc);
     }
+
+    /** Superficies nuevas cada vez: dos máquinas no pueden compartir la misma mientras la anterior termina de cerrarse. */
+    private void montar(boolean vlc) {
+        conVlc = vlc; listo = false; ancho = alto = 0;
+        if (vlc && !Vlc.arrancar(act)) { fallar("No arranca el motor de vídeo"); return; }
+        vista = new SurfaceView(act);
+        vista.getHolder().addCallback(this);
+        marco.addView(vista, 0, lleno());
+        if (!vlc) return; // la de Android espera a la superficie
+        encima = new SurfaceView(act);
+        encima.setZOrderMediaOverlay(true);
+        encima.getHolder().setFormat(PixelFormat.TRANSLUCENT);
+        marco.addView(encima, 1, lleno());
+        preparar();
+    }
+
+    private static FrameLayout.LayoutParams lleno() { return new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER); }
 
     private void preparar() {
-        mp = new MediaPlayer();
-        mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
-        mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { @Override public void onPrepared(MediaPlayer m) { preparado(); } });
-        mp.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() { @Override public void onVideoSizeChanged(MediaPlayer m, int w, int h) { ancho = w; alto = h; encajar(); } });
-        mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { @Override public void onCompletion(MediaPlayer m) { terminado = true; quiere = false; contar(); pagina.js("motorFin()"); } });
-        mp.setOnErrorListener(new MediaPlayer.OnErrorListener() { @Override public boolean onError(MediaPlayer m, int q, int e) { fallo("Android no puede reproducir este vídeo"); return true; } });
         try {
-            mp.setDisplay(vista.getHolder());
-            mp.setDataSource(act, Datos.uri(f.archivo));
-            mp.prepareAsync();
-        } catch (IOException e) { fallo("No se puede abrir este vídeo"); }
-        catch (RuntimeException e) { fallo("No se puede abrir este vídeo"); }
+            mp = conVlc ? new Vlc(this) : new Maquina.DeAndroid(this);
+            if (marco.getWidth() > 0) mp.ventana(marco.getWidth(), marco.getHeight());
+            mp.abrir(act, Datos.uri(f.archivo), vista, encima, desde);
+        } catch (IOException e) { fallo(); }
+        catch (RuntimeException e) { fallo(); }
     }
 
-    private void fallo(String s) { soltar(); pagina.js("motorFallo(" + JSONObject.quote(s) + ")"); }
+    /** Si Android se atasca con un vídeo, sigue VLC por el mismo sitio. */
+    @Override public void fallo() {
+        if (f == null) return;
+        if (conVlc) { fallar("Ni Android ni el motor de VLC pueden con este archivo. Puede que esté incompleto o dañado"); return; }
+        if (listo) desde = mp.posicion();
+        soltar();
+        montar(true);
+    }
 
-    private void preparado() {
+    private void fallar(String s) { soltar(); pagina.js("motorFallo(" + JSONObject.quote(s) + ")"); }
+
+    @Override public void listo() {
         listo = true;
-        if (mp.getDuration() > 0) f.duracion = mp.getDuration();
+        if (mp.duracion() > 0) f.duracion = mp.duracion();
         JSONArray a = new JSONArray();
-        audios.clear();
-        try {
-            MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
-            for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) { a.put(new JSONArray().put(audios.size()).put(idioma(t[i].getLanguage(), audios.size())).put(t[i].getLanguage())); audios.add(i); }
-        } catch (RuntimeException e) { /* sin lista de pistas se oye la primera */ }
-        if (desde > 0) ir(desde);
-        sigue();
+        for (int i = 0; i < mp.idiomas.size(); i++) a.put(new JSONArray().put(i).put(idioma(mp.idiomas.get(i), i)).put(mp.idiomas.get(i) == null ? "" : mp.idiomas.get(i)));
+        if (quiere) sigue(); else mp.pausa();
         pagina.js("motorListo(" + f.duracion + "," + a + ")");
         reloj.removeCallbacks(latido);
         reloj.post(latido);
     }
+
+    @Override public void fin() { terminado = true; quiere = false; contar(); pagina.js("motorFin()"); }
+
+    @Override public void medidas(int w, int h, float x, float y) { ancho = w; alto = h; fx = x; fy = y; encajar(); }
 
     static String idioma(String l, int i) {
         l = l == null ? "" : l.toLowerCase(java.util.Locale.ROOT).replaceFirst("[-_].*", "");
@@ -106,39 +120,38 @@ final class Reproductor implements SurfaceHolder.Callback {
         @Override public void run() {
             if (mp == null || !listo) return;
             contar();
-            pagina.js("motorVa(" + mp.getCurrentPosition() + "," + mp.isPlaying() + ")");
-            if (++vueltas % 20 == 0) guardar(mp.getCurrentPosition()); // cada cinco segundos
+            pagina.js("motorVa(" + mp.posicion() + "," + mp.andando() + ")");
+            if (++vueltas % 20 == 0) guardar(mp.posicion()); // cada cinco segundos
             reloj.postDelayed(this, 250);
         }
     };
 
-    private void contar() { long ya = android.os.SystemClock.elapsedRealtime(); if (tic > 0 && ya - tic < 2000) rato += ya - tic; tic = mp != null && listo && mp.isPlaying() ? ya : 0; }
+    private void contar() { long ya = android.os.SystemClock.elapsedRealtime(); if (tic > 0 && ya - tic < 2000) rato += ya - tic; tic = mp != null && listo && mp.andando() ? ya : 0; }
 
     /** La media de pantalla más grande que quepa sin deformar la imagen. */
     private void encajar() {
         int w = marco.getWidth(), h = marco.getHeight();
-        if (ancho == 0 || alto == 0 || w == 0 || h == 0) return;
-        float k = Math.min(w / (float) ancho, h / (float) alto);
-        vista.setLayoutParams(new FrameLayout.LayoutParams(Math.round(ancho * k), Math.round(alto * k), Gravity.CENTER));
+        if (vista == null || w == 0 || h == 0) return;
+        if (mp != null) mp.ventana(w, h);
+        FrameLayout.LayoutParams p = lleno();
+        if (ancho > 0 && alto > 0) {
+            float k = Math.min(w / (float) ancho, h / (float) alto);
+            p.width = (int) Math.ceil(ancho * k * fx); p.height = (int) Math.ceil(alto * k * fy);
+        }
+        vista.setLayoutParams(p);
+        if (encima != null) encima.setLayoutParams(new FrameLayout.LayoutParams(p));
     }
 
     void girado() { marco.post(new Runnable() { @Override public void run() { encajar(); } }); }
 
-    private void ir(long ms) {
-        // El salto exacto existe desde Android 8 y aquí se compila contra uno anterior; 3 es SEEK_CLOSEST
-        try { MediaPlayer.class.getMethod("seekTo", long.class, int.class).invoke(mp, ms, 3); }
-        catch (ReflectiveOperationException e) { mp.seekTo((int) ms); }
-    }
-
     private void sigue() {
         if (mp == null || !listo) return;
-        if (sonido.requestAudioFocus(foco, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { pagina.js("motorVa(" + mp.getCurrentPosition() + ",false)"); return; }
+        if (sonido.requestAudioFocus(foco, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { mp.pausa(); pagina.js("motorVa(" + mp.posicion() + ",false)"); return; }
         if (!oyendo) { act.registerReceiver(cascos, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); oyendo = true; }
-        mp.start();
-        if (velocidad != 1) mp.setPlaybackParams(new PlaybackParams().setSpeed(velocidad));
+        mp.sigue(velocidad);
     }
 
-    void pausa() { quiere = false; if (mp != null && listo && mp.isPlaying()) { mp.pause(); guardar(mp.getCurrentPosition()); } }
+    void pausa() { quiere = false; if (mp != null && listo && mp.andando()) { mp.pausa(); guardar(mp.posicion()); } }
 
     private final AudioManager.OnAudioFocusChangeListener foco = new AudioManager.OnAudioFocusChangeListener() { @Override public void onAudioFocusChange(int c) { if (c == AudioManager.AUDIOFOCUS_LOSS || c == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { pausa(); pagina.js("motorPausa()"); } } };
     private boolean oyendo;
@@ -148,12 +161,13 @@ final class Reproductor implements SurfaceHolder.Callback {
     void mandar(String que, String v) {
         if (que.equals("bri")) { WindowManager.LayoutParams p = act.getWindow().getAttributes(); p.screenBrightness = Math.max(.01f, Math.min(1, Float.parseFloat(v))); act.getWindow().setAttributes(p); return; }
         if (que.equals("vol")) { sonido.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(Float.parseFloat(v) * sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0); return; }
+        if (que.equals("sigue") || que.equals("pausa")) quiere = que.equals("sigue"); // aunque aún esté cargando
         if (mp == null || !listo) return;
-        if (que.equals("sigue")) { quiere = true; if (terminado) { terminado = false; } sigue(); }
+        if (que.equals("sigue")) { if (terminado) { terminado = false; } sigue(); }
         else if (que.equals("pausa")) pausa();
-        else if (que.equals("a")) { terminado = false; ir(Long.parseLong(v)); }
-        else if (que.equals("vel")) { velocidad = Float.parseFloat(v); if (mp.isPlaying()) mp.setPlaybackParams(new PlaybackParams().setSpeed(velocidad)); }
-        else if (que.equals("aud")) { int i = Integer.parseInt(v); if (i >= 0 && i < audios.size()) try { mp.selectTrack(audios.get(i)); } catch (RuntimeException e) { pagina.js("aviso('No se puede cambiar el audio')"); } }
+        else if (que.equals("a")) { terminado = false; mp.ir(Long.parseLong(v)); }
+        else if (que.equals("vel")) { velocidad = Float.parseFloat(v); if (mp.andando()) mp.velocidad(velocidad); }
+        else if (que.equals("aud")) { int i = Integer.parseInt(v); if (i >= 0 && i < mp.idiomas.size()) try { mp.audio(i); } catch (RuntimeException e) { pagina.js("aviso('No se puede cambiar el audio')"); } }
     }
 
     float volumen() { return sonido.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC); }
@@ -178,7 +192,7 @@ final class Reproductor implements SurfaceHolder.Callback {
     private void rematar(int umbral) {
         if (f == null || mp == null || !listo) return;
         contar();
-        long pos = mp.getCurrentPosition();
+        long pos = mp.posicion();
         apuntar(datos, f, pos, rato, inicio, visto);
         if (!visto && Motor.juzgar(pos, f.duracion, rato + desde, terminado, umbral) == Motor.VISTO) datos.marcar(f, true);
     }
@@ -188,7 +202,6 @@ final class Reproductor implements SurfaceHolder.Callback {
         rematar(umbral);
         soltar();
         f = null;
-        marco.removeView(vista);
         WindowManager.LayoutParams p = act.getWindow().getAttributes();
         p.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         act.getWindow().setAttributes(p);
@@ -198,11 +211,13 @@ final class Reproductor implements SurfaceHolder.Callback {
         reloj.removeCallbacks(latido);
         if (oyendo) { act.unregisterReceiver(cascos); oyendo = false; }
         sonido.abandonAudioFocus(foco);
-        if (mp != null) { mp.release(); mp = null; }
+        if (mp != null) { mp.soltar(); mp = null; }
+        if (vista != null) { vista.getHolder().removeCallback(this); marco.removeView(vista); vista = null; }
+        if (encima != null) { marco.removeView(encima); encima = null; }
         listo = false; tic = 0;
     }
 
-    @Override public void surfaceCreated(SurfaceHolder h) { conSuperficie = true; if (f == null) return; if (mp == null) preparar(); else mp.setDisplay(h); }
+    @Override public void surfaceCreated(SurfaceHolder h) { if (f == null) return; if (mp == null) preparar(); else mp.superficie(true); }
     @Override public void surfaceChanged(SurfaceHolder h, int q, int w, int a) { }
-    @Override public void surfaceDestroyed(SurfaceHolder h) { conSuperficie = false; if (mp != null) { mp.setDisplay(null); if (listo) pausa(); } }
+    @Override public void surfaceDestroyed(SurfaceHolder h) { if (mp == null) return; if (listo) pausa(); mp.superficie(false); }
 }

@@ -1,14 +1,13 @@
-# Hop 1.1
+# Hop 1.2
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. VLC es opcional: solo hace falta para los vídeos que Android no sabe reproducir, casi siempre por el sonido (Dolby o DTS).
-2. Instala `Hop-1.1.apk` y dale permiso para ver vídeos: "Permitir todo".
-3. En Ajustes elige una carpeta por categoría, otra de entrada para lo que pases por cable y otra para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
-4. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
-5. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
+1. Instala `Hop-1.2.apk` y dale permiso para ver vídeos: "Permitir todo".
+2. En Ajustes elige una carpeta por categoría, otra de entrada para lo que pases por cable y otra para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
+3. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
+4. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
 
 ## De dónde sale cada dato
 
@@ -38,7 +37,8 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Calculo.java`, `Ritmo.java` | Qué falta, cuánto ocupa y cuándo acabas |
 | `Catalogo.java` | TMDB y AniList |
 | `Reproductor.java` | El vídeo, por debajo de la página, que pone los mandos y los subtítulos |
-| `Ver.java` | VLC, para lo que Android no sabe reproducir |
+| `Maquina.java`, `Vlc.java`, `Reloj.java` | Los dos motores: el de Android, que gasta menos, y el de VLC para lo que él no entiende (Dolby, DTS, formatos raros) |
+| `Ver.java` | Último recurso: abrirlo en la app de VLC, si está instalada |
 | `Datos.java` | Base de datos SQLite |
 | `Fuentes.java`, `Orden.java` | Carpetas, reparto de la entrada, copia diaria y "Me falta.txt" |
 | `Lecturas.java`, `Zip.java`, `Comic.java`, `Epub.java` | Manga y libros. Del .epub solo pasa texto e imágenes, sin nada que se pueda ejecutar |
@@ -47,14 +47,14 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 1.1 11` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.2 12` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
-`app/libs/xz-1.9.jar` es XZ for Java, de dominio público.
+`app/libs/xz-1.9.jar` es XZ for Java, de dominio público. `app/libs/vlc` es libVLC 3.7.6, de VideoLAN, con licencia LGPL 2.1 o posterior.
 
 ## Pendiente
 
 1. Probar en el Xiaomi: nada se ha ejecutado aún en un móvil.
-2. Sonido Dolby y DTS sin VLC: hace falta libVLC o mpv.
+2. Recolocar subtítulos por el sonido en vídeos Dolby o DTS: hoy solo se hace si el vídeo trae otros subtítulos dentro.
 3. Diccionario en el lector de libros.
 4. IA local para entender frases.
 
