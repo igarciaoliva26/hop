@@ -178,4 +178,25 @@ final class Calculo {
         });
         return r;
     }
+
+    /** Recomendaciones del catálogo según lo que más has visto, sin lo que ya tienes ni lo que ya has apuntado. */
+    static org.json.JSONArray recomendar(List<Obra> obras, Map<String, Datos.Entrada> catalogo, List<String[]> deseos) throws org.json.JSONException {
+        java.util.Set<String> fuera = new java.util.HashSet<String>();
+        for (Obra o : obras) fuera.add(Nombres.normal(o.titulo));
+        for (String[] d : deseos) fuera.add(Nombres.normal(d[0]));
+        List<Obra> gustan = new ArrayList<Obra>();
+        for (Obra o : obras) if (o.vistos > 0 && o.abandonada == 0) gustan.add(o);
+        java.util.Collections.sort(gustan, new java.util.Comparator<Obra>() { @Override public int compare(Obra p, Obra q) { return Long.compare(q.ultima, p.ultima); } });
+        org.json.JSONArray recs = new org.json.JSONArray();
+        for (int vuelta = 0; vuelta < 3; vuelta++) for (Obra o : gustan) {
+            Datos.Entrada e = catalogo.get(o.grupo);
+            org.json.JSONArray l = e == null ? new org.json.JSONArray() : new org.json.JSONArray(e.recomienda);
+            for (int i = 0; i < l.length() && recs.length() < 8; i++) {
+                if (!fuera.add(Nombres.normal(l.getJSONObject(i).getString("t")))) continue;
+                recs.put(l.getJSONObject(i).put("de", o.titulo));
+                break;
+            }
+        }
+        return recs;
+    }
 }

@@ -243,23 +243,7 @@ public final class Inicio extends Activity {
         JSONArray deseos = new JSONArray();
         for (String[] d : datos.deseos()) deseos.put(new JSONArray(Arrays.asList(d)));
 
-        // Recomendaciones del catálogo según lo que más has visto, sin lo que ya tienes ni lo que ya has apuntado
-        java.util.Set<String> fuera = new java.util.HashSet<String>();
-        for (Obra o : x.obras) fuera.add(Nombres.normal(o.titulo));
-        for (String[] d : datos.deseos()) fuera.add(Nombres.normal(d[0]));
-        List<Obra> gustan = new ArrayList<Obra>();
-        for (Obra o : x.obras) if (o.vistos > 0 && o.abandonada == 0) gustan.add(o);
-        java.util.Collections.sort(gustan, new java.util.Comparator<Obra>() { @Override public int compare(Obra p, Obra q) { return Long.compare(q.ultima, p.ultima); } });
-        JSONArray recs = new JSONArray();
-        for (int vuelta = 0; vuelta < 3; vuelta++) for (Obra o : gustan) {
-            Datos.Entrada e = x.catalogo.get(o.grupo);
-            JSONArray l = e == null ? new JSONArray() : new JSONArray(e.recomienda);
-            for (int i = 0; i < l.length() && recs.length() < 8; i++) {
-                if (!fuera.add(Nombres.normal(l.getJSONObject(i).getString("t")))) continue;
-                recs.put(l.getJSONObject(i).put("de", o.titulo));
-                break;
-            }
-        }
+        JSONArray recs = Calculo.recomendar(x.obras, x.catalogo, datos.deseos());
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
                 .put("error", a.getString("catalogo_error", "")).put("manga", fuentes.camino(Fuentes.MANGA)).put("libro", fuentes.camino(Fuentes.LIBRO)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estado(Fuentes.COPIAS))

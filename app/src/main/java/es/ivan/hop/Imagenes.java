@@ -64,6 +64,9 @@ final class Imagenes {
         return r;
     }
 
+    /** Cuánto ocupa un título, en dp, con la letra estrecha del widget. */
+    static float largo(String s, int letra) { Paint p = new Paint(); p.setTextSize(letra); p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD)); return p.measureText(s); }
+
     /** La barra de hoy, un trozo por categoría. */
     static Bitmap reparto(long[] por, int[] colores) {
         final int w = 960, h = 36, hueco = 9;

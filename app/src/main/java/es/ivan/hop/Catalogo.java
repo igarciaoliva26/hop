@@ -120,7 +120,7 @@ final class Catalogo {
             v.put("minutos", m == null || m.length() == 0 ? 0 : m.optInt(0));
         } else v.put("minutos", d.optInt("runtime"));
         v.put("recomienda", recomendadas(d).toString());
-        bajar(texto(d, "poster_path"), "w342", imagen(ctx, "portadas", o.grupo));
+        bajar(texto(d, "poster_path"), "w780", imagen(ctx, "portadas", o.grupo));
         bajar(texto(d, "backdrop_path"), "w780", imagen(ctx, "fondos", o.grupo));
         datos.catalogo(o.grupo, v);
     }
@@ -154,12 +154,12 @@ final class Catalogo {
     private static boolean anime(JSONObject c) { return "ja".equals(c.optString("original_language")) && (" " + String.valueOf(c.optJSONArray("genre_ids")).replaceAll("\\D+", " ") + " ").contains(" 16 "); }
 
     private void manga(Datos.Leyendo l) throws IOException, JSONException {
-        JSONObject c = new JSONObject().put("query", "query($s:String){Media(search:$s,type:MANGA){startDate{year} coverImage{large}}}").put("variables", new JSONObject().put("s", l.titulo));
+        JSONObject c = new JSONObject().put("query", "query($s:String){Media(search:$s,type:MANGA){startDate{year} coverImage{extraLarge large}}}").put("variables", new JSONObject().put("s", l.titulo));
         ContentValues v = new ContentValues();
         try {
             JSONObject m = new JSONObject(Red.pedir("https://graphql.anilist.co", c.toString())).getJSONObject("data").getJSONObject("Media");
             v.put("anio", m.getJSONObject("startDate").optInt("year"));
-            bajar(m.getJSONObject("coverImage").optString("large"), null, imagen(ctx, "portadas", manga(l.titulo)));
+            bajar(m.getJSONObject("coverImage").optString("extraLarge", m.getJSONObject("coverImage").optString("large")), null, imagen(ctx, "portadas", manga(l.titulo)));
         } catch (IOException e) { if (!"404".equals(e.getMessage())) throw e; } // no lo tiene: se apunta para no insistir
         datos.catalogo(manga(l.titulo), v);
     }

@@ -21,6 +21,23 @@ public final class Pruebas {
     }
     static String toca(Ficha... g) { Motor.Propuesta p = Motor.siguiente(Arrays.asList(g)); return p == null ? "nada" : p.f.etiqueta() + (p.falta ? " (hueco)" : ""); }
 
+    static final java.util.Map<String, Integer> VUELTAS = new java.util.HashMap<String, Integer>();
+    /** "sD9": una serie que empieza por D y se vio en el momento 9; 0 es sin empezar. Los puntos bajan según el orden. */
+    static String llenar(String q, String... fuera) {
+        String n = "Dark Fargo Lost Monk Nip Heat Frieren Vagabond Olmos"; List<Obra> o = new ArrayList<Obra>(); List<Datos.Leyendo> l = new ArrayList<Datos.Leyendo>(); List<String[]> f = new ArrayList<String[]>();
+        for (String x : fuera) f.add(new String[] { x, "peli", null });
+        int i = 100;
+        for (String x : q.split(" ")) if (x.length() > 0) {
+            String t = ""; for (String y : n.split(" ")) if (x.charAt(1) == 'R' ? y.equals("Frieren") : y.charAt(0) == x.charAt(1) && !y.equals("Frieren")) t = y;
+            long u = Long.parseLong(x.substring(2)); char k = x.charAt(0);
+            if (k == 'l' || k == 'm') { Datos.Leyendo d = new Datos.Leyendo(); d.titulo = t; d.categoria = k == 'l' ? "libro" : "manga"; d.total = 9; d.ultima = u; l.add(d); }
+            else { Obra b = new Obra(); b.titulo = t; b.tipo = k == 's' ? "serie" : k == 'a' ? "anime" : "peli"; b.ultima = u; b.puntos = i--; b.sig = new Motor.Propuesta(); o.add(b); }
+        }
+        String r = "";
+        for (Huecos.Hueco h : Huecos.elegir(o, l, VUELTAS, f)) r += " " + "sapl".charAt(h.cual) + ":" + (h.obra != null ? h.obra.titulo : h.leo != null ? h.leo.titulo : "-" + h.titulo) + (h.propuesta && h.titulo == null ? "*" : "") + (h.otra ? "+" : "");
+        return r.trim();
+    }
+
     static java.io.File zip(String... x) throws Exception {
         java.io.File f = java.io.File.createTempFile("hop", ".zip"); java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(f));
         for (int i = 0; i < x.length; i += 2) {
@@ -221,6 +238,12 @@ nuevas();
         igual("0 0 3 1 1 2 3 3 3", Motor.cierre(true, 26 * 60000L, h, 26 * 60000L, 0, h) + " " + Motor.cierre(true, 0, h, 5000, 0, h) + " " + Motor.cierre(true, 0, 0, 3000, 0, h)
                 + " " + Motor.cierre(true, 0, 0, h, 0, h) + " " + Motor.cierre(true, 0, 0, 19 * 60000L, 26 * 60000L, h) + " " + Motor.cierre(true, 0, 0, h / 2, 0, h)
                 + " " + Motor.cierre(false, 0, 0, h, 0, h) + " " + Motor.cierre(true, -1, -1, h, 0, h) + " " + Motor.cierre(true, 0, 0, h, 0, 0), "a medias, al principio, no abre, final, final desde la mitad, muy rápido, error, sin respuesta, sin duración");
+        // ---- 1.4: con qué se llena el widget
+        igual("s:Dark l:Olmos s:Fargo", llenar("sD9 sF5 lO7 mV3"), "manga y libros, un solo sitio: lo último"); igual("p:Heat", llenar("pH5"), "solo una peli a medias"); igual("p:Heat*", llenar("pH0"), "solo una peli sin empezar");
+        igual("s:Dark* p:Heat* a:Frieren* l:Vagabond*", llenar("sD0 pH0 aR0 mV0"), "nada a medias: una propuesta por categoría"); igual("p:Heat s:Dark* s:Fargo*", llenar("pH5 sD0 sF0"), "una peli a medias y el resto propuestas");
+        igual("s:Dark p:Heat* s:Fargo s:Lost", llenar("sD9 sF5 sL3 pH0"), "antes lo que tienes a medias que repetir propuestas"); igual("s:Dark* s:Fargo* s:Lost* s:Monk*", llenar("sD0 sF0 sL0 sM0"), "todo de una categoría");
+        igual("p:Heat p:-Alien p:-Dune", llenar("pH5", "Alien", "Dune"), "si no queda nada en el móvil, qué descargar"); igual("p:-Alien p:-Dune p:-Ran", llenar("", "Alien", "Dune", "Ran", "Up"), "sin nada: tres, que arriba va el aviso"); igual("", llenar(""), "vacío del todo");
+        VUELTAS.put("serie", 1); igual("s:Fargo*+ s:Lost*+ s:Monk*+ s:Nip*+", llenar("sD0 sF0 sL0 sM0 sN0"), "pedir otra"); VUELTAS.clear();
         // ---- 1.2: por dónde va VLC entre aviso y aviso
         Reloj r = new Reloj(); r.poner(12345, 0); r.andar(true, 100); r.dice(0, 150);
         igual("12345 12745", r.va(100) + " " + r.va(500), "empieza donde ibas aunque VLC diga 0"); r.dice(13000, 1000); igual("13200 14000", r.va(1200) + " " + r.va(9000), "entre avisos se calcula, y si calla no se inventa más de un segundo");
