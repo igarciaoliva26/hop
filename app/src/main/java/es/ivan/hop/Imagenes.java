@@ -7,7 +7,6 @@ import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -30,48 +29,55 @@ final class Imagenes {
 
     static Bitmap archivo(File f) { return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null; }
 
-    /** Recorta a w x h y redondea las esquinas de la izquierda y de la derecha de arriba. Sin imagen, un fondo liso. */
-    static Bitmap recortar(Bitmap b, int w, int h, float arribaIzq, float arribaDer, float abajoIzq) {
-        Bitmap r = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+    /** Una portada o foto como las de la app: esquinas redondas y, si está empezado, la barra encima. Medidas en dp. Sin imagen, la inicial. */
+    static Bitmap tarjeta(Bitmap b, int ancho, int alto, String titulo, int tanto, int color) {
+        final float e = 2; // puntos por dp: nítido y lejos del límite de memoria de los widgets
+        ancho = Math.max(40, ancho); alto = Math.max(40, alto);
+        Bitmap r = Bitmap.createBitmap((int) (ancho * e), (int) (alto * e), Bitmap.Config.ARGB_8888);
+        r.setDensity(320); // así Android la pinta justo a ese tamaño en dp
+        Canvas c = new Canvas(r);
+        c.setDensity(0); if (b != null) b.setDensity(0);
+        c.scale(e, e);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        if (b == null) p.setColor(0xFF2B2F39);
-        else {
+        p.setColor(0xFF2B2F39);
+        RectF t = new RectF(0, 0, ancho, alto);
+        c.drawRoundRect(t, 16, 16, p);
+        if (b != null) {
             BitmapShader s = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            float k = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight());
+            float k = Math.max(ancho / (float) b.getWidth(), alto / (float) b.getHeight());
             Matrix m = new Matrix();
             m.setScale(k, k);
-            m.postTranslate((w - b.getWidth() * k) / 2, (h - b.getHeight() * k) / 2);
+            m.postTranslate((ancho - b.getWidth() * k) / 2, (alto - b.getHeight() * k) / 2);
             s.setLocalMatrix(m);
             p.setShader(s);
+            c.drawRoundRect(t, 16, 16, p);
+            p.setShader(null);
+        } else if (titulo.length() > 0) {
+            p.setColor(0xFFF2F3EE); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(48);
+            p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+            c.drawText(titulo.substring(0, 1), ancho / 2f, alto / 2f + 17, p);
         }
-        Path f = new Path();
-        f.addRoundRect(new RectF(0, 0, w, h), new float[] { arribaIzq, arribaIzq, arribaDer, arribaDer, 0, 0, abajoIzq, abajoIzq }, Path.Direction.CW);
-        new Canvas(r).drawPath(f, p);
+        if (tanto > 0) {
+            p.setColor(0xFF101216); c.drawRoundRect(new RectF(8, alto - 14, ancho - 8, alto - 8), 3, 3, p);
+            p.setColor(color); c.drawRoundRect(new RectF(8, alto - 14, 8 + Math.max(6, (ancho - 16) * Math.min(100, tanto) / 100f), alto - 8), 3, 3, p);
+        }
         return r;
     }
 
-    static Bitmap barra(int tanto, int color) {
-        Bitmap r = Bitmap.createBitmap(200, 1, Bitmap.Config.ARGB_8888);
-        for (int x = 0; x < 200; x++) r.setPixel(x, 0, x < tanto * 2 ? color : 0xFF3A3F4A);
-        return r;
-    }
-
-    /** Los últimos siete días; el último es hoy. */
-    static Bitmap semana(long[] ms, String[] letras, float dp) {
-        Bitmap r = Bitmap.createBitmap((int) (140 * dp), (int) (50 * dp), Bitmap.Config.ARGB_8888);
+    /** La barra de hoy, un trozo por categoría. */
+    static Bitmap reparto(long[] por, int[] colores) {
+        final int w = 960, h = 36, hueco = 9;
+        Bitmap r = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(r);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(11 * dp);
-        p.setTypeface(Typeface.SANS_SERIF);
-        long mayor = 1;
-        for (long x : ms) mayor = Math.max(mayor, x);
-        for (int i = 0; i < 7; i++) {
-            float x = (3 + i * 20) * dp, alto = Math.max(3, 32f * ms[i] / mayor) * dp;
-            p.setColor(i == 6 ? 0xFFF2F3EE : 0xFF6B7280);
-            c.drawRoundRect(new RectF(x, 35 * dp - alto, x + 14 * dp, 35 * dp), 3 * dp, 3 * dp, p);
-            p.setColor(0xFFA9AEB9);
-            c.drawText(letras[i], x + 7 * dp, 47 * dp, p);
+        long total = 0; int n = 0;
+        for (long x : por) { total += x; if (x > 0) n++; }
+        if (total == 0) { p.setColor(0xFF2B2F39); c.drawRoundRect(new RectF(0, 0, w, h), 15, 15, p); return r; }
+        float x = 0;
+        for (int i = 0; i < por.length; i++) if (por[i] > 0) {
+            float a = (w - hueco * (n - 1f)) * por[i] / total;
+            p.setColor(colores[i]); c.drawRoundRect(new RectF(x, 0, x + a, h), 15, 15, p);
+            x += a + hueco;
         }
         return r;
     }

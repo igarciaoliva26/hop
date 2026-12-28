@@ -1,10 +1,10 @@
-# Hop 1.2
+# Hop 1.3
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. Instala `Hop-1.2.apk` y dale permiso para ver vídeos: "Permitir todo".
+1. Instala `Hop-1.3.apk` y dale permiso para ver vídeos: "Permitir todo".
 2. En Ajustes elige una carpeta por categoría, otra de entrada para lo que pases por cable y otra para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
 3. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
 4. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
@@ -33,7 +33,7 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | --- | --- |
 | `assets/index.html` | Todas las pantallas. Se dibujan con el visor web de Android, sin conexión |
 | `Inicio.java` | Le pasa los datos a las pantallas y atiende los toques |
-| `Widget.java` | El widget grande, nativo |
+| `Widget.java` | El widget grande, nativo. `pruebas/widget.py` lo dibuja en el PC a partir de sus XML |
 | `Calculo.java`, `Ritmo.java` | Qué falta, cuánto ocupa y cuándo acabas |
 | `Catalogo.java` | TMDB y AniList |
 | `Reproductor.java` | El vídeo, por debajo de la página, que pone los mandos y los subtítulos |
@@ -47,7 +47,7 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 1.2 12` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.3 13` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 `app/libs/xz-1.9.jar` es XZ for Java, de dominio público. `app/libs/vlc` es libVLC 3.7.6, de VideoLAN, con licencia LGPL 2.1 o posterior.
 
