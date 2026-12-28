@@ -211,7 +211,7 @@ final class Subtitulos {
             } catch (JSONException e) { error = "Respuesta de SubDL que no entiendo"; quedan++; }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
-        a.edit().putString("subs_estado", quedan > 0 ? "Faltan " + quedan + ". " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en español" : "Listo, no falta ninguno").apply();
+        a.edit().putString("subs_estado", quedan > 0 ? (quedan == 1 ? "Queda 1 vídeo" : "Quedan " + quedan + " vídeos") + " sin subtítulos. " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en español" : "Listo, no falta ninguno").apply();
         return puestos > 0;
     }
 
