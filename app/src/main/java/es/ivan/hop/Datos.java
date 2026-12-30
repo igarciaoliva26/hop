@@ -105,6 +105,7 @@ final class Datos extends SQLiteOpenHelper {
 
         String[] carpetas = new String[3];
         for (int i = 0; i < 3; i++) carpetas[i] = Fuentes.ruta(ctx, Fuentes.VIDEO[i]);
+        String hop = Fuentes.ruta(ctx, Fuentes.ENTRADA);
         List<Ficha> r = new ArrayList<Ficha>();
         Map<String, List<Ficha>> porClave = new HashMap<String, List<Ficha>>();
         if (puedeLeer()) {
@@ -114,7 +115,7 @@ final class Datos extends SQLiteOpenHelper {
                 while (c.moveToNext()) {
                     String ruta = c.getString(1);
                     if (ruta == null || ruta.contains("/DCIM/") || ruta.contains("/WhatsApp") || ruta.contains("/Screen")) continue; // vídeos de la cámara y similares
-                    Ficha f = leer(ruta, corregidos.get(ruta), carpetas);
+                    Ficha f = leer(ruta, corregidos.get(ruta), carpetas, hop);
                     f.archivo = c.getLong(0);
                     f.duracion = c.getLong(2);
                     f.anadido = c.getLong(3) * 1000;
@@ -146,10 +147,11 @@ final class Datos extends SQLiteOpenHelper {
         return r;
     }
 
-    /** La carpeta que has elegido para cada categoría manda sobre lo que parezca el nombre. */
-    private static Ficha leer(String ruta, String corregido, String[] carpetas) {
+    /** La carpeta de cada categoría manda sobre lo que parezca el nombre. */
+    private static Ficha leer(String ruta, String corregido, String[] carpetas, String hop) {
         int cual = -1;
         for (int i = 0; i < 3; i++) if (carpetas[i] != null && ruta.startsWith(carpetas[i])) cual = i;
+        if (hop != null && ruta.startsWith(hop)) { String k = Nombres.dentro(ruta.substring(hop.length())); for (int i = 0; i < 3; i++) if (Fuentes.VIDEO[i].equals(k)) cual = i; }
         Ficha f = Nombres.leer(corregido == null ? ruta : ruta.substring(0, ruta.lastIndexOf('/') + 1) + corregido + ".mkv", cual == 2);
         if (cual >= 0 && f.episodio()) f.tipo = cual == 0 ? Ficha.SERIE : Ficha.ANIME;
         f.ruta = ruta;

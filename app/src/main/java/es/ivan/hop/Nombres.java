@@ -20,7 +20,7 @@ final class Nombres {
     private static final Pattern ANIO_PAR = Pattern.compile("[(\\[]((?:19|20)\\d{2})[)\\]]");
     private static final Pattern BASURA = Pattern.compile("(?<![a-z0-9])(?:\\d{3,4}[pi]|4k|uhd|hdr10?|bluray|blu-ray|bdrip|brrip|web-?dl|web-?rip|hdtv|dvdrip|x26[45]|h\\.?26[45]|hevc|avc|av1|"
             + "10bits?|aac|ac3|e-?ac3|dts|flac|multi|dual|castellano|latino|vose|spanish|remux|proper|repack|amzn|nf|dsnp)(?![a-z0-9]).*$", I);
-    private static final Pattern GENERICA = Pattern.compile("^(?:movies|pel[ií]culas|pelis|series?|anime|v[ií]deos?|downloads?|descargas?|dcim|camera|storage|emulated|0|tv|tv shows|shows)$", I);
+    private static final Pattern GENERICA = Pattern.compile("^(?:movies|pel[ií]culas|pelis|series?|anime|v[ií]deos?|downloads?|descargas?|dcim|camera|storage|emulated|0|hop|entrada|tv|tv shows|shows)$", I);
 
     static Ficha leer(String ruta) { return leer(ruta, false); }
 
@@ -127,6 +127,15 @@ final class Nombres {
         }
         return solo ? 1 : 0;
     }
+
+    /** Qué guarda una de las carpetas que hay dentro de la de Hop: serie, anime, peli, leer o copias. Null si no es ninguna de esas. */
+    static String categoria(String carpeta) {
+        String n = normal(carpeta);
+        return n.matches("series?") ? "serie" : n.equals("anime") ? "anime" : n.matches("pelis?|peliculas?|movies") ? "peli" : n.matches("libros?|lectura|manga|mangas|comics?|novelas?") ? "leer" : n.equals("copias") ? "copias" : null;
+    }
+
+    /** La categoría de un archivo por la primera carpeta de su ruta dentro de la de Hop. */
+    static String dentro(String ruta) { int i = ruta.indexOf('/'); return i < 0 ? null : categoria(ruta.substring(0, i)); }
 
     /** Para proponer, no para decidir: palabras del título que salen en el subtítulo, y el año. Sirve cuando uno está en español y el otro en inglés. */
     static int parecido(String video, String sub) {

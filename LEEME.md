@@ -1,11 +1,11 @@
-# Hop 1.5
+# Hop 1.6
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. Instala `Hop-1.5.apk` y dale permiso para ver vídeos: "Permitir todo".
-2. En Ajustes elige una carpeta por categoría, otra de entrada para lo que pases por cable y otra para las copias. Android no deja elegir `Download` ni la raíz del móvil: crea carpetas dentro de `Movies` y `Documents`.
+1. Instala `Hop-1.6.apk` y dale permiso para ver vídeos: "Permitir todo".
+2. Crea la carpeta `Hop` en el almacenamiento interno y elígela en Ajustes. Es la única: todo lo que copies ahí se puede ver y leer sin más. Dentro, Hop crea Series, Anime, Pelis, Libros y Copias.
 3. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
 4. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
 
@@ -41,14 +41,14 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Maquina.java`, `Vlc.java`, `Reloj.java` | Los dos motores: el de Android, que gasta menos, y el de VLC para lo que él no entiende (Dolby, DTS, formatos raros) |
 | `Ver.java` | Último recurso: abrirlo en la app de VLC, si está instalada |
 | `Datos.java` | Base de datos SQLite |
-| `Fuentes.java`, `Orden.java` | Carpetas, reparto de la entrada, copia diaria y "Me falta.txt" |
+| `Fuentes.java`, `Orden.java` | La carpeta de Hop, el reparto por categorías, copia diaria y "Me falta.txt" |
 | `Lecturas.java`, `Zip.java`, `Comic.java`, `Epub.java` | Manga y libros. Del .epub solo pasa texto e imágenes, sin nada que se pueda ejecutar |
 | `Srt.java`, `Mkv.java`, `Sincro.java`, `Dentro.java` | Leer subtítulos, los que lleva dentro un .mkv y recolocarlos con el sonido o con otro que ya encaje |
 | `Subtitulos.java`, `Anime.java`, `Repaso.java` | Buscar subtítulos y repaso con wifi aunque no abras la app |
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 1.5 15` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.6 16` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 `app/libs/xz-1.9.jar` es XZ for Java, de dominio público. `app/libs/vlc` es libVLC 3.7.6, de VideoLAN, con licencia LGPL 2.1 o posterior.
 

@@ -238,6 +238,10 @@ nuevas();
         igual("0 0 3 1 1 2 3 3 3", Motor.cierre(true, 26 * 60000L, h, 26 * 60000L, 0, h) + " " + Motor.cierre(true, 0, h, 5000, 0, h) + " " + Motor.cierre(true, 0, 0, 3000, 0, h)
                 + " " + Motor.cierre(true, 0, 0, h, 0, h) + " " + Motor.cierre(true, 0, 0, 19 * 60000L, 26 * 60000L, h) + " " + Motor.cierre(true, 0, 0, h / 2, 0, h)
                 + " " + Motor.cierre(false, 0, 0, h, 0, h) + " " + Motor.cierre(true, -1, -1, h, 0, h) + " " + Motor.cierre(true, 0, 0, h, 0, 0), "a medias, al principio, no abre, final, final desde la mitad, muy rápido, error, sin respuesta, sin duración");
+        // ---- 1.6: una sola carpeta
+        igual("peli leer copias null null", Nombres.dentro("Pelis/Heat/Heat.mkv") + " " + Nombres.dentro("Libros/a.epub") + " " + Nombres.dentro("Copias/x.json") + " " + Nombres.dentro("Dark S01E03.mkv") + " " + Nombres.dentro("Dark/S01E03.mkv"), "qué hay en cada carpeta de Hop");
+        nombre("/storage/emulated/0/Hop/Dark S01E03.mkv", "serie | Dark | T1 E3"); nombre("/storage/emulated/0/Hop/Anime/Dr. Stone - 05.mkv", "anime | Dr. Stone | T1 E5"); nombre("/storage/emulated/0/Entrada/Heat (1995).mkv", "peli | Heat | 1995");
+        igual("4 3 3", Nombres.encaja("/x/Heat (1995).mkv", "Heat (1995).srt", false, false) + " " + Nombres.encaja("/x/Heat.1995.1080p.BluRay.mkv", "Heat 1995 castellano.srt", false, false) + " " + Nombres.encaja("/x/Dark S01E03 1080p.mkv", "dark.1x03.es.srt", false, false), "subtítulo junto al vídeo");
         // ---- 1.5: de quién es cada subtítulo suelto
         List<String[]> pel = new ArrayList<String[]>(); pel.add(new String[] { "a", "", "/x/El padrino (1972).mkv" }); pel.add(new String[] { "b", "", "/x/Interstellar.2014.1080p.mkv" });
         igual("[a, b]", Arrays.toString(Orden.emparejar(Arrays.asList("The.Godfather.1972.BluRay.srt", "subtitulos_final.srt"), pel)), "uno por el año y el otro porque es el que queda");

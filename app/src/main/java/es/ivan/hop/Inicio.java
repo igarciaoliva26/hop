@@ -57,7 +57,6 @@ import java.util.concurrent.Executors;
 public final class Inicio extends Activity {
     private static final String CASA = "https://hop.invalid/";
     private static final int CARPETA = 1, RESTAURAR = 20, BORRAR = 21, SUBTITULO = 22;
-    private static final String[] CUALES = { "serie", "anime", "peli", Fuentes.MANGA, Fuentes.COPIAS, Fuentes.LIBRO, Fuentes.ENTRADA };
 
     // Lo que tarda por la red va aparte, para que nunca haga esperar a lo que apuntas
     private final ExecutorService fondo = Executors.newSingleThreadExecutor(), red = Executors.newSingleThreadExecutor();
@@ -185,6 +184,7 @@ public final class Inicio extends Activity {
         fondo.execute(new Runnable() {
             @Override public void run() {
                 if (foto == null) mandar();
+                fuentes.preparar();
                 lecturas.mirar();
                 fuentes.actualizar();
                 llegar();
@@ -246,9 +246,8 @@ public final class Inicio extends Activity {
         JSONArray recs = Calculo.recomendar(x.obras, x.catalogo, datos.deseos());
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
-                .put("error", a.getString("catalogo_error", "")).put("manga", fuentes.camino(Fuentes.MANGA)).put("libro", fuentes.camino(Fuentes.LIBRO)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estado(Fuentes.COPIAS))
-                .put("hayCopias", fuentes.carpeta(Fuentes.COPIAS) != null).put("version", version());
-        for (int i = 0; i < 3; i++) { String r = Fuentes.ruta(this, CUALES[i]); aj.put(CUALES[i], r == null ? "" : r.replace("/storage/emulated/0/", "").replaceFirst("/$", "")); }
+                .put("error", a.getString("catalogo_error", "")).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estadoCopias())
+                .put("hayCopias", fuentes.hayCopias()).put("version", version());
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
                 .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("sueltos", sueltos()).put("ajenos", nombres(ajenos)).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
@@ -258,8 +257,8 @@ public final class Inicio extends Activity {
     private JSONArray entrada(Datos.Foto x) throws JSONException {
         JSONArray r = new JSONArray();
         for (Fuentes.Llegado l : fuentes.entrada(tuyos(x), obliga, x.todas, sueltos = new ArrayList<Fuentes.Suelto>(), ajenos = new ArrayList<Fuentes.Archivo>())) {
-            String c = fuentes.camino(fuentes.destino(l.d.k));
-            r.put(new JSONArray().put(l.a.id).put(l.a.nombre).put(l.d.k).put(l.d.titulo).put(l.d.etiqueta).put(l.a.bytes).put(c.length() == 0 ? "" : c + (l.d.carpeta.length() > 0 ? "/" + l.d.carpeta : "")).put(l.subs.size()));
+            String c = fuentes.camino(Fuentes.ENTRADA) + "/" + Fuentes.dentroDe(l.d.k);
+            r.put(new JSONArray().put(l.a.id).put(l.a.nombre).put(l.d.k).put(l.d.titulo).put(l.d.etiqueta).put(l.a.bytes).put(c + (l.d.carpeta.length() > 0 ? "/" + l.d.carpeta : "")).put(l.subs.size()));
         }
         return r;
     }
@@ -459,7 +458,7 @@ public final class Inicio extends Activity {
                 try {
                     Ficha f = datos.buscar(Long.parseLong(id));
                     if (f == null) e = "Ese vídeo ya no está";
-                    else if (!fuentes.alcanza(f.ruta)) e = "Elige antes en Ajustes la carpeta donde está este vídeo";
+                    else if (!fuentes.alcanza(f.ruta)) e = "Este vídeo está fuera de la carpeta de Hop. Muévelo dentro";
                     else { como = Subtitulos.elegido(Inicio.this, f, sub, fuentes, datos); if (como == null) e = "Ese archivo no trae subtítulos que se puedan leer"; }
                 } catch (IOException x) { e = Subtitulos.error(x); }
                 catch (JSONException x) { e = "Respuesta de SubDL que no entiendo"; }
@@ -519,11 +518,12 @@ public final class Inicio extends Activity {
             return r.toString();
         }
 
-        @JavascriptInterface public void carpeta(final int n) {
+        @JavascriptInterface public void carpeta() {
             hacer(new Runnable() { @Override public void run() {
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), CARPETA + n);
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                            .putExtra("android.provider.extra.INITIAL_URI", android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:")), CARPETA);
                 } catch (ActivityNotFoundException e) { avisar("Falta la app Archivos de Android"); }
             } });
         }
@@ -538,7 +538,7 @@ public final class Inicio extends Activity {
             fondo.execute(new Runnable() { @Override public void run() {
                 fuentes.intentar(Fuentes.COPIAS);
                 mandar();
-                hacer(new Runnable() { @Override public void run() { avisar(fuentes.estado(Fuentes.COPIAS)); } });
+                hacer(new Runnable() { @Override public void run() { avisar(fuentes.estadoCopias()); } });
             } });
         }
         @JavascriptInterface public void restaurar() {
@@ -596,7 +596,7 @@ public final class Inicio extends Activity {
                 if (p.espanol() && (p.forzados ? oido && pon.length() == 0 : espanol.length() == 0)) { if (p.forzados) pon = "m" + p.numero; else espanol = "m" + p.numero; }
             }
         } catch (RuntimeException e) { return; }
-        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(oido ? pon : espanol) + ")");
+        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(suelto != null && Subtitulos.vale(suelto) ? "x" : oido ? pon : espanol.length() == 0 && suelto != null ? "x" : espanol) + ")"); // el que has dejado junto al vídeo va puesto siempre
     }
 
     private List<Srt.Frase> frasesDe(long id, String cual) {
@@ -636,11 +636,8 @@ public final class Inicio extends Activity {
             return;
         }
         if (que == RESTAURAR) { restaurar(d.getData()); return; }
-        String cual = CUALES[que - CARPETA];
         try {
-            if (que - CARPETA < 3) { if (!fuentes.elegirVideo(cual, d.getData())) avisar("Elige una carpeta de la memoria del móvil"); }
-            else fuentes.elegir(cual, d.getData());
-            if (que - CARPETA == 6) obliga.clear();
+            if (fuentes.elegirHop(d.getData())) obliga.clear(); else avisar("Elige una carpeta que esté dentro del almacenamiento interno");
         } catch (SecurityException e) { avisar("Android no deja usar esa carpeta"); }
         cargar();
     }

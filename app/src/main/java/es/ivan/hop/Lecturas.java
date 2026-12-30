@@ -70,13 +70,17 @@ final class Lecturas {
         int mal = 0;
         java.util.Set<String> vistos = new java.util.HashSet<String>(); // una carpeta puede estar dentro de la otra
         Map<String, Lec> por = new LinkedHashMap<String, Lec>();
-        for (String cual : new String[] { Fuentes.MANGA, Fuentes.LIBRO }) {
+        for (String cual : new String[] { Fuentes.ENTRADA, Fuentes.MANGA, Fuentes.LIBRO }) {
             Uri arbol = fuentes.carpeta(cual);
             if (arbol == null) continue;
             try {
-                List<Fuentes.Archivo> todos = fuentes.recorrer(arbol, null, "", 3);
+                List<Fuentes.Archivo> todos = fuentes.recorrer(arbol, null, "", 5);
                 for (Fuentes.Archivo a : todos) {
-                    // En cualquiera de las dos carpetas puede haber de todo
+                    if (cual.equals(Fuentes.ENTRADA)) { // "Libros/Manga/Vagabond/05.cbz": el título es la primera que no es genérica
+                        if ("copias".equals(Nombres.dentro(a.ruta))) continue;
+                        while (Nombres.dentro(a.ruta) != null) a.ruta = a.ruta.substring(a.ruta.indexOf('/') + 1);
+                    }
+                    // En cualquiera puede haber de todo
                     boolean manga = Comic.es(a.nombre);
                     if (!vistos.add(a.id)) continue;
                     if (Nombres.ajeno(a.nombre)) mal++;

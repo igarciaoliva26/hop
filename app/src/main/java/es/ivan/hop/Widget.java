@@ -166,8 +166,8 @@ public final class Widget extends AppWidgetProvider {
         boolean estreno = x.obras.isEmpty() && x.leyendo.isEmpty();
         v.setViewVisibility(R.id.imagen, alto < 240 ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.titulo, estreno ? "Aún no hay nada" : "Lo has acabado todo");
-        v.setTextViewText(R.id.detalle, estreno ? "Copia tus vídeos, manga y libros al móvil y elige sus carpetas" : "No te queda nada por ver ni leer en el móvil");
-        v.setTextViewText(R.id.seguir, estreno ? "Elegir carpetas" : "Abrir Hop");
+        v.setTextViewText(R.id.detalle, estreno ? "Copia tus vídeos y libros a la carpeta Hop y elígela" : "No te queda nada por ver ni leer en el móvil");
+        v.setTextViewText(R.id.seguir, estreno ? "Elegir la carpeta" : "Abrir Hop");
         v.setOnClickPendingIntent(R.id.tarjeta, app);
         v.setOnClickPendingIntent(R.id.seguir, app);
         return v;

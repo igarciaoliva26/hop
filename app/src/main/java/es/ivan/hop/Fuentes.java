@@ -28,6 +28,9 @@ import java.util.Locale;
 final class Fuentes {
     static final String MANGA = "manga", LIBRO = "libro", ENTRADA = "entrada", COPIAS = "copias";
     static final String[] VIDEO = { "serie", "anime", "peli" };
+    /** Donde puede haber vídeos: la carpeta de Hop (que se guarda como "entrada") y las de cada categoría que se elegían antes de la 1.6. */
+    private static final String[] TODAS = { "entrada", "serie", "anime", "peli" };
+    private static final String[] DENTRO = { "Series", "Anime", "Pelis", "Libros", "Copias" };
     private static final int GUARDADAS = 7;
 
     private final Context ctx;
@@ -49,17 +52,44 @@ final class Fuentes {
         ajustes.edit().putString(cual, carpeta.toString()).remove(cual + "_leido").remove(cual + "_error").remove(cual + "_fecha").apply();
     }
 
-    /** La carpeta de vídeos se usa como ruta, porque los vídeos se leen del índice de Android. Null si no se ha elegido. */
-    static String ruta(Context c, String cual) { return c.getSharedPreferences("ajustes", Context.MODE_PRIVATE).getString(cual + "_ruta", null); }
+    /** Los vídeos se leen del índice de Android, que va por rutas. Null si no se ha elegido. */
+    static String ruta(Context c, String cual) {
+        SharedPreferences a = c.getSharedPreferences("ajustes", Context.MODE_PRIVATE);
+        if (!cual.equals(ENTRADA)) return a.getString(cual + "_ruta", null);
+        String u = a.getString(ENTRADA, null);
+        String id = u == null ? "" : DocumentsContract.getTreeDocumentId(Uri.parse(u));
+        return id.startsWith("primary:") && id.length() > 8 ? RAIZ + id.substring(8) + "/" : null;
+    }
 
-    /** "primary:Movies/Anime" es la memoria del móvil; cualquier otra cosa no sirve. */
-    boolean elegirVideo(String cual, Uri carpeta) {
+    /** "primary:Hop" es la memoria del móvil; cualquier otra cosa no sirve. */
+    boolean elegirHop(Uri carpeta) {
         String id = DocumentsContract.getTreeDocumentId(carpeta);
-        if (!id.startsWith("primary:")) return false;
-        cr.takePersistableUriPermission(carpeta, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); // para buscar subtítulos y poner los que elijas
-        ajustes.edit().putString(cual + "_ruta", "/storage/emulated/0/" + id.substring(8) + "/").putString(cual, carpeta.toString()).apply();
+        if (!id.startsWith("primary:") || id.length() == 8) return false;
+        elegir(ENTRADA, carpeta);
+        ajustes.edit().putBoolean("preparar", true).apply();
         return true;
     }
+
+    /** Deja hechas las carpetas de dentro, la primera vez. */
+    void preparar() {
+        Uri a = carpeta(ENTRADA);
+        if (a == null || !ajustes.getBoolean("preparar", true)) return;
+        try {
+            Uri raiz = DocumentsContract.buildDocumentUriUsingTree(a, DocumentsContract.getTreeDocumentId(a));
+            for (String n : DENTRO) hija(a, raiz, n);
+            ajustes.edit().putBoolean("preparar", false).apply();
+        } catch (IOException e) { fallo(ENTRADA, e); } catch (RuntimeException e) { fallo(ENTRADA, e); }
+    }
+
+    /** Dónde van las copias: {árbol, carpeta}. La de Hop, o la que se eligiera antes de la 1.6. Null si no hay. */
+    private Uri[] copias() throws IOException {
+        Uri a = carpeta(COPIAS);
+        if (a != null) return new Uri[] { a, DocumentsContract.buildDocumentUriUsingTree(a, DocumentsContract.getTreeDocumentId(a)) };
+        a = carpeta(ENTRADA);
+        return a == null ? null : new Uri[] { a, hija(a, DocumentsContract.buildDocumentUriUsingTree(a, DocumentsContract.getTreeDocumentId(a)), "Copias") };
+    }
+
+    boolean hayCopias() { return carpeta(COPIAS) != null || carpeta(ENTRADA) != null; }
 
     private static final String RAIZ = "/storage/emulated/0/", MIO = ".hop.";
 
@@ -68,7 +98,7 @@ final class Fuentes {
      * Manda el que hayas puesto tú; luego, los que están en español y los que mejor encajan.
      */
     String subtitulo(String ruta) {
-        for (String cual : VIDEO) {
+        for (String cual : TODAS) {
             String base = ruta(ctx, cual);
             Uri arbol = carpeta(cual);
             if (base == null || arbol == null || !ruta.startsWith(base)) continue;
@@ -100,6 +130,20 @@ final class Fuentes {
                         return x != y ? (x ? -1 : 1) : !puntos.get(a).equals(puntos.get(b)) ? puntos.get(b) - puntos.get(a) : a.nombre.compareTo(b.nombre);
                     }
                 });
+                if (v.isEmpty() && !yo.episodio()) { // ninguno se llama como la peli: puede estar en otro idioma o ser el único que queda
+                    List<String[]> pelis = new ArrayList<String[]>();
+                    List<Archivo> subs = new ArrayList<Archivo>(puntos.keySet());
+                    for (Archivo a : l) if (!a.carpeta && Nombres.esVideo(a.nombre) && !Nombres.leer(dir + a.nombre).episodio()) {
+                        boolean suyo = false;
+                        for (int i = subs.size() - 1; i >= 0; i--) if (Nombres.encaja(dir + a.nombre, subs.get(i).nombre, false, false) >= 3) { suyo = true; subs.remove(i); }
+                        if (!suyo) pelis.add(new String[] { dir + a.nombre, "", dir + a.nombre });
+                    }
+                    Collections.sort(subs, new Comparator<Archivo>() { @Override public int compare(Archivo a, Archivo b) { return a.nombre.compareTo(b.nombre); } });
+                    List<String> n = new ArrayList<String>();
+                    for (Archivo a : subs) n.add(a.nombre);
+                    String[] d = Orden.emparejar(n, pelis);
+                    for (int i = 0; i < d.length; i++) if (ruta.equals(d[i])) v.add(subs.get(i));
+                }
                 if (!v.isEmpty() && v.get(0).id.startsWith("primary:")) return RAIZ + v.get(0).id.substring(8);
             } catch (IOException e) { continue; } // sin subtítulos también se puede ver
             catch (RuntimeException e) { continue; }
@@ -122,7 +166,7 @@ final class Fuentes {
     }
 
     String ponerSubtitulo(String ruta, byte[] b, String tipo) {
-        for (String cual : VIDEO) {
+        for (String cual : TODAS) {
             String base = ruta(ctx, cual);
             Uri arbol = carpeta(cual);
             if (base == null || arbol == null || !ruta.startsWith(base)) continue;
@@ -140,14 +184,14 @@ final class Fuentes {
                 try { o.write(b); } finally { o.close(); }
                 return null;
             } catch (IOException e) { return "No se ha podido copiar"; }
-            catch (RuntimeException e) { return "No puedo escribir ahí. Vuelve a elegir la carpeta en Ajustes"; }
+            catch (RuntimeException e) { return "No puedo escribir ahí. Vuelve a elegir la carpeta de Hop en Ajustes"; }
         }
-        return "Elige antes en Ajustes la carpeta donde está este vídeo";
+        return "Este vídeo está fuera de la carpeta de Hop. Muévelo dentro";
     }
 
     /** Un archivo que está dentro de tus carpetas de vídeo, por su ruta. */
     byte[] leer(String ruta) throws IOException {
-        for (String cual : VIDEO) {
+        for (String cual : TODAS) {
             String b = ruta(ctx, cual);
             Uri arbol = carpeta(cual);
             if (b == null || arbol == null || !ruta.startsWith(b)) continue;
@@ -159,7 +203,7 @@ final class Fuentes {
 
     /** Si se puede dejar un subtítulo junto a este vídeo: está dentro de una de tus carpetas. */
     boolean alcanza(String ruta) {
-        for (String cual : VIDEO) { String b = ruta(ctx, cual); if (b != null && ruta.startsWith(b) && carpeta(cual) != null) return true; }
+        for (String cual : TODAS) { String b = ruta(ctx, cual); if (b != null && ruta.startsWith(b) && carpeta(cual) != null) return true; }
         return false;
     }
 
@@ -178,12 +222,12 @@ final class Fuentes {
         return id.substring(id.indexOf(':') + 1);
     }
 
-    String estado(String cual) {
-        if (carpeta(cual) == null) return "Sin elegir";
-        String e = ajustes.getString(cual + "_error", null);
+    String estadoCopias() {
+        if (!hayCopias()) return "Elige antes la carpeta de Hop";
+        String e = ajustes.getString(COPIAS + "_error", null);
         if (e != null) return "Error: " + e;
-        long t = ajustes.getLong(cual + "_fecha", 0);
-        return t == 0 ? "Elegida, sin datos todavía" : "Última vez: " + new SimpleDateFormat("d MMM, HH:mm", new Locale("es")).format(new Date(t));
+        long t = ajustes.getLong(COPIAS + "_fecha", 0);
+        return t == 0 ? "Se hace sola cada día" : "Última: " + new SimpleDateFormat("d MMM, HH:mm", new Locale("es")).format(new Date(t));
     }
 
     /** Se llama al volver a la pantalla de inicio. Si nada ha cambiado, no hace nada. */
@@ -192,10 +236,10 @@ final class Fuentes {
     }
 
     synchronized void intentar(String cual) {
-        Uri c = carpeta(cual);
-        if (c == null) return;
         try {
-            boolean hecho = copiar(c);
+            Uri[] c = copias();
+            if (c == null) return;
+            boolean hecho = copiar(c[0], c[1]);
             SharedPreferences.Editor e = ajustes.edit().remove(cual + "_error");
             if (hecho) e.putLong(cual + "_fecha", System.currentTimeMillis());
             e.apply();
@@ -216,7 +260,8 @@ final class Fuentes {
         Uri arbol = carpeta(ENTRADA);
         if (arbol == null) return r;
         try {
-            List<Archivo> todos = recorrer(arbol, null, "", 3);
+            List<Archivo> todos = new ArrayList<Archivo>();
+            for (Archivo a : recorrer(arbol, null, "", 3)) if (Nombres.dentro(a.ruta) == null) todos.add(a); // lo demás ya está en su sitio
             for (Archivo a : todos) {
                 Orden.Destino d = Orden.de(a.ruta, tuyos, obliga.get(a.id));
                 if (d == null) continue;
@@ -249,9 +294,11 @@ final class Fuentes {
     private void proponer(List<Suelto> l, List<Llegado> nuevos, List<Ficha> videos) {
         List<String[]> pelis = new ArrayList<String[]>(); // {para, nombre, ruta} de las que no tienen subtítulos
         for (Llegado x : nuevos) if (Nombres.esVideo(x.a.nombre) && x.subs.isEmpty()) pelis.add(new String[] { "e" + x.a.id, x.d.titulo + (x.d.k.equals(Ficha.PELI) ? "" : ", " + x.d.etiqueta), "/" + x.a.ruta });
-        for (Ficha f : videos) if (f.archivo >= 0 && !f.episodio() && alcanza(f.ruta) && subtitulo(f.ruta) == null) pelis.add(new String[] { "v" + f.archivo, f.titulo, f.ruta });
+        java.util.Set<String> ya = new java.util.HashSet<String>();
+        for (Llegado x : nuevos) ya.add(RAIZ + x.a.id.replaceFirst("^primary:", ""));
+        for (Ficha f : videos) if (f.archivo >= 0 && !f.episodio() && !ya.contains(f.ruta) && alcanza(f.ruta) && subtitulo(f.ruta) == null) pelis.add(new String[] { "v" + f.archivo, f.titulo, f.ruta });
         for (Suelto s : l) {
-            for (Ficha f : videos) if (f.archivo >= 0 && f.episodio() && alcanza(f.ruta) && Nombres.encaja(f.ruta, s.a.nombre, false, false) >= 3 && s.opciones.size() < 5) s.opciones.add(new String[] { "v" + f.archivo, f.titulo + ", " + f.etiqueta() });
+            for (Ficha f : videos) if (f.archivo >= 0 && f.episodio() && !ya.contains(f.ruta) && alcanza(f.ruta) && Nombres.encaja(f.ruta, s.a.nombre, false, false) >= 3 && s.opciones.size() < 5) s.opciones.add(new String[] { "v" + f.archivo, f.titulo + ", " + f.etiqueta() });
             if (!s.opciones.isEmpty()) s.para = s.opciones.get(0)[0];
             for (String[] p : pelis) if (s.opciones.size() < 60) s.opciones.add(new String[] { p[0], p[1] });
         }
@@ -264,7 +311,7 @@ final class Fuentes {
     /** De la entrada a la carpeta de un vídeo que ya está en su sitio, con su nombre delante. Falso si no ha podido. */
     boolean llevarSub(Archivo s, String ruta) {
         Uri de = carpeta(ENTRADA);
-        for (String cual : VIDEO) {
+        for (String cual : TODAS) {
             String base = ruta(ctx, cual);
             Uri a = carpeta(cual);
             if (base == null || a == null || !ruta.startsWith(base)) continue;
@@ -284,21 +331,21 @@ final class Fuentes {
     List<String[]> cerca(final String ruta) {
         List<String[]> r = new ArrayList<String[]>();
         String puesto = subtitulo(ruta);
-        List<String> uno = new ArrayList<String>(java.util.Arrays.asList(VIDEO)); uno.add(ENTRADA);
+        List<String> uno = new ArrayList<String>(java.util.Arrays.asList(TODAS));
         for (String cual : uno) {
             Uri a = carpeta(cual);
             boolean entra = cual.equals(ENTRADA);
             if (a == null || !entra && (ruta(ctx, cual) == null || !ruta.startsWith(ruta(ctx, cual)))) continue;
             try {
-                for (Archivo x : recorrer(a, entra ? null : "primary:" + ruta.substring(RAIZ.length(), ruta.lastIndexOf('/')), "", entra ? 3 : 1))
-                    if (Nombres.esSubtitulo(x.nombre) && !(RAIZ + x.id.replaceFirst("^primary:", "")).equals(puesto) && r.size() < 80) r.add(new String[] { cual + "|" + x.id, x.nombre, entra ? "En Entrada" : "Junto al vídeo" });
+                for (Archivo x : recorrer(a, entra ? null : "primary:" + ruta.substring(RAIZ.length(), ruta.lastIndexOf('/')), "", entra ? 4 : 1))
+                    if (Nombres.esSubtitulo(x.nombre) && !"copias".equals(Nombres.dentro(x.ruta)) && !(RAIZ + x.id.replaceFirst("^primary:", "")).equals(puesto) && r.size() < 80) r.add(new String[] { cual + "|" + x.id, x.nombre, "En " + (x.ruta.contains("/") ? x.ruta.substring(0, x.ruta.lastIndexOf('/')) : entra ? camino(ENTRADA) : "la carpeta del vídeo") });
             } catch (IOException e) { continue; } catch (RuntimeException e) { continue; }
         }
         Collections.sort(r, new Comparator<String[]>() { @Override public int compare(String[] a, String[] b) { return peso(b[1]) - peso(a[1]); } int peso(String n) { return Nombres.encaja(ruta, n, false, false) * 10 + Nombres.parecido(ruta, n); } });
         return r;
     }
 
-    /** Uno de los de cerca(). El de Entrada se quita de allí una vez puesto. Null si ha ido bien. */
+    /** Uno de los de cerca(). El original se queda donde está. Null si ha ido bien. */
     String usar(String ruta, String cual) {
         int i = cual.indexOf('|');
         Uri a = carpeta(cual.substring(0, i));
@@ -306,7 +353,6 @@ final class Fuentes {
         try {
             Uri u = DocumentsContract.buildDocumentUriUsingTree(a, cual.substring(i + 1));
             String e = ponerSubtitulo(ruta, u);
-            if (e == null && cual.startsWith(ENTRADA)) try { DocumentsContract.deleteDocument(cr, u); } catch (Exception x) { /* se queda una copia en Entrada */ }
             return e;
         } catch (RuntimeException e) { return "No puedo leer ese archivo"; }
     }
@@ -317,12 +363,8 @@ final class Fuentes {
         return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + (c.length() > 0 ? c : "Download"));
     }
 
-    /** Dónde van los libros y dónde el manga. Si solo has elegido una de las dos carpetas, vale para todo. */
-    String destino(String k) {
-        if (carpeta(k) != null || !k.equals(MANGA) && !k.equals(LIBRO)) return k;
-        String otra = k.equals(MANGA) ? LIBRO : MANGA;
-        return carpeta(otra) != null ? otra : k;
-    }
+    /** La carpeta de cada categoría, dentro de la de Hop. */
+    static String dentroDe(String k) { return k.equals("serie") ? "Series" : k.equals("anime") ? "Anime" : k.equals("peli") ? "Pelis" : "Libros"; }
 
     /** Mueve cada archivo a su carpeta. No copia ni sustituye: si allí ya hay uno igual, se queda donde estaba. Devuelve qué ha pasado. */
     synchronized String mover(List<Llegado> l) {
@@ -330,11 +372,11 @@ final class Fuentes {
         int bien = 0, mal = 0;
         java.util.Set<String> tocadas = new java.util.LinkedHashSet<String>();
         for (Llegado x : l) {
-            Uri a = carpeta(destino(x.d.k));
+            Uri a = de;
             try {
                 if (a == null) throw new IOException("sin carpeta");
                 Uri dir = DocumentsContract.buildDocumentUriUsingTree(a, DocumentsContract.getTreeDocumentId(a));
-                for (String p : x.d.carpeta.split("/")) if (p.length() > 0) dir = hija(a, dir, p);
+                for (String p : (dentroDe(x.d.k) + "/" + x.d.carpeta).split("/")) if (p.length() > 0) dir = hija(a, dir, p);
                 llevar(de, x.a, dir);
                 tocadas.add(x.a.padre);
                 bien++;
@@ -378,17 +420,16 @@ final class Fuentes {
 
     // ---- Copias de seguridad
 
-    private boolean copiar(Uri arbol) throws IOException, JSONException {
+    private boolean copiar(Uri arbol, Uri padre) throws IOException, JSONException {
         byte[] texto = datos.exportar().getBytes("UTF-8");
         String nombre = "hop-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.ROOT).format(new Date()) + ".json";
-        Uri padre = DocumentsContract.buildDocumentUriUsingTree(arbol, DocumentsContract.getTreeDocumentId(arbol));
         Uri nuevo = DocumentsContract.createDocument(cr, padre, "application/json", nombre);
         OutputStream o = nuevo == null ? null : cr.openOutputStream(nuevo);
         if (o == null) throw new IOException("no se puede escribir en la carpeta");
         try { o.write(texto); } finally { o.close(); }
         // Las antiguas solo se borran cuando la nueva ya está escrita, y solo las de esta app
         List<Archivo> l = new ArrayList<Archivo>();
-        for (Archivo a : hijos(arbol, null)) if (a.nombre.matches("hop-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.json")) l.add(a);
+        for (Archivo a : hijos(arbol, DocumentsContract.getDocumentId(padre))) if (a.nombre.matches("hop-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.json")) l.add(a);
         Collections.sort(l, new Comparator<Archivo>() {
             @Override public int compare(Archivo a, Archivo b) { return b.nombre.compareTo(a.nombre); }
         });
@@ -398,13 +439,14 @@ final class Fuentes {
 
     /** "Me falta.txt", junto a las copias, para abrirlo desde el PC con el cable. Solo se reescribe si cambia. */
     synchronized void lista(String texto) {
-        Uri arbol = carpeta(COPIAS);
-        String huella = arbol + texto.substring(texto.indexOf(')')); // la fecha no cuenta como cambio
-        if (arbol == null || String.valueOf(huella.hashCode()).equals(ajustes.getString("lista_huella", ""))) return;
+        Uri[] c;
+        try { c = copias(); } catch (IOException e) { return; } catch (RuntimeException e) { return; }
+        String huella = (c == null ? "" : c[1]) + texto.substring(texto.indexOf(')')); // la fecha no cuenta como cambio
+        if (c == null || String.valueOf(huella.hashCode()).equals(ajustes.getString("lista_huella", ""))) return;
         try {
             Uri u = null;
-            for (Archivo a : hijos(arbol, null)) if (a.nombre.equals("Me falta.txt")) u = DocumentsContract.buildDocumentUriUsingTree(arbol, a.id);
-            if (u == null) u = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(arbol, DocumentsContract.getTreeDocumentId(arbol)), "text/plain", "Me falta.txt");
+            for (Archivo a : hijos(c[0], DocumentsContract.getDocumentId(c[1]))) if (a.nombre.equals("Me falta.txt")) u = DocumentsContract.buildDocumentUriUsingTree(c[0], a.id);
+            if (u == null) u = DocumentsContract.createDocument(cr, c[1], "text/plain", "Me falta.txt");
             OutputStream o = u == null ? null : cr.openOutputStream(u, "wt");
             if (o == null) return;
             try { o.write(("\ufeff" + texto).getBytes("UTF-8")); } finally { o.close(); }
