@@ -68,16 +68,19 @@ final class Lecturas {
         List<Lec> r = new ArrayList<Lec>();
         JSONObject nuevo = new JSONObject();
         int mal = 0;
+        java.util.Set<String> vistos = new java.util.HashSet<String>(); // una carpeta puede estar dentro de la otra
+        Map<String, Lec> por = new LinkedHashMap<String, Lec>();
         for (String cual : new String[] { Fuentes.MANGA, Fuentes.LIBRO }) {
             Uri arbol = fuentes.carpeta(cual);
             if (arbol == null) continue;
             try {
                 List<Fuentes.Archivo> todos = fuentes.recorrer(arbol, null, "", 3);
-                Map<String, Lec> por = new LinkedHashMap<String, Lec>();
                 for (Fuentes.Archivo a : todos) {
-                    boolean manga = cual.equals(Fuentes.MANGA);
-                    if (a.nombre.toLowerCase(java.util.Locale.ROOT).endsWith(manga ? ".cbr" : ".pdf")) mal++;
-                    if (manga ? !Comic.es(a.nombre) : !a.nombre.toLowerCase(java.util.Locale.ROOT).endsWith(".epub")) continue;
+                    // En cualquiera de las dos carpetas puede haber de todo
+                    boolean manga = Comic.es(a.nombre);
+                    if (!vistos.add(a.id)) continue;
+                    if (Nombres.ajeno(a.nombre)) mal++;
+                    if (!manga && !a.nombre.toLowerCase(java.util.Locale.ROOT).endsWith(".epub")) continue;
                     JSONObject x = indice.optJSONObject(a.id);
                     if (x == null || !x.optString("h").equals(Fuentes.huella(a))) x = abrir(arbol, a, manga);
                     nuevo.put(a.id, x);
@@ -101,11 +104,11 @@ final class Lecturas {
                         if (!por.containsKey(l.grupo)) por.put(l.grupo, l);
                     }
                 }
-                r.addAll(por.values());
             } catch (IOException e) { mal++; }
             catch (JSONException e) { throw new IllegalStateException(e); }
             catch (RuntimeException e) { mal++; } // la carpeta ya no está
         }
+        r.addAll(por.values());
         fallos = mal;
         if (!nuevo.toString().equals(indice.toString())) {
             indice = nuevo;

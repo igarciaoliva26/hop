@@ -29,9 +29,9 @@ import java.util.Map;
 /** Como la pestaña Hoy: lo último en grande, las demás categorías debajo y lo que llevas hoy. */
 public final class Widget extends AppWidgetProvider {
     private static final String OTRA = "es.ivan.hop.OTRA";
-    static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Manga y cómic", "Libros" };
-    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFA6E5CB, 0xFFC9B8F5 };
-    private static final int[] TARJETAS = { R.drawable.c_serie, R.drawable.c_anime, R.drawable.c_peli, R.drawable.c_manga, R.drawable.c_libro }, PALOS = { R.drawable.palo_serie, R.drawable.palo_anime, R.drawable.palo_peli, R.drawable.palo_manga, R.drawable.palo_libro };
+    static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Lectura" };
+    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFC9B8F5 };
+    private static final int[] TARJETAS = { R.drawable.c_serie, R.drawable.c_anime, R.drawable.c_peli, R.drawable.c_libro }, PALOS = { R.drawable.palo_serie, R.drawable.palo_anime, R.drawable.palo_peli, R.drawable.palo_libro };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { aparte(c, true, null); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { aparte(c, false, null); }
@@ -96,11 +96,11 @@ public final class Widget extends AppWidgetProvider {
         for (Huecos.Hueco q : Huecos.elegir(x.obras, x.leyendo, vueltas, fuera(c, x))) {
             Hueco h = new Hueco();
             h.propuesta = q.propuesta; h.otra = q.otra;
-            h.color = q.leo != null ? libro(q.leo) ? 4 : 3 : "libro".equals(q.tipo) ? 4 : q.cual;
+            h.color = q.cual;
             String k = Huecos.CATEGORIAS[q.cual];
             if (q.titulo != null) { h.titulo = q.titulo; h.cat = "Para descargar"; h.uno = q.de == null ? "Lo tienes apuntado" : "Si te gustó " + q.de; }
             else {
-                h.cat = q.propuesta ? "Te propongo" : q.leo != null ? "Para leer" : NOMBRES[q.cual];
+                h.cat = q.propuesta ? "Te propongo" : q.leo != null ? "Lectura" : NOMBRES[q.cual];
                 if (q.otra) h.pide = PendingIntent.getBroadcast(c, 0, new Intent(c, Widget.class).setAction(OTRA).setData(Uri.parse("hop:otra/" + k)).putExtra("cual", k), PendingIntent.FLAG_IMMUTABLE);
                 if (q.obra != null) poner(c, h, q.obra); else poner(c, h, q.leo);
             }
@@ -234,19 +234,19 @@ public final class Widget extends AppWidgetProvider {
         k.set(Calendar.HOUR_OF_DAY, 0); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
         long hoy = k.getTimeInMillis(), total = 0, semana = 0;
         k.add(Calendar.DAY_OF_YEAR, -6);
-        long[] por = new long[5];
+        long[] por = new long[4];
         for (Datos.Rato r : ratos) {
             if (r.inicio < k.getTimeInMillis()) continue;
             semana += r.duro;
             if (r.inicio < hoy) continue;
             total += r.duro;
-            for (int i = 0; i < 5; i++) if (r.categoria.equals(i < 4 ? CATEGORIAS[i] : "libro")) por[i] += r.duro;
+            for (int i = 0; i < 4; i++) if (r.categoria.equals(CATEGORIAS[i]) || i == 3 && r.categoria.equals("libro")) por[i] += r.duro;
         }
         v.setTextViewText(R.id.horas, (total == 0 ? "0 min" : Textos.tiempo(total)) + " hoy");
         v.setTextViewText(R.id.semana, semana == 0 ? "" : Textos.tiempo(semana) + " en 7 días");
         v.setImageViewBitmap(R.id.reparto, Imagenes.reparto(por, COLORES));
         SpannableStringBuilder s = new SpannableStringBuilder();
-        for (int i = 0; i < 5; i++) if (por[i] > 0) {
+        for (int i = 0; i < 4; i++) if (por[i] > 0) {
             int de = s.length();
             s.append(de > 0 ? "    " : "").append(NOMBRES[i].split(" ")[0]).append(" ").append(Textos.tiempo(por[i]).replaceFirst(" min$", ""));
             s.setSpan(new ForegroundColorSpan(COLORES[i]), de, s.length(), 0);

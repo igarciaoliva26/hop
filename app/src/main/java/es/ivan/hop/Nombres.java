@@ -128,6 +128,18 @@ final class Nombres {
         return solo ? 1 : 0;
     }
 
+    /** Para proponer, no para decidir: palabras del título que salen en el subtítulo, y el año. Sirve cuando uno está en español y el otro en inglés. */
+    static int parecido(String video, String sub) {
+        Ficha f = leer(video);
+        String n = " " + normal(sub.replaceFirst("\\.[^.]+$", "")) + " ";
+        int p = f.anio > 0 && n.contains(" " + f.anio + " ") ? 2 : 0;
+        for (String x : normal(f.titulo).split(" ")) if (x.length() > 2 && !x.matches("the|and|los|las|del|una|por|con|que") && n.contains(" " + x + " ")) p++;
+        return p;
+    }
+
+    /** Los que Hop no sabe abrir, para decirlo en vez de callar. */
+    static boolean ajeno(String n) { return n.toLowerCase(Locale.ROOT).matches(".*\\.(pdf|cbr|rar|cb7|7z|mobi|azw|azw3|kfx|djvu|docx?|sub|idx|sup|cbt)"); }
+
     /** Para poner antes los que están en español. */
     static boolean espanol(String n) { return (" " + normal(n) + " ").matches(".* (es|esp|spa|spanish|espanol|castellano|latino|es es|es la) .*"); }
 

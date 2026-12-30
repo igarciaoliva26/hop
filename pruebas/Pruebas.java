@@ -238,6 +238,11 @@ nuevas();
         igual("0 0 3 1 1 2 3 3 3", Motor.cierre(true, 26 * 60000L, h, 26 * 60000L, 0, h) + " " + Motor.cierre(true, 0, h, 5000, 0, h) + " " + Motor.cierre(true, 0, 0, 3000, 0, h)
                 + " " + Motor.cierre(true, 0, 0, h, 0, h) + " " + Motor.cierre(true, 0, 0, 19 * 60000L, 26 * 60000L, h) + " " + Motor.cierre(true, 0, 0, h / 2, 0, h)
                 + " " + Motor.cierre(false, 0, 0, h, 0, h) + " " + Motor.cierre(true, -1, -1, h, 0, h) + " " + Motor.cierre(true, 0, 0, h, 0, 0), "a medias, al principio, no abre, final, final desde la mitad, muy rápido, error, sin respuesta, sin duración");
+        // ---- 1.5: de quién es cada subtítulo suelto
+        List<String[]> pel = new ArrayList<String[]>(); pel.add(new String[] { "a", "", "/x/El padrino (1972).mkv" }); pel.add(new String[] { "b", "", "/x/Interstellar.2014.1080p.mkv" });
+        igual("[a, b]", Arrays.toString(Orden.emparejar(Arrays.asList("The.Godfather.1972.BluRay.srt", "subtitulos_final.srt"), pel)), "uno por el año y el otro porque es el que queda");
+        igual("[b, a]", Arrays.toString(Orden.emparejar(Arrays.asList("interstellar-spa.srt", "The Godfather.srt"), pel)), "por el título"); igual("[null, null]", Arrays.toString(Orden.emparejar(Arrays.asList("uno.srt", "dos.srt"), pel)), "si no se sabe, no se inventa"); igual("[null]", Arrays.toString(Orden.emparejar(Arrays.asList("2_Spanish.srt"), pel)), "uno para dos pelis");
+        igual("true false true", Nombres.ajeno("Libro.PDF") + " " + Nombres.ajeno("Libro.epub") + " " + Nombres.ajeno("Tomo 1.cbr"), "lo que no sabe abrir");
         // ---- 1.4: con qué se llena el widget
         igual("s:Dark l:Olmos s:Fargo", llenar("sD9 sF5 lO7 mV3"), "manga y libros, un solo sitio: lo último"); igual("p:Heat", llenar("pH5"), "solo una peli a medias"); igual("p:Heat*", llenar("pH0"), "solo una peli sin empezar");
         igual("s:Dark* p:Heat* a:Frieren* l:Vagabond*", llenar("sD0 pH0 aR0 mV0"), "nada a medias: una propuesta por categoría"); igual("p:Heat s:Dark* s:Fargo*", llenar("pH5 sD0 sF0"), "una peli a medias y el resto propuestas");

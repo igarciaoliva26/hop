@@ -211,7 +211,7 @@ final class Fuentes {
     static final class Llegado { Archivo a; Orden.Destino d; final List<Archivo> subs = new ArrayList<Archivo>(); }
 
     /** Lo que hay en la carpeta de entrada y a dónde iría. obliga: por documento, la categoría que has elegido tú. */
-    List<Llegado> entrada(java.util.Map<String, String> tuyos, java.util.Map<String, String> obliga) {
+    List<Llegado> entrada(java.util.Map<String, String> tuyos, java.util.Map<String, String> obliga, List<Ficha> videos, List<Suelto> sueltos, List<Archivo> ajenos) {
         List<Llegado> r = new ArrayList<Llegado>();
         Uri arbol = carpeta(ENTRADA);
         if (arbol == null) return r;
@@ -234,11 +234,94 @@ final class Fuentes {
                     int p = Nombres.encaja("/" + l.a.ruta, s.nombre, juntos == 1 && dir.length() > 0, dir.length() > 0);
                     if (p > puntos) { puntos = p; mejor = l; }
                 }
-                if (mejor != null) mejor.subs.add(s);
+                if (mejor != null) mejor.subs.add(s); else if (sueltos != null) { Suelto x = new Suelto(); x.a = s; sueltos.add(x); }
             }
+            if (sueltos != null && !sueltos.isEmpty()) proponer(sueltos, r, videos);
+            if (ajenos != null) for (Archivo a : todos) if (Nombres.ajeno(a.nombre)) ajenos.add(a);
         } catch (IOException e) { fallo(ENTRADA, e); }
         catch (RuntimeException e) { fallo(ENTRADA, e); }
         return r;
+    }
+
+    /** Un subtítulo que no se sabe de qué vídeo es. para: el que se propone, "e" + documento si está en Entrada o "v" + id si ya está en su sitio; vacío si no se sabe. */
+    static final class Suelto { Archivo a; String para = ""; final List<String[]> opciones = new ArrayList<String[]>(); }
+
+    private void proponer(List<Suelto> l, List<Llegado> nuevos, List<Ficha> videos) {
+        List<String[]> pelis = new ArrayList<String[]>(); // {para, nombre, ruta} de las que no tienen subtítulos
+        for (Llegado x : nuevos) if (Nombres.esVideo(x.a.nombre) && x.subs.isEmpty()) pelis.add(new String[] { "e" + x.a.id, x.d.titulo + (x.d.k.equals(Ficha.PELI) ? "" : ", " + x.d.etiqueta), "/" + x.a.ruta });
+        for (Ficha f : videos) if (f.archivo >= 0 && !f.episodio() && alcanza(f.ruta) && subtitulo(f.ruta) == null) pelis.add(new String[] { "v" + f.archivo, f.titulo, f.ruta });
+        for (Suelto s : l) {
+            for (Ficha f : videos) if (f.archivo >= 0 && f.episodio() && alcanza(f.ruta) && Nombres.encaja(f.ruta, s.a.nombre, false, false) >= 3 && s.opciones.size() < 5) s.opciones.add(new String[] { "v" + f.archivo, f.titulo + ", " + f.etiqueta() });
+            if (!s.opciones.isEmpty()) s.para = s.opciones.get(0)[0];
+            for (String[] p : pelis) if (s.opciones.size() < 60) s.opciones.add(new String[] { p[0], p[1] });
+        }
+        List<String> sin = new ArrayList<String>();
+        for (Suelto s : l) sin.add(s.para.length() == 0 ? s.a.nombre : null);
+        String[] d = Orden.emparejar(sin, pelis);
+        for (int i = 0; i < d.length; i++) if (d[i] != null) l.get(i).para = d[i];
+    }
+
+    /** De la entrada a la carpeta de un vídeo que ya está en su sitio, con su nombre delante. Falso si no ha podido. */
+    boolean llevarSub(Archivo s, String ruta) {
+        Uri de = carpeta(ENTRADA);
+        for (String cual : VIDEO) {
+            String base = ruta(ctx, cual);
+            Uri a = carpeta(cual);
+            if (base == null || a == null || !ruta.startsWith(base)) continue;
+            try {
+                if (Nombres.encaja(ruta, s.nombre, false, false) < 4) {
+                    Uri u = DocumentsContract.renameDocument(cr, DocumentsContract.buildDocumentUriUsingTree(de, s.id), ruta.substring(ruta.lastIndexOf('/') + 1).replaceFirst("\\.[^.]+$", "") + "." + s.nombre);
+                    if (u != null) s.id = DocumentsContract.getDocumentId(u);
+                }
+                llevar(de, s, DocumentsContract.buildDocumentUriUsingTree(a, "primary:" + ruta.substring(RAIZ.length(), ruta.lastIndexOf('/'))));
+                return true;
+            } catch (IOException e) { return false; } catch (RuntimeException e) { return false; }
+        }
+        return false;
+    }
+
+    /** Subtítulos del móvil que se le pueden poner a este vídeo: los de Entrada y los que haya junto a él, delante los que más se parecen. {documento, nombre, dónde}. */
+    List<String[]> cerca(final String ruta) {
+        List<String[]> r = new ArrayList<String[]>();
+        String puesto = subtitulo(ruta);
+        List<String> uno = new ArrayList<String>(java.util.Arrays.asList(VIDEO)); uno.add(ENTRADA);
+        for (String cual : uno) {
+            Uri a = carpeta(cual);
+            boolean entra = cual.equals(ENTRADA);
+            if (a == null || !entra && (ruta(ctx, cual) == null || !ruta.startsWith(ruta(ctx, cual)))) continue;
+            try {
+                for (Archivo x : recorrer(a, entra ? null : "primary:" + ruta.substring(RAIZ.length(), ruta.lastIndexOf('/')), "", entra ? 3 : 1))
+                    if (Nombres.esSubtitulo(x.nombre) && !(RAIZ + x.id.replaceFirst("^primary:", "")).equals(puesto) && r.size() < 80) r.add(new String[] { cual + "|" + x.id, x.nombre, entra ? "En Entrada" : "Junto al vídeo" });
+            } catch (IOException e) { continue; } catch (RuntimeException e) { continue; }
+        }
+        Collections.sort(r, new Comparator<String[]>() { @Override public int compare(String[] a, String[] b) { return peso(b[1]) - peso(a[1]); } int peso(String n) { return Nombres.encaja(ruta, n, false, false) * 10 + Nombres.parecido(ruta, n); } });
+        return r;
+    }
+
+    /** Uno de los de cerca(). El de Entrada se quita de allí una vez puesto. Null si ha ido bien. */
+    String usar(String ruta, String cual) {
+        int i = cual.indexOf('|');
+        Uri a = carpeta(cual.substring(0, i));
+        if (a == null) return "Vuelve a elegir la carpeta en Ajustes";
+        try {
+            Uri u = DocumentsContract.buildDocumentUriUsingTree(a, cual.substring(i + 1));
+            String e = ponerSubtitulo(ruta, u);
+            if (e == null && cual.startsWith(ENTRADA)) try { DocumentsContract.deleteDocument(cr, u); } catch (Exception x) { /* se queda una copia en Entrada */ }
+            return e;
+        } catch (RuntimeException e) { return "No puedo leer ese archivo"; }
+    }
+
+    /** Dónde abrir el selector de Android, que si no empieza en Recientes y ahí no salen los subtítulos. */
+    Uri desde() {
+        String c = camino(ENTRADA);
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + (c.length() > 0 ? c : "Download"));
+    }
+
+    /** Dónde van los libros y dónde el manga. Si solo has elegido una de las dos carpetas, vale para todo. */
+    String destino(String k) {
+        if (carpeta(k) != null || !k.equals(MANGA) && !k.equals(LIBRO)) return k;
+        String otra = k.equals(MANGA) ? LIBRO : MANGA;
+        return carpeta(otra) != null ? otra : k;
     }
 
     /** Mueve cada archivo a su carpeta. No copia ni sustituye: si allí ya hay uno igual, se queda donde estaba. Devuelve qué ha pasado. */
@@ -247,7 +330,7 @@ final class Fuentes {
         int bien = 0, mal = 0;
         java.util.Set<String> tocadas = new java.util.LinkedHashSet<String>();
         for (Llegado x : l) {
-            Uri a = carpeta(x.d.k);
+            Uri a = carpeta(destino(x.d.k));
             try {
                 if (a == null) throw new IOException("sin carpeta");
                 Uri dir = DocumentsContract.buildDocumentUriUsingTree(a, DocumentsContract.getTreeDocumentId(a));

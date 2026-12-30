@@ -6,7 +6,7 @@
 <meta id="vp" name="viewport" content="width=393, user-scalable=no">
 <title>Hop</title>
 <style>
-:root{--n:#101216;--c:#1B1E25;--g:#23262F;--r:#2B2F39;--b:#F2F3EE;--s:#B9BDC7;--t:#A9AEB9;--serie:#F6E36F;--anime:#FFB3A8;--peli:#8FC7F5;--manga:#A6E5CB;--libro:#C9B8F5;--av:#FF9270;--at:0px;--ab:0px;--ga:16px;--co:'sans-serif-condensed','Roboto Condensed',sans-serif}
+:root{--n:#101216;--c:#1B1E25;--g:#23262F;--r:#2B2F39;--b:#F2F3EE;--s:#B9BDC7;--t:#A9AEB9;--serie:#F6E36F;--anime:#FFB3A8;--peli:#8FC7F5;--manga:#C9B8F5;--libro:#C9B8F5;--av:#FF9270;--at:0px;--ab:0px;--ga:16px;--co:'sans-serif-condensed','Roboto Condensed',sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--n);color:var(--b);font:400 15px/21px Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 body{display:flex;flex-direction:column}
@@ -179,8 +179,9 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 let S = null, pila = [{ p: 'hoy' }], A = [], pendiente = false, reveladas = {};
 const $ = (i) => document.getElementById(i);
 const COL = { serie: 'var(--serie)', anime: 'var(--anime)', peli: 'var(--peli)', manga: 'var(--manga)', libro: 'var(--libro)' };
-const NOM = { serie: 'Series', anime: 'Anime', peli: 'Pelis', manga: 'Manga y cómic', libro: 'Libros' };
-const CATS = ['serie', 'anime', 'peli', 'manga', 'libro'];
+const NOM = { serie: 'Series', anime: 'Anime', peli: 'Pelis', manga: 'Lectura', libro: 'Lectura' };
+const CATS = ['serie', 'anime', 'peli', 'libro']; // libro es toda la lectura
+const fam = (k) => k === 'manga' ? 'libro' : k;
 const DS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -194,6 +195,7 @@ const dia0 = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.ge
 const mas = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
 const corta = (t) => { const d = new Date(t); return d.getDate() + ' ' + MS[d.getMonth()].slice(0, 3); };
 const hora = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const llegados = () => S.entrada.length + (S.sueltos || []).length;
 const R = (r) => ({ id: r[0], k: r[1], t: r[2], d: r[3], i: r[4], m: r[5], o: r[6] });
 const ico = (p, t = 24) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none"><path d="${p}"/></svg>`;
 const PLAY = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
@@ -293,7 +295,7 @@ const manga = (o) => o.k === 'libro' ? ir('libro', { g: o.g }) : ir('tomos', { g
 const uds = (o) => o.k === 'libro' ? tiempo(o.quedaMs) : o.uni ? pl(o.quedan, o.uni, o.uni + 's') : pl(o.quedan, 'capítulo', 'capítulos');
 const faltan = () => activas().filter((o) => o.falta && (o.ult > 0 || o.falta.dias >= 0)).sort((a, b) => (a.falta.dias < 0 ? 9999 : a.falta.dias) - (b.falta.dias < 0 ? 9999 : b.falta.dias) || b.ult - a.ult);
 const sobran = () => { const r = {}; for (const o of S.obras) for (const c of o.caps) if (c[0] >= 0 && c[5] && c[7] > 0) { const k = o.g + '|' + c[1], x = r[k] = r[k] || { o, t: c[1], ids: [], n: [], by: 0, ult: 0 }; x.ids.push(c[0]); x.n.push(c[2]); x.by += c[7]; x.ult = Math.max(x.ult, c[6]); } return Object.values(r).sort((a, b) => b.by - a.by); };
-const porCat = (l) => { const r = {}; for (const x of l) r[x.k] = (r[x.k] || 0) + x.m; return r; };
+const porCat = (l) => { const r = {}; for (const x of l) r[fam(x.k)] = (r[fam(x.k)] || 0) + x.m; return r; };
 const entre = (a, b) => S.ratos.filter((r) => r.i >= a && r.i < b);
 function portada(o, alto) {
   const c = o.caps && (o.caps.find((x) => x[0] >= 0)), src = o.img || (c ? 'mini/' + c[0] : '');
@@ -321,7 +323,7 @@ hoy(v) {
   }
   const mover = (n) => pon({ mes: new Date(mes.getFullYear(), mes.getMonth() + n, 1).getTime() });
   return `<div class="tit"><h1 class="cre">Hoy</h1><div class="gris fecha">${DS[h.getDay()]} ${h.getDate()} de ${MS[h.getMonth()]}</div></div>${sinPermiso()}`
-    + (S.entrada.length ? `<button class="fila" style="min-height:58px;padding:8px 8px 8px 18px;border-radius:20px;background:var(--b);color:var(--n)" ${al(() => ir('ordenar'))}><span class="cre" style="font-weight:700">${pl(S.entrada.length, 'archivo nuevo', 'archivos nuevos')}</span><span class="pas" style="background:var(--n);color:var(--b);line-height:44px">Ordenar</span></button>` : '')
+    + (llegados() || (S.ajenos || []).length ? `<button class="fila" style="min-height:58px;padding:8px 8px 8px 18px;border-radius:20px;background:var(--b);color:var(--n)" ${al(() => ir('ordenar'))}><span class="cre" style="font-weight:700">${llegados() ? pl(llegados(), 'archivo nuevo', 'archivos nuevos') : pl(S.ajenos.length, 'archivo que no sé abrir', 'archivos que no sé abrir')}</span><span class="pas" style="background:var(--n);color:var(--b);line-height:44px">${llegados() ? 'Ordenar' : 'Ver'}</span></button>` : '')
     + (dos ? `<div class="dos">${uv.ult >= ul.ult ? med(uv, 'Sigue viendo') + med(ul, 'Sigue leyendo') : med(ul, 'Sigue leyendo') + med(uv, 'Sigue viendo')}</div>`
       : u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => lee(u) ? manga(u) : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'libro' ? u.vistos + ' %, quedan ' + tiempo(u.quedaMs) : lee(u) ? u.d : linea(u))}</span></button><button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
       : S.obras.length || S.lecturas.length ? `<div class="caja"><h2>Aún no has empezado nada</h2><p class="gris" style="margin:4px 0 12px">Elige algo en Biblioteca y aquí saldrá por dónde vas.</p><button class="gran osc" ${al(() => pest('biblioteca'))}>Ir a Biblioteca</button></div>`
@@ -339,7 +341,7 @@ biblioteca(v) {
   if (v.q) { const g = JSON.parse(P.buscar(v.q)); todo = g.map((x) => todo.find((o) => o.g === x)).filter(Boolean); }
   else todo.sort((a, b) => b.ult - a.ult || a.t.localeCompare(b.t, 'es'));
   const sub = (o) => o.k === 'libro' ? (o.quedan ? o.vistos ? o.vistos + ' % · ' + tiempo(o.quedaMs, 1) : 'Sin empezar' : 'Leído') : o.k === 'manga' ? (o.quedan ? o.vistos + ' de ' + o.total + ' leídos' : 'Al día') : o.falta && (o.sig === undefined || o.hueco) ? 'Falta el ' + o.falta.c : o.k === 'peli' ? (o.vistos ? 'Vista' : medias(o) ? 'Quedan ' + tiempo(queda(o), 1) : cap(o) && cap(o)[3] ? tiempo(cap(o)[3]) : 'Sin ver') : o.vistos ? o.vistos + ' de ' + (o.vistos + o.quedan) + ' vistos' : o.ult ? 'Empezada' : 'Sin empezar';
-  const grupo = (k) => { const l = todo.filter((o) => o.k === k); if (!l.length || cat && cat !== k) return '';
+  const grupo = (k) => { const l = todo.filter((o) => fam(o.k) === k); if (!l.length || cat && cat !== k) return '';
     return `<section style="padding:12px 14px 14px;border-radius:24px;background:${COL[k]};color:var(--n)"><div class="entre" style="height:48px;margin-bottom:4px"><div class="co" style="font-size:25px">${NOM[k]}</div><button class="pas" style="background:#fff;font-weight:700;padding:0 18px" ${al(() => pon({ cat: cat ? null : k }))}>${cat ? 'Volver' : 'Ver todo'}</button></div><div class="tres">${(cat || v.q ? l : l.slice(0, 3)).map((o) => `<button style="min-width:0" ${al(() => lee(o) ? manga(o) : ir('ficha', { g: o.g }))}>${portada(o)}<span class="una" style="display:block;margin-top:6px;font-size:14px;line-height:18px;font-weight:500">${esc(o.t)}</span><span class="una" style="display:block;font-size:12px;line-height:16px">${sub(o)}</span></button>`).join('')}</div></section>`; };
   const g = CATS.map(grupo).join('');
   return `<div class="tit"><h1>Biblioteca</h1></div>${sinPermiso()}<div class="dos">${[['Me falta', nf, 'falta'], ['Liberar', ns, 'liberar']].map(([t, b, p]) => `<button class="entre" style="height:52px;padding:0 16px;border-radius:18px;background:var(--g);font-weight:500" ${al(() => ir(p))}>${t}<span class="co" style="font-size:20px">${b ? gb(b) : '0'}</span></button>`).join('')}</div>`
@@ -376,7 +378,7 @@ ajustes() {
   const des = (k, t, d, valor, ops) => f(t, d, (b) => desplegar(b, t, ops, (x) => { P.ajuste(k, x); a[k] = +x; pinta(true); }), null, `<span class="valor">${esc(valor)}${ico('M5 9l7 7 7-7', 18)}</span>`, 'aria-haspopup="listbox"');
   const n = (k) => S.obras.filter((o) => o.k === k).reduce((x, o) => x + o.caps.filter((c) => c[0] >= 0).length, 0), ab = S.obras.filter((o) => o.ab);
   return `<div class="tit"><h1>Ajustes</h1></div>${sinPermiso()}`
-    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), ...[['manga', 3, 'título', 'títulos'], ['libro', 5, 'libro', 'libros']].map(([k, i, u, m]) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(S.lecturas.filter((o) => o.k === k).length, u, m), () => P.carpeta(i), COL[k])), f('Entrada', a.entrada || 'Una sola carpeta para todo lo que pases por cable. Hop lo reparte', () => P.carpeta(6), 'var(--b)')])
+    + g('Carpetas', [...['serie', 'anime', 'peli'].map((k, i) => f(NOM[k], (a[k] || 'Sin elegir') + ' · ' + pl(n(k), k === 'peli' ? 'archivo' : 'capítulo', k === 'peli' ? 'archivos' : 'capítulos'), () => P.carpeta(i), COL[k])), ...[['manga', 3, 'título', 'títulos', 'Manga y cómic'], ['libro', 5, 'libro', 'libros', 'Libros']].map(([k, i, u, m, t]) => f(t, (a[k] || 'Sin elegir') + ' · ' + pl(S.lecturas.filter((o) => o.k === k).length, u, m), () => P.carpeta(i), COL[k])), f('Entrada', a.entrada || 'Una sola carpeta para todo lo que pases por cable. Hop lo reparte', () => P.carpeta(6), 'var(--b)')])
     + (a.fallos ? `<p class="gris peq" style="margin:-8px 4px 0">${pl(a.fallos, 'archivo no se puede', 'archivos no se pueden')} leer. Manga: .cbz o .zip. Libros: .epub sin protección.</p>` : '')
     + g('Reproducción', [des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', '', x === a.umbral]))])
     + g('Subtítulos en español', [f('Descargarlos solos', !a.subsAuto ? 'Apagado. Se pueden buscar a mano' : (a.subsEstado || 'Con wifi, los de todo lo que no has visto') + (a.subs ? '' : '. Sin clave, solo anime'), () => P.ajuste('subs_auto', a.subsAuto ? '0' : '1'), null, sw(a.subsAuto)), f('Clave de SubDL', a.subs ? 'Puesta' : 'Gratuita, para series y pelis. Te digo cómo sacarla', () => ir('subs'))])
@@ -415,11 +417,13 @@ subs() {
 },
 
 ordenar(v) {
-  const no = v.no || {}, l = S.entrada, si = l.filter((x) => !no[x[0]] && x[6]), sin = [...new Set(l.filter((x) => !x[6]).map((x) => x[2]))];
-  return cab('Ordenar') + (l.length ? '<p class="gris" style="margin-top:-8px;font-size:14px">Toca la categoría si no es la buena. Nada se mueve hasta que lo confirmes.</p>' : '<p class="gris">No hay nada que ordenar.</p>')
-    + CATS.filter((k) => l.some((x) => x[2] === k)).map((k) => `<section><h2 style="margin:0 0 6px 4px;color:${COL[k]}">${NOM[k]}</h2><div class="lista">${l.filter((x) => x[2] === k).map((x) => { const on = !no[x[0]] && x[6]; return `<div class="fila" style="min-height:68px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--r)"><button class="fila cre" aria-pressed="${!!on}" ${al(() => { if (x[6]) pon({ no: { ...no, [x[0]]: !no[x[0]] } }); })}><span style="width:26px;height:26px;flex:none;border-radius:8px;background:${on ? 'var(--b)' : 'var(--r)'};color:${on ? 'var(--n)' : 'transparent'};display:flex;align-items:center;justify-content:center">${ico('M4 12.5l5.5 5.5L20 6.5', 18)}</span><span class="cre"><span class="una" style="display:block;font-weight:500">${esc(x[3])}</span><span class="gris peq una" style="display:block">${esc([x[4], x[7] ? pl(x[7], 'subtítulo', 'subtítulos') : '', gb(x[5])].filter(Boolean).join(' · '))}</span></span></button>${lee({ k }) ? '' : `<button aria-haspopup="listbox" aria-label="Cambiar categoría" ${al((b) => desplegar(b, 'Categoría', [['serie', 'Series', '', k === 'serie'], ['anime', 'Anime', '', k === 'anime'], ['peli', 'Pelis', '', k === 'peli']], (q) => { P.obligar(x[0], q); }))}><span class="valor">${ico('M5 9l7 7 7-7', 18)}</span></button>`}</div>`; }).join('')}</div></section>`).join('')
-    + (sin.length ? `<button class="caja" ${al(() => pest('ajustes'))}><h2>Falta elegir carpeta</h2><p class="gris" style="font-size:14px">${sin.map((k) => NOM[k]).join(', ')}. Toca para ir a Ajustes.</p></button>` : '')
-    + (l.length ? `<button class="gran" ${si.length ? '' : 'disabled style="opacity:.5"'} ${al(() => { if (si.length) { P.ordenar(JSON.stringify(si.map((x) => x[0]))); atras(); } })}>${si.length ? 'Ordenar ' + pl(si.length, 'archivo', 'archivos') : 'Elige qué ordenar'}</button>` : '');
+  const no = v.no || {}, l = S.entrada, si = l.filter((x) => !no[x[0]] && x[6]), sin = [...new Set(l.filter((x) => !x[6]).map((x) => x[2]))], su = S.sueltos || [], aj = S.ajenos || [], de = (x) => v.para && v.para[x[0]] !== undefined ? v.para[x[0]] : x[2], ss = su.filter((x) => de(x) && (de(x)[0] === 'v' || si.some((y) => 'e' + y[0] === de(x)))), tot = si.length + ss.length;
+  return cab('Ordenar') + (l.length || su.length ? '<p class="gris" style="margin-top:-8px;font-size:14px">Toca la categoría si no es la buena. Nada se mueve hasta que lo confirmes.</p>' : aj.length ? '' : '<p class="gris">No hay nada que ordenar.</p>')
+    + CATS.filter((k) => l.some((x) => fam(x[2]) === k)).map((k) => `<section><h2 style="margin:0 0 6px 4px;color:${COL[k]}">${NOM[k]}</h2><div class="lista">${l.filter((x) => fam(x[2]) === k).map((x) => { const on = !no[x[0]] && x[6]; return `<div class="fila" style="min-height:68px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--r)"><button class="fila cre" aria-pressed="${!!on}" ${al(() => { if (x[6]) pon({ no: { ...no, [x[0]]: !no[x[0]] } }); })}><span style="width:26px;height:26px;flex:none;border-radius:8px;background:${on ? 'var(--b)' : 'var(--r)'};color:${on ? 'var(--n)' : 'transparent'};display:flex;align-items:center;justify-content:center">${ico('M4 12.5l5.5 5.5L20 6.5', 18)}</span><span class="cre"><span class="una" style="display:block;font-weight:500">${esc(x[3])}</span><span class="gris peq una" style="display:block">${esc([x[4], x[7] ? pl(x[7], 'subtítulo', 'subtítulos') : '', gb(x[5])].filter(Boolean).join(' · '))}</span></span></button>${lee({ k }) ? '' : `<button aria-haspopup="listbox" aria-label="Cambiar categoría" ${al((b) => desplegar(b, 'Categoría', [['serie', 'Series', '', k === 'serie'], ['anime', 'Anime', '', k === 'anime'], ['peli', 'Pelis', '', k === 'peli']], (q) => { P.obligar(x[0], q); }))}><span class="valor">${ico('M5 9l7 7 7-7', 18)}</span></button>`}</div>`; }).join('')}</div></section>`).join('')
+    + (su.length ? `<section><h2 style="margin:0 0 2px 4px">Subtítulos sueltos</h2><p class="gris" style="margin:0 0 6px 4px;font-size:14px">Comprueba de qué vídeo es cada uno.</p><div class="lista">${su.map((x) => { const p = x[3].find((y) => y[0] === de(x)); return `<button class="fila" aria-haspopup="listbox" style="width:100%;min-height:68px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--r)" ${al((b) => desplegar(b, 'De qué vídeo es', [...x[3].map((y) => [y[0], y[1], y[0][0] === 'v' ? 'Ya en su carpeta' : '', y[0] === de(x)]), ['', 'Dejarlo en Entrada', '', !p]], (y) => pon({ para: { ...v.para, [x[0]]: y } })))}><span class="cre"><span class="una" style="display:block;font-weight:500;color:${p ? 'var(--b)' : 'var(--av)'}">${p ? 'Para ' + esc(p[1]) : 'No sé de qué vídeo es'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x[1])}</span></span><span class="valor">${ico('M5 9l7 7 7-7', 18)}</span></button>`; }).join('')}</div></section>` : '')
+    + (aj.length ? `<section class="caja"><h2>No sé abrir</h2>${aj.map((n) => `<p style="margin:8px 0 0;font-size:14px;line-height:20px"><span style="font-weight:500;overflow-wrap:anywhere">${esc(n)}</span><br><span class="gris">${ajeno(n)}</span></p>`).join('')}</section>` : '')
+    + (sin.length ? `<button class="caja" ${al(() => pest('ajustes'))}><h2>Falta elegir carpeta</h2><p class="gris" style="font-size:14px">${[...new Set(sin.map((k) => NOM[k]))].join(', ')}. Toca para ir a Ajustes.</p></button>` : '')
+    + (l.length || su.length ? `<button class="gran" ${tot ? '' : 'disabled style="opacity:.5"'} ${al(() => { if (tot) { P.ordenar(JSON.stringify(si.map((x) => x[0])), JSON.stringify(Object.fromEntries(ss.map((x) => [x[0], de(x)])))); atras(); } })}>${tot ? 'Ordenar ' + pl(tot, 'archivo', 'archivos') : 'Elige qué ordenar'}</button>` : '');
 },
 
 falta(v) {
@@ -456,7 +460,7 @@ ficha(v) {
     + (cs && o.k !== 'peli' ? `<button class="gran osc" style="margin-top:-6px" ${al(() => P.marcar(o.g, cs[1], cs[2], true))}>Marcar ${cual(o, cs)} como visto</button>` : '')
     + `<div class="entre" style="align-items:flex-start">${o.k === 'peli' ? '' : dato(o.vistos + ' de ' + (o.vistos + o.quedan), 'vistos')}${dato(ded ? tiempo(ded, 1) : '0', 'dedicados')}${o.fin > 0 && o.ult ? dato(o.fin > 60 ? MS[new Date(mas(hoy0, o.fin)).getMonth()] : corta(mas(hoy0, o.fin)), 'la acabas a tu ritmo') : ''}</div>`
     + (o.sin ? `<p style="font-size:14px;line-height:20px;color:#D5D8DF">${esc(o.sin)}</p>` : '')
-    + (o.k === 'peli' ? `<button class="gran osc" ${al(() => P.marcar(o.g, o.caps[0][1], o.caps[0][2], !o.vistos))}>${o.vistos ? 'Marcar como no vista' : 'Marcar como vista'}</button>${mio ? `<button class="gran osc" style="margin-top:-6px" ${al(() => masOpciones(o, mio))}>Más</button>` : ''}`
+    + (o.k === 'peli' ? `<button class="gran osc" ${al(() => P.marcar(o.g, o.caps[0][1], o.caps[0][2], !o.vistos))}>${o.vistos ? 'Marcar como no vista' : 'Marcar como vista'}</button>${mio ? `<button class="gran osc" style="margin-top:-6px" ${al(() => hojaSubs(o, mio))}>Subtítulos</button><button class="gran osc" style="margin-top:-6px" ${al(() => masOpciones(o, mio))}>Más</button>` : ''}`
       : `<div>${ts.length > 1 ? `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px">${ts.map((n) => `<button class="pas ${n === t ? 'si' : ''}" ${al(() => pon({ t: n }))}>T${n}</button>`).join('')}</div>` : ''}${[...vis.values()].sort((a, b) => a[2] - b[2]).map((x) => { const med = !x[5] && x[4] > 60000, no = x[0] < 0 && !x[5]; return `<button class="fila" style="width:100%;gap:14px;min-height:52px;border-bottom:1px solid var(--g);color:${med ? c : x[5] ? 'var(--t)' : no ? 'var(--av)' : 'var(--b)'}" ${al(() => capitulo(o, x))}><span class="co" style="width:34px;font-size:20px">${x[2]}</span><span class="cre">${x[5] ? 'Visto ' + cuando(x[6]) : med ? 'A medias, te quedan ' + tiempo(x[3] - x[4]) : no ? 'No está en el móvil' : 'Sin ver'}</span><span class="peq" style="color:var(--t)">${x[3] ? tiempo(x[3]) : ''}</span></button>`; }).join('')}</div>`)
     + (par.length ? `<div><h2 style="margin-bottom:10px">Si te gusta, tienes en el móvil</h2><div class="dos">${par.map((x) => `<button style="padding:12px 14px;border-radius:16px;background:var(--c);min-width:0" ${al(() => ir('ficha', { g: x.g }))}><span class="una" style="display:block;font-weight:500">${esc(x.t)}</span><span class="gris peq una" style="display:block">${esc(x.gen)}</span></button>`).join('')}</div></div>` : '')
     + `<button class="gran osc" ${al(() => o.ab ? P.abandonar(o.g, false) : pregunta('¿Abandonar?', 'Dejará de salir, pero conserva su historial. Se recupera en Ajustes.', 'Abandonar', () => { P.abandonar(o.g, true); atras(); }))}>${o.ab ? 'Recuperar' : o.k === 'peli' ? 'Abandonar peli' : 'Abandonar ' + (o.k === 'anime' ? 'anime' : 'serie')}</button>`;
@@ -529,7 +533,7 @@ function tarjetas(p) {
   // Del tirón: lo mismo seguido, con menos de media hora entre medias
   const tir = []; for (const r of l) { if (r.k === 'peli') continue; const u = tir.find((x) => x.t === r.t && r.i - x.f < 18e5 && r.i >= x.f - 6e4); if (u) { u.f = r.i + r.m; u.d.add(r.d); } else tir.push({ t: r.t, i: r.i, f: r.i + r.m, d: new Set([r.d]) }); }
   tir.sort((a, b) => b.d.size - a.d.size || (b.f - b.i) - (a.f - a.i));
-  pon('tiron', '¿Cuántos del tirón?', 'var(--manga)', 'M3 5l7 7-7 7zM12 5l7 7-7 7zM21.5 5v14', tir.length ? un(tir[0].d.size) : 'Ninguno', tir.length ? 'de ' + tir[0].t + ', el ' + corta(tir[0].i) : '', [...tir.slice(1, 4).map((x) => [x.t + ', ' + corta(x.i), un(x.d.size)]), ...(l.length ? [['Rato medio', tiempo(tot / l.length, 1)]] : [])]);
+  pon('tiron', '¿Cuántos del tirón?', '#A6E5CB', 'M3 5l7 7-7 7zM12 5l7 7-7 7zM21.5 5v14', tir.length ? un(tir[0].d.size) : 'Ninguno', tir.length ? 'de ' + tir[0].t + ', el ' + corta(tir[0].i) : '', [...tir.slice(1, 4).map((x) => [x.t + ', ' + corta(x.i), un(x.d.size)]), ...(l.length ? [['Rato medio', tiempo(tot / l.length, 1)]] : [])]);
   const fin = []; for (const o of S.obras) { if (o.k === 'peli') { if (o.hecha >= p.a && o.hecha < p.b) fin.push([o.t, o.hecha, 'peli']); } else for (const [t, c] of o.temps) if (c >= p.a && c < p.b) fin.push([o.t + ', T' + t, c, o.k]); }
   fin.sort((a, b) => b[1] - a[1]); const cu = (k, u, m) => { const n = fin.filter((x) => x[2] === k).length; return n ? pl(n, u, m) : ''; };
   pon('fin', '¿Qué terminaste?', '#F2F3EE', 'M5 21V4h13l-3 4.5 3 4.5H5', fin.length ? pl(fin.length, 'título', 'títulos') : 'Nada', fin.length ? [cu('serie', 'temporada de serie', 'temporadas de series'), cu('anime', 'de anime', 'de anime'), cu('peli', 'peli', 'pelis')].filter(Boolean).join(', ') : 'Todo sigue a medias', fin.slice(0, 7).map((x) => [x[0], corta(x[1])]));
@@ -563,13 +567,26 @@ function apuntar(t) {
   })}>Guardar</button>`);
 }
 function quiero() {
-  if (elegida === 'manga') elegida = 'peli';
   abre(cabM('Quiero ver', 'Algo que aún no tienes') + chips('qk') + `<input class="campo" id="qt" autocomplete="off" aria-label="Título" placeholder="Título"><button class="gran" ${al(() => { const t = $('qt').value.trim(); if (t) { P.desear(t, elegida, true); cierra(); } })}>Apuntar</button>`);
 }
 const opcion = (t, f) => `<button class="gran osc" ${al(() => { cierra(); f(); })}>${t}</button>`;
 // ---- Subtítulos
 const claveDe = (o, x) => o.k === 'peli' ? o.g : o.g + '|' + x[1] + '|' + x[2];
 let subDe = null;
+/** Por qué no se puede abrir y qué hacer con él. */
+function ajeno(n) {
+  const e = n.split('.').pop().toLowerCase();
+  return /^(sub|idx|sup)$/.test(e) ? 'Son subtítulos en imágenes. Valen .srt, .ass, .ssa y .vtt.' : /^(cbr|rar|cb7|7z|cbt)$/.test(e) ? 'Conviértelo a .cbz en el PC: descomprímelo, comprímelo en .zip y cámbiale el final.' : e === 'pdf' ? 'Hop aún no lee PDF. Si es un libro, busca el .epub.' : 'Conviértelo a .epub en el PC, por ejemplo con Calibre.';
+}
+/** Todo lo de los subtítulos de un vídeo: cuál tiene, los que hay en el móvil y buscar en internet. */
+function hojaSubs(o, x) {
+  const id = String(x[0]), h = JSON.parse(P.cercaSubs(id) || '{}'), l = h.hay || [];
+  abre(cabM('Subtítulos', esc(o.t) + (o.k === 'peli' ? '' : ', ' + cual(o, x))) + `<p style="font-size:14px;line-height:20px;overflow-wrap:anywhere">${h.puesto ? 'Puesto: ' + esc(h.puesto) : 'No tiene ninguno en un archivo aparte. Si el vídeo los lleva dentro, se eligen al verlo.'}</p>`
+    + (h.alcanza === false ? '<p class="gris" style="font-size:14px">Este vídeo no está en ninguna de las carpetas que has elegido en Ajustes. Hasta entonces no puedo ponerle subtítulos.</p>' : '')
+    + (l.length ? `<div style="font-weight:500">En el móvil</div><div style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto">${l.map((y) => `<button class="fila" style="min-height:56px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { cierra(); P.usarSub(id, y[0]); })}><span class="cre"><span style="display:block;font-weight:500;overflow-wrap:anywhere">${esc(y[1])}</span><span class="gris peq" style="display:block">${y[2]}</span></span></button>`).join('')}</div>` : '')
+    + `<button class="gran osc" ${al(() => buscaSubs(o, x))}>Buscar en internet</button>` + opcion('Elegir en otra carpeta', () => P.subtitulo(id)));
+}
+function subUsado(e) { abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', '') + `<p role="status">${esc(e || 'Está junto al vídeo y funciona sin conexión. Si va desfasado, recolócalo en el reproductor.')}</p>`); }
 function buscaSubs(o, x) {
   if (!S.ajustes.subs && o.k !== 'anime') { pregunta('Falta la clave', 'Con una cuenta gratuita de SubDL, Hop encuentra y baja los subtítulos.', 'Cómo sacarla', () => ir('subs')); return; }
   subDe = { id: String(x[0]), t: esc(o.t) + (o.k === 'peli' ? '' : ', ' + cual(o, x)) };
@@ -595,13 +612,12 @@ function capitulo(o, x) {
     + (no ? '' : `<button class="gran" style="background:${COL[o.k]}" ${al(() => { cierra(); ver(o, x); })}>${med ? 'Seguir en el minuto ' + Math.floor(x[4] / 6e4) : x[5] ? 'Volver a ver' : 'Ver'}</button>`)
     + (sb === 'sin comprobar' ? '<p class="gris peq">No he podido comprobar si los subtítulos encajan. Si van desfasados, recolócalos en el reproductor.</p>' : '')
     + opcion(x[5] ? 'Marcar como no visto' : 'Marcar como visto', () => P.marcar(o.g, x[1], x[2], !x[5]))
-    + (no ? '' : `<button class="gran osc" ${al(() => buscaSubs(o, x))}>${sb ? 'Cambiar subtítulos' : 'Buscar subtítulos'}</button>`) + `<button class="gran osc" ${al(() => masOpciones(o, x))}>Más</button>`);
+    + (no ? '' : `<button class="gran osc" ${al(() => hojaSubs(o, x))}>Subtítulos</button>`) + `<button class="gran osc" ${al(() => masOpciones(o, x))}>Más</button>`);
 }
 function masOpciones(o, x) {
   const peli = o.k === 'peli', mal = peli ? o.t + (o.anio ? ' (' + o.anio + ')' : '') : `${o.t} S${String(x[1]).padStart(2, '0')}E${String(x[2]).padStart(2, '0')}`;
   abre(cabM('Más opciones', esc(o.t) + (peli ? '' : ', T' + x[1] + ' E' + x[2])) + (peli ? '' : opcion('Marcar como vistos los anteriores', () => P.anteriores(o.g, x[1], x[2])))
-    + (x[0] >= 0 ? (peli ? `<button class="gran osc" ${al(() => buscaSubs(o, x))}>Buscar subtítulos</button>` : '') + opcion('Usar un archivo de subtítulos', () => P.subtitulo(String(x[0])))
-      + opcion('Corregir el nombre', () => { abre(cabM('Cómo se llama', 'Por ejemplo, Dark S01E03 o Dune (2021). El archivo no se toca.') + `<input class="campo" id="cn" autocomplete="off" aria-label="Nombre" value="${esc(mal)}"><button class="gran" ${al(() => { const v = $('cn').value.trim(); if (v) { P.corregir(String(x[0]), v); cierra(); } })}>Guardar</button>`); }) : ''));
+    + (x[0] >= 0 ? opcion('Corregir el nombre', () => { abre(cabM('Cómo se llama', 'Por ejemplo, Dark S01E03 o Dune (2021). El archivo no se toca.') + `<input class="campo" id="cn" autocomplete="off" aria-label="Nombre" value="${esc(mal)}"><button class="gran" ${al(() => { const v = $('cn').value.trim(); if (v) { P.corregir(String(x[0]), v); cierra(); } })}>Guardar</button>`); }) : ''));
 }
 function claveLista(e) { const k = $('ke'); if (e) { if (k) k.textContent = e; } else { if (k) k.textContent = aqui().p === 'subs' ? 'Guardada. Ya estoy buscando tus subtítulos' : 'Guardada. Ya estoy buscando tus portadas'; for (const i of ['k', 'su', 'sp']) if ($(i)) $(i).value = ''; if (document.activeElement) document.activeElement.blur(); } }
 // ---- Reproductor

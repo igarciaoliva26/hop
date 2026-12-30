@@ -251,14 +251,14 @@ public final class Inicio extends Activity {
         for (int i = 0; i < 3; i++) { String r = Fuentes.ruta(this, CUALES[i]); aj.put(CUALES[i], r == null ? "" : r.replace("/storage/emulated/0/", "").replaceFirst("/$", "")); }
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
-                .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
+                .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("sueltos", sueltos()).put("ajenos", nombres(ajenos)).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
     }
 
     /** Lo que espera en la carpeta de entrada: {documento, nombre, categoría, título, detalle, bytes, a dónde va o "" si falta elegirla, subtítulos}. */
     private JSONArray entrada(Datos.Foto x) throws JSONException {
         JSONArray r = new JSONArray();
-        for (Fuentes.Llegado l : fuentes.entrada(tuyos(x), obliga)) {
-            String c = fuentes.camino(l.d.k);
+        for (Fuentes.Llegado l : fuentes.entrada(tuyos(x), obliga, x.todas, sueltos = new ArrayList<Fuentes.Suelto>(), ajenos = new ArrayList<Fuentes.Archivo>())) {
+            String c = fuentes.camino(fuentes.destino(l.d.k));
             r.put(new JSONArray().put(l.a.id).put(l.a.nombre).put(l.d.k).put(l.d.titulo).put(l.d.etiqueta).put(l.a.bytes).put(c.length() == 0 ? "" : c + (l.d.carpeta.length() > 0 ? "/" + l.d.carpeta : "")).put(l.subs.size()));
         }
         return r;
@@ -271,7 +271,22 @@ public final class Inicio extends Activity {
         return r;
     }
 
+    private volatile List<Fuentes.Suelto> sueltos = new ArrayList<Fuentes.Suelto>();
+    private volatile List<Fuentes.Archivo> ajenos = new ArrayList<Fuentes.Archivo>();
+
+    private JSONArray sueltos() throws JSONException {
+        JSONArray r = new JSONArray();
+        for (Fuentes.Suelto s : sueltos) {
+            JSONArray o = new JSONArray();
+            for (String[] x : s.opciones) o.put(new JSONArray(Arrays.asList(x)));
+            r.put(new JSONArray().put(s.a.id).put(s.a.nombre).put(s.para).put(o));
+        }
+        return r;
+    }
+
     private void llegar() { try { llegado = entrada(foto); } catch (JSONException e) { throw new IllegalStateException(e); } }
+
+    private static JSONArray nombres(List<Fuentes.Archivo> l) { JSONArray r = new JSONArray(); for (Fuentes.Archivo a : l) r.put(a.nombre); return r; }
 
     private static Map<String, String> tuyos(Datos.Foto x) {
         Map<String, String> r = new HashMap<String, String>();
@@ -316,8 +331,27 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void subtitulo(final String id) {
             hacer(new Runnable() { @Override public void run() {
                 subDe = id;
-                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), SUBTITULO); }
+                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra("android.provider.extra.INITIAL_URI", fuentes.desde()), SUBTITULO); }
                 catch (ActivityNotFoundException e) { avisar("Falta la app Archivos de Android"); }
+            } });
+        }
+        /** {puesto: nombre o "", hay: [[cuál, nombre, dónde]]} */
+        @JavascriptInterface public String cercaSubs(String id) {
+            Ficha f = datos.buscar(Long.parseLong(id));
+            try {
+                JSONArray l = new JSONArray();
+                if (f == null) return "{}";
+                for (String[] x : fuentes.cerca(f.ruta)) l.put(new JSONArray(Arrays.asList(x)));
+                String s = fuentes.subtitulo(f.ruta);
+                return new JSONObject().put("puesto", s == null ? "" : s.substring(s.lastIndexOf('/') + 1)).put("alcanza", fuentes.alcanza(f.ruta)).put("hay", l).toString();
+            } catch (JSONException e) { throw new IllegalStateException(e); }
+        }
+        @JavascriptInterface public void usarSub(final String id, final String cual) {
+            fondo.execute(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id));
+                String e = f == null ? "Ese vídeo ya no está" : fuentes.usar(f.ruta, cual);
+                js("subUsado(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
+                llegar(); mandar();
             } });
         }
         // ---- Lectores
@@ -384,16 +418,24 @@ public final class Inicio extends Activity {
 
         // ---- Ordenar lo que llega por cable
         @JavascriptInterface public void obligar(final String id, final String k) { obliga.put(id, k); cambiar(new Runnable() { @Override public void run() { llegar(); } }); }
-        @JavascriptInterface public void ordenar(final String ids) {
+        @JavascriptInterface public void ordenar(final String ids, final String subs) {
             fondo.execute(new Runnable() { @Override public void run() {
                 List<Fuentes.Llegado> l = new ArrayList<Fuentes.Llegado>();
+                int puestos = 0, fallan = 0;
                 try {
                     JSONArray j = new JSONArray(ids);
                     java.util.Set<String> si = new java.util.HashSet<String>();
                     for (int i = 0; i < j.length(); i++) si.add(j.getString(i));
-                    for (Fuentes.Llegado x : fuentes.entrada(tuyos(foto), obliga)) if (si.contains(x.a.id)) l.add(x);
+                    List<Fuentes.Suelto> s = new ArrayList<Fuentes.Suelto>();
+                    for (Fuentes.Llegado x : fuentes.entrada(tuyos(foto), obliga, foto.todas, s, null)) if (si.contains(x.a.id)) l.add(x);
+                    JSONObject para = new JSONObject(subs);
+                    for (Fuentes.Suelto x : s) {
+                        String p = para.optString(x.a.id);
+                        if (p.startsWith("e")) { for (Fuentes.Llegado v : l) if (v.a.id.equals(p.substring(1))) v.subs.add(x.a); }
+                        else if (p.startsWith("v")) { Ficha f = datos.buscar(Long.parseLong(p.substring(1))); if (f != null && fuentes.llevarSub(x.a, f.ruta)) puestos++; else fallan++; }
+                    }
                 } catch (JSONException e) { throw new IllegalStateException(e); }
-                final String m = fuentes.mover(l);
+                final String m = (l.isEmpty() ? "" : fuentes.mover(l) + (puestos + fallan > 0 ? ". " : "")) + (puestos > 0 ? (puestos == 1 ? "1 subtítulo puesto" : puestos + " subtítulos puestos") : "") + (fallan > 0 ? (puestos > 0 ? ". " : "") + fallan + " subtítulos no se han podido mover" : "");
                 hacer(new Runnable() { @Override public void run() { avisar(m); cargar(); } });
             } });
         }

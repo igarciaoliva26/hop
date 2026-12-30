@@ -3,7 +3,7 @@ import os,sys,re,xml.etree.ElementTree as X
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import demo_datos as D
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../app/src/main/res/'); N='{http://schemas.android.com/apk/res/android}'
-COL=['#F6E36F','#FFB3A8','#8FC7F5','#A6E5CB','#C9B8F5']; K=['serie','anime','peli','manga','libro']
+COL=['#F6E36F','#FFB3A8','#8FC7F5','#C9B8F5']; K=['serie','anime','peli','libro']
 def forma(n):
     r=X.parse(R+f'drawable/{n}.xml').getroot()
     if r.tag!='shape': return None
@@ -58,7 +58,7 @@ def grande(h,w,alto):
     return pinta('w_foto' if ar else 'w_portada',v)
 def chica(h,cual):
     c=h['c']; f=cual=='w_fila'; claro=f or h.get('fuera'); t='#F2F3EE' if claro else '#101216'
-    return pinta(cual,dict(tarjeta=dict(fondo='caja' if claro else 'c_'+K[c]),palo=dict(fondo='palo_'+K[c]),cat=dict(texto=h.get('cat') or ('Para leer' if c>2 else D.NOM[c]),color=COL[c] if claro else t),
+    return pinta(cual,dict(tarjeta=dict(fondo='caja' if claro else 'c_'+K[c]),palo=dict(fondo='palo_'+K[c]),cat=dict(texto=h.get('cat') or D.NOM[c],color=COL[c] if claro else t),
       titulo=dict(texto=h['t'],color=t),detalle=dict(texto=((h['cat']+'. ') if f and h.get('cat') else '')+(', ' if f else '\n').join(h['d']),color='#B9BDC7' if claro else t),play=boton(h),otra=otra(h,t)))
 def widget(l,ancho,alto,hoy):
     nada=isinstance(l[0],tuple); n=len(l); q=alto-16; par=n>2 and q-148>=130; q-=148*par; dia=q-100>=130; q-=100*dia; fila=(n==2 or n>3 and par) and q-76>=130; q-=76*fila

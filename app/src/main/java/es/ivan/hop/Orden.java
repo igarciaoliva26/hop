@@ -35,4 +35,25 @@ final class Orden {
     }
 
     static String limpia(String s) { return s.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", " ").replaceAll("\\s+", " ").replaceAll("^[. ]+|[. ]+$", ""); }
+
+    /** De qué peli es cada subtítulo suelto (null, uno que ya se sabe): lo que más se parece y, si al final queda uno de cada, ese. pelis: {clave, nombre, ruta}. Si hay duda, null. */
+    static String[] emparejar(java.util.List<String> subs, java.util.List<String[]> pelis) {
+        String[] r = new String[subs.size()];
+        java.util.Set<String> dadas = new java.util.HashSet<String>(), dudas = new java.util.HashSet<String>();
+        while (true) {
+            int quien = -1, mejor = 0; String cual = null; boolean empate = false;
+            for (int i = 0; i < r.length; i++) if (subs.get(i) != null && r[i] == null && !dudas.contains(String.valueOf(i))) for (String[] p : pelis) if (!dadas.contains(p[0])) {
+                int n = Nombres.encaja(p[2], subs.get(i), false, false) * 10 + Nombres.parecido(p[2], subs.get(i));
+                if (n > mejor) { mejor = n; quien = i; cual = p[0]; empate = false; } else if (n == mejor && n > 0 && i == quien) empate = true;
+            }
+            if (quien < 0) break;
+            if (empate) { dudas.add(String.valueOf(quien)); continue; }
+            r[quien] = cual; dadas.add(cual);
+        }
+        int solo = -1, sin = 0, libres = 0; String libre = null;
+        for (int i = 0; i < r.length; i++) if (subs.get(i) != null && r[i] == null) { solo = i; sin++; }
+        for (String[] p : pelis) if (!dadas.contains(p[0])) { libre = p[0]; libres++; }
+        if (sin == 1 && libres == 1) r[solo] = libre;
+        return r;
+    }
 }
