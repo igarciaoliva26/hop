@@ -329,7 +329,7 @@ final class Subtitulos {
 
     /**
      * Con wifi, baja lo que falta para que luego esté sin conexión. Primero lo siguiente de lo que tienes a medias y después el resto.
-     * Se para si llega al límite del día y sigue al siguiente; lo que no encuentra lo vuelve a buscar a la semana.
+     * Se para si llega al límite del día y sigue al siguiente; cada vídeo se busca una sola vez: lo que no apareció, solo si lo pides.
      */
     interface Paso { void va(String s); }
     /** Has pulsado Actualizar información: lo automático se aparta. */
@@ -356,6 +356,7 @@ final class Subtitulos {
         boolean para = false;
         String error = null;
         List<Ficha> l0 = pendientes(datos.todo());
+        if (paso == null && !hayNuevos(l0, datos.datos("sub|"), a.getLong("subs_desde", 0))) return false;
         int van = 0;
         for (Ficha f : l0) {
             if (paso == null && pedido) return puestos > 0;
@@ -364,8 +365,9 @@ final class Subtitulos {
             String antes = datos.dato("sub|" + f.clave(), "");
             if (antes.equals("no hace falta")) continue;
             boolean revisa = antes.equals(REVISAR);
-            if (vale(fuentes.subtitulo(f.ruta))) { if (!revisa || para) continue; } else revisa = false;
-            if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0) && ahora - Long.parseLong(antes.substring(3)) < 7 * 86400000L) // lo que no apareció antes de tener clave se vuelve a buscar
+            if (paso == null && antes.length() > 0 && !revisa && !antes.startsWith("no|")) continue; // ya se hizo
+            if (vale(fuentes.subtitulo(f.ruta))) { if (antes.length() == 0) datos.guardarDato("sub|" + f.clave(), "ya estaba"); if (!revisa || para) continue; } else revisa = false;
+            if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0)) // lo que no apareció antes de tener clave se vuelve a buscar
                 { sin++; continue; }
             if (para) { quedan++; continue; }
             if (clave(c).length() + respaldo(c).length() == 0) continue;
@@ -390,6 +392,15 @@ final class Subtitulos {
         }
         a.edit().putString("subs_estado", quedan > 0 ? (quedan == 1 ? "Queda 1 vídeo" : "Quedan " + quedan + " vídeos") + " sin subtítulos. " + error : sin > 0 ? "Listo. " + sin + (sin == 1 ? " no está" : " no están") + " en español" : "Listo, no falta ninguno").apply();
         return puestos > 0;
+    }
+
+    /** Si hay algún vídeo por el que aún no se ha preguntado. */
+    static boolean hayNuevos(List<Ficha> l, java.util.Map<String, String> sabido, long desde) {
+        for (Ficha f : l) {
+            String s = sabido.get("sub|" + f.clave());
+            if (s == null || s.length() == 0 || s.equals(REVISAR) || s.startsWith("no|") && Long.parseLong(s.substring(3)) <= desde) return true;
+        }
+        return false;
     }
 
     /** Lo que no has visto, con lo que tienes entre manos delante y cada serie en su orden. */

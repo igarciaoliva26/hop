@@ -56,12 +56,12 @@ final class Catalogo {
         }
     }
 
-    /** Busca lo nuevo y repasa cada semana lo que ya estaba. Se para en el primer fallo de red. Devuelve si ha cambiado algo. */
+    /** Busca solo lo nuevo, una vez: lo que ya tiene datos no se vuelve a preguntar si no lo pides. Sin wifi no hace nada. Se para en el primer fallo de red. Devuelve si ha cambiado algo. */
     boolean actualizar(Datos.Foto x) { return actualizar(x, null); }
 
     /** Con paso, porque lo has pedido tú: mira todo otra vez aunque sea reciente. */
     synchronized boolean actualizar(Datos.Foto x, Subtitulos.Paso paso) {
-        if (!ajustes.getBoolean("catalogo", true)) return false;
+        if (!ajustes.getBoolean("catalogo", true) || paso == null && !Repaso.wifi(ctx)) return false;
         boolean algo = false;
         long ahora = System.currentTimeMillis();
         boolean todos = paso != null || ajustes.getInt("catalogo_modo", 0) < 3;
@@ -72,14 +72,14 @@ final class Catalogo {
                 pedida = paso != null;
                 if (paso != null) paso.va("Datos: " + o.titulo + " (" + ++van + " de " + x.obras.size() + ")");
                 Datos.Entrada e = x.catalogo.get(o.grupo);
-                if (!todos && e != null && ahora - e.mirado < SEMANA) continue;
+                if (!todos && e != null && !conNuevos(o, e.mirado)) continue;
                 video(o, e);
                 algo = true;
             }
             for (Datos.Leyendo l : x.leyendo) {
                 if (!l.categoria.equals("manga")) continue;
                 Datos.Entrada e = x.catalogo.get(manga(l.titulo));
-                if (e != null && ahora - e.mirado < 8 * SEMANA) continue;
+                if (e != null && (paso == null || ahora - e.mirado < 8 * SEMANA)) continue;
                 manga(l);
                 algo = true;
                 try { Thread.sleep(2500); } catch (InterruptedException i) { Thread.currentThread().interrupt(); break; } // AniList limita las peticiones por minuto
@@ -95,21 +95,29 @@ final class Catalogo {
         return algo;
     }
 
-    static String manga(String titulo) { return "m|" + Nombres.normal(titulo); }
+    /** Si has metido capítulos desde la última vez: entonces sí conviene saber cuántos han salido ya. */
+    static boolean conNuevos(Obra o, long mirado) {
+        for (Ficha f : o.caps) if (f.archivo >= 0 && f.episodio() && f.anadido > mirado) return true;
+        return false;
+    }
 
-    private final Map<String, String> japones = new java.util.LinkedHashMap<String, String>(); // anime sin temporadas de AniList: su título original
+    static String manga(String titulo) { return "m|" + Nombres.normal(titulo); }
 
     /** Lo lento va aparte: AniList deja preguntar poco y cada anime son varias preguntas. */
     synchronized boolean temporadas(Datos.Foto x, Subtitulos.Paso paso) {
+        if (paso == null && !Repaso.wifi(ctx)) return false;
         boolean algo = false;
-        int van = 0, son = japones.size();
+        Map<String, String> japones = datos.datos("japones|"); // anime por mirar en AniList: su título original
+        int van = 0, son = 0;
+        for (String s : japones.values()) if (s.length() > 0) son++;
         for (Obra o : x.obras) {
-            String t = japones.get(o.grupo);
-            if (t == null) continue;
+            String t = japones.get("japones|" + o.grupo);
+            if (t == null || t.length() == 0) continue;
             if (paso == null && Subtitulos.pedido || Thread.currentThread().isInterrupted()) return algo;
             if (paso != null) paso.va("Temporadas: " + o.titulo + " (" + ++van + " de " + son + ")");
             String a = porTemporadas(t);
-            japones.remove(o.grupo);
+            if (a == null) continue; // no ha contestado: queda para otra vez
+            datos.guardarDato("japones|" + o.grupo, "");
             if (a.length() == 0) continue;
             datos.guardarDato("anilist|" + o.grupo, System.currentTimeMillis() + "|" + a);
             datos.temporadas(o.grupo, a);
@@ -147,7 +155,7 @@ final class Catalogo {
             String ts = temporadas(d);
             if (anime(r)) {
                 String[] a = datos.dato("anilist|" + o.grupo, "").split("\\|"); // "fecha|24,24,12"
-                if (a.length < 2 || System.currentTimeMillis() - Long.parseLong(a[0]) > SEMANA) japones.put(o.grupo, d.optString("original_name", o.titulo));
+                if (a.length < 2 || System.currentTimeMillis() - Long.parseLong(a[0]) > SEMANA) datos.guardarDato("japones|" + o.grupo, d.optString("original_name", o.titulo));
                 String m = a.length > 1 ? mejores(ts, a[1]) : ts;
                 datos.guardarDato("sigue|" + o.grupo, m.equals(ts) ? "" : "1");
                 ts = m;
@@ -223,7 +231,7 @@ final class Catalogo {
 
     private static final String ANILIST = "https://graphql.anilist.co", CAMPOS = "{id status episodes nextAiringEpisode{episode} title{romaji english} relations{edges{relationType node{id type format}}}}}";
 
-    /** TMDB junta a veces todo un anime en una temporada. AniList tiene cada una aparte, enlazada con la anterior y la siguiente. Vacío si no se puede saber. */
+    /** TMDB junta a veces todo un anime en una temporada. AniList tiene cada una aparte, enlazada con la anterior y la siguiente. Vacío si no lo tiene; null si no contesta. */
     private static String porTemporadas(String titulo) {
         try {
             JSONObject m = anilist(new JSONObject().put("query", "query($s:String){Media(search:$s,type:ANIME,format_in:[TV,TV_SHORT,ONA])" + CAMPOS).put("variables", new JSONObject().put("s", titulo)));
@@ -237,7 +245,7 @@ final class Catalogo {
                 if (hacia.equals("PREQUEL")) l.addFirst(x); else l.addLast(x);
             }
             return juntar(l);
-        } catch (IOException e) { return ""; } catch (JSONException e) { return ""; }
+        } catch (IOException e) { return "404".equals(e.getMessage()) ? "" : null; } catch (JSONException e) { return ""; }
     }
 
     private static JSONObject anilist(JSONObject q) throws IOException, JSONException {
@@ -291,9 +299,9 @@ final class Catalogo {
 
     private static String texto(JSONObject d, String k) { return d.isNull(k) ? "" : d.optString(k); }
 
-    private boolean pedida; // con prisa no se bajan otra vez las portadas que ya están
+    private boolean pedida; // las portadas que ya están solo se cambian si lo pides y son viejas
     private void bajar(String ruta, String ancho, File f) throws IOException {
-        if (ruta.length() == 0 || pedida && f.exists() && System.currentTimeMillis() - f.lastModified() < 4 * SEMANA) return;
+        if (ruta.length() == 0 || f.exists() && (!pedida || System.currentTimeMillis() - f.lastModified() < 4 * SEMANA)) return;
         byte[] b = Red.leer(ancho == null ? ruta : "https://image.tmdb.org/t/p/" + ancho + ruta, null);
         File t = new File(f.getPath() + ".tmp"); // si se corta a medias, la anterior sigue entera
         FileOutputStream o = new FileOutputStream(t);

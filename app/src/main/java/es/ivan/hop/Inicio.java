@@ -228,7 +228,7 @@ public final class Inicio extends Activity {
 
     /** Portadas, datos y subtítulos. Si ya hay una vuelta esperando no se apunta otra. */
     private void enLaRed() {
-        if (!red.isShutdown() && !enRed.getAndSet(true)) red.execute(new Runnable() { @Override public void run() {
+        if (Repaso.wifi(this) && !red.isShutdown() && !enRed.getAndSet(true)) red.execute(new Runnable() { @Override public void run() {
             enRed.set(false);
             android.os.Process.setThreadPriority(5); // que no le quite el sitio a lo que estás tocando
             boolean c = catalogo.actualizar(foto);
