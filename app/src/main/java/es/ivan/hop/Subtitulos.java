@@ -130,7 +130,7 @@ final class Subtitulos {
 
     static String error(IOException e) {
         String m = String.valueOf(e.getMessage());
-        return m.equals("401") || m.equals("403") ? "SubDL no acepta la clave" : m.equals("429") ? "Has llegado al límite de SubDL por hoy" : m.equals("vacío") ? "Ese archivo no trae subtítulos que se puedan leer" : m.matches("\\d{3}") ? "SubDL ha respondido con el error " + m : "No he podido conectar. Comprueba la wifi";
+        return m.equals("401") || m.equals("403") ? "SubDL no acepta la clave" : m.equals("429") ? "Has llegado al límite de SubDL por hoy" : m.equals("vacío") ? "Ese archivo no trae subtítulos que se puedan leer" : m.matches("\\d{3}") ? "SubDL ha respondido con el error " + m : "No he podido conectar. Comprueba el wifi";
     }
 
     /** El subtítulo que ya tiene este vídeo vale si es tuyo, si está en español o si no dice en qué idioma está. */

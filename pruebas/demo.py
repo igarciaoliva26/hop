@@ -21,7 +21,7 @@ import datetime as D
 for dias,h,m,c in [(0,1,26,3),(1,22.5,34,3),(2,22.6,28,2),(4,22.2,41,2),(6,22.4,30,2),(8,22.5,25,1),(9,22.1,38,1),(12,22.3,22,1)]:
     d0=E['ahora']-11*3600000-dias*86400000; E['ratos'].append([9000+dias,'libro','El tranvía de Olmos','Capítulo %d'%c,int(d0+h*3600000),m*60000,'libro'])
 E['ratos'].sort(key=lambda r:-r[4])
-E['abiertas']=[]; E['ajustes']['clave']=True; E['ajustes'].update(configurado=False,instala=True,widget=False); E['ajustes']['peli']='Movies/Pelis'
+E['abiertas']=[]; E['ajustes'].update(configurado=False,instala=False,widget=False,clave=False,subs=False); E['ajustes']['peli']='Movies/Pelis'
 falso='''<script>
 const E=__E__;
 const av=(s)=>{let t=document.getElementById('av');if(!t){t=document.createElement('div');t.id='av';t.setAttribute('role','status');t.style.cssText='position:fixed;left:24px;right:24px;bottom:84px;padding:12px 16px;border-radius:16px;background:#F2F3EE;color:#101216;font-size:14px;line-height:19px;z-index:40';document.body.append(t)}t.textContent=s;t.hidden=false;clearTimeout(av.t);av.t=setTimeout(()=>t.hidden=true,2600)};

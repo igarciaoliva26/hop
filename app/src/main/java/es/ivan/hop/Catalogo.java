@@ -52,7 +52,7 @@ final class Catalogo {
             ajustes.edit().putString("tmdb", clave).remove("catalogo_error").apply();
             return null;
         } catch (IOException e) {
-            return "401".equals(e.getMessage()) ? "TMDB dice que esa clave no vale. Si es nueva, espera unos minutos" : "No he podido conectar. Comprueba la wifi";
+            return "401".equals(e.getMessage()) ? "TMDB dice que esa clave no vale. Si es nueva, espera unos minutos" : "No he podido conectar. Comprueba el wifi";
         }
     }
 

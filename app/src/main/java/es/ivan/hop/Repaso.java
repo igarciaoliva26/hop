@@ -40,5 +40,5 @@ public final class Repaso extends JobService {
         return true;
     }
 
-    @Override public boolean onStopJob(JobParameters p) { if (hilo != null) hilo.interrupt(); return true; } // se ha ido la wifi: seguirá cuando vuelva
+    @Override public boolean onStopJob(JobParameters p) { if (hilo != null) hilo.interrupt(); return true; } // se ha ido el wifi: seguirá cuando vuelva
 }

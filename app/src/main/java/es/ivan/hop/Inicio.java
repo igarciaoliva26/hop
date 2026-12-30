@@ -482,7 +482,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void buscarVersion() {
             red.execute(new Runnable() { @Override public void run() {
                 String[] v = null; String e = null;
-                try { v = Actualizar.mirar(); } catch (IOException x) { e = String.valueOf(x.getMessage()).matches("\\d{3}") ? "GitHub ha respondido con el error " + x.getMessage() : "No he podido conectar. Comprueba la wifi"; }
+                try { v = Actualizar.mirar(); } catch (IOException x) { e = String.valueOf(x.getMessage()).matches("\\d{3}") ? "GitHub ha respondido con el error " + x.getMessage() : "No he podido conectar. Comprueba el wifi"; }
                 catch (JSONException x) { e = "Respuesta de GitHub que no entiendo"; }
                 version = v != null && Actualizar.nueva(v[0], version()) ? v : null;
                 js("versionLista(" + (version == null ? "null,null" : JSONObject.quote(v[0]) + "," + JSONObject.quote(v[1])) + "," + (e == null ? "null" : JSONObject.quote(e)) + ")");
@@ -558,7 +558,7 @@ public final class Inicio extends Activity {
                 if (e == null) cargar();
             } });
         }
-        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://subdl.com/panel/api" : "https://www.themoviedb.org/signup"))); } }); }
+        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://subdl.com/panel/api" : cual.equals("subdl") ? "https://subdl.com" : cual.equals("tmdb_api") ? "https://www.themoviedb.org/settings/api" : "https://www.themoviedb.org/signup"))); } }); }
         /** Lo que hay copiado, para no tener que pegar a mano una clave de 32 letras. */
         @JavascriptInterface public String pegar() {
             try { ClipData c = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip(); return c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(Inicio.this)).trim(); }
