@@ -67,7 +67,7 @@ final class Epub {
             if (n == 0 && (!h.contains("<img") || caps.isEmpty())) continue; // la cubierta ya se ve en la ficha
             String t = titulos.get(r);
             if (titulos.isEmpty()) {
-                Matcher x = Pattern.compile("(?s)<h[1-3]>(.*?)</h[1-3]>").matcher(h);
+                Matcher x = Pattern.compile("(?s)<h[1-3]\\b[^>]*>(.*?)</h[1-3]>").matcher(h);
                 if (x.find()) t = plano(x.group(1)); else if (n > 400 || actual == null) t = "Capítulo " + (caps.size() + 1);
             }
             if (t != null && t.length() > 0 || actual == null) { actual = new Cap(); actual.titulo = t == null || t.length() == 0 ? "Inicio" : t; caps.add(actual); }
@@ -78,10 +78,40 @@ final class Epub {
         if (caps.isEmpty()) throw new IOException("no tiene texto");
     }
 
-    String capitulo(int i) throws IOException {
-        StringBuilder s = new StringBuilder();
-        for (String a : caps.get(i).archivos) s.append(limpiar(a));
-        return s.toString();
+    /** Cada archivo del capítulo: {hoja de estilos, clase y estilo del cuerpo, texto}. La página mide con ella cómo se ve cada párrafo; no la aplica tal cual. */
+    List<String[]> partes(int i) throws IOException {
+        List<String[]> l = new ArrayList<String[]>();
+        for (String a : caps.get(i).archivos) {
+            String t = texto(a);
+            StringBuilder c = new StringBuilder();
+            Matcher m = Pattern.compile("(?si)<(?:\\w+:)?link\\b([^>]*)>|<(?:\\w+:)?style\\b[^>]*>(.*?)</(?:\\w+:)?style>").matcher(t);
+            while (m.find()) {
+                if (m.group(2) != null) c.append(hoja(m.group(2).replace("<![CDATA[", "").replace("]]>", ""), dir(a), 0));
+                else if (attr(m.group(1), "rel").toLowerCase(Locale.ROOT).equals("stylesheet")) c.append(css(resolver(dir(a), attr(m.group(1), "href")), 0));
+            }
+            m = Pattern.compile("(?si)<(?:\\w+:)?body\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>").matcher(t);
+            boolean b = m.find();
+            l.add(new String[] { c.toString(), b ? attr(m.group(1), "class") : "", b ? attr(m.group(1), "style") : "", limpiar(a) });
+        }
+        return l;
+    }
+
+    private String css(String r, int hondo) throws IOException {
+        Zip.Entrada e = z.entradas.get(r);
+        return e == null || e.tam > 1 << 20 || hondo > 3 ? "" : hoja(texto(r), dir(r), hondo);
+    }
+
+    private static final Pattern LLAMA = Pattern.compile("(?i)@import\\s+(?:url\\(\\s*)?[\"']?([^\"');]+)[^;]*;|url\\(\\s*[\"']?([^\"')]*)[\"']?\\s*\\)");
+    /** Junta las hojas que llama y deja las direcciones como las de las imágenes. Lo que no sea del libro se queda sin dirección. */
+    private String hoja(String s, String base, int hondo) throws IOException {
+        StringBuffer r = new StringBuffer();
+        Matcher m = LLAMA.matcher(s.replaceAll("(?s)/\\*.*?\\*/", ""));
+        while (m.find()) {
+            String u = m.group(1) != null ? m.group(1) : m.group(2), x = u.matches("(?i)[a-z][a-z0-9+.-]*:.*") ? "" : resolver(base, u.trim());
+            m.appendReplacement(r, Matcher.quoteReplacement(m.group(1) != null ? css(x, hondo + 1) : z.entradas.containsKey(x) ? "url(\"" + url(x) + "\")" : "url(\"\")"));
+        }
+        m.appendTail(r);
+        return r.append('\n').toString();
     }
 
     private static void poner(Map<String, String> m, String r, String t) { if (t.length() > 0 && !m.containsKey(r)) m.put(r, t); }
@@ -120,9 +150,17 @@ final class Epub {
 
     private static final Pattern TROZO = Pattern.compile("(?s)<\\s*(/?)\\s*([A-Za-z][\\w:-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>|<[!?][^>]*>|[^<]+|<");
     private static final String FUERA = "script|style|head|title|iframe|object|noscript|template|math";
-    private static final String VALEN = "p|br|em|i|b|strong|u|s|small|h1|h2|h3|h4|h5|h6|blockquote|ul|ol|li|div|span|sup|sub|hr|table|tr|td|th|tbody|thead|pre|dl|dt|dd|figure|figcaption|section|article";
+    private static final String VALEN = "p|br|em|i|b|strong|u|s|small|h1|h2|h3|h4|h5|h6|blockquote|ul|ol|li|div|span|sup|sub|hr|table|tr|td|th|tbody|thead|caption|pre|dl|dt|dd|figure|figcaption|section|article|center|cite|code|big|del|ins|address";
 
-    /** Solo pasan etiquetas de texto sin atributos y las imágenes del propio libro. Así nada de lo que traiga el archivo puede ejecutarse en la app. */
+    /** Lo que hace falta para saber qué estilo le toca. La página lo usa para medir y luego lo quita. */
+    private static String pinta(String a) {
+        StringBuilder s = new StringBuilder();
+        for (String n : new String[] { "class", "id", "style", "align" }) { String v = attr(a, n); if (v.length() > 0) s.append(' ').append(n).append("=\"").append(segura(v)).append('"'); }
+        return s.toString();
+    }
+    private static String segura(String v) { return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
+
+    /** Solo pasan etiquetas de texto, con su clase y su estilo, y las imágenes del propio libro. Así nada de lo que traiga el archivo puede ejecutarse en la app. */
     String limpiar(String archivo) throws IOException {
         StringBuilder s = new StringBuilder();
         Matcher m = TROZO.matcher(texto(archivo));
@@ -137,11 +175,13 @@ final class Epub {
             if (t.equals("img") || t.equals("image")) {
                 String r = attr(m.group(3), t.equals("img") ? "src" : "xlink:href");
                 if (r.length() == 0) r = attr(m.group(3), "href");
-                if (r.length() > 0 && !r.matches("[a-zA-Z]+:.*")) { r = resolver(dir(archivo), r); if (z.entradas.containsKey(r)) s.append("<img src=\"").append(url(r)).append("\" alt=\"\">"); }
-            } else if (t.matches(VALEN)) {
-                if (t.equals("br") || t.equals("hr")) s.append('<').append(t).append('>');
-                else if (sola) s.append('<').append(t).append("></").append(t).append('>');
-                else s.append(cierra ? "</" : "<").append(t).append('>');
+                if (r.length() > 0 && !r.matches("[a-zA-Z]+:.*")) { r = resolver(dir(archivo), r); if (z.entradas.containsKey(r)) s.append("<img src=\"").append(url(r)).append("\" alt=\"").append(segura(attr(m.group(3), "alt"))).append('"').append(pinta(m.group(3))).append('>'); }
+            } else {
+                if (t.equals("a") || t.equals("font")) t = "span"; else if (t.matches("header|footer|main|aside|nav")) t = "div";
+                if (!t.matches(VALEN)) continue;
+                if (t.equals("br") || t.equals("hr")) { if (!cierra) s.append('<').append(t).append('>'); }
+                else if (sola) s.append('<').append(t).append(pinta(m.group(3))).append("></").append(t).append('>');
+                else s.append(cierra ? "</" : "<").append(t).append(cierra ? "" : pinta(m.group(3))).append('>');
             }
         }
         return s.toString();

@@ -170,6 +170,8 @@ public final class Inicio extends Activity {
     /** El tipo se saca de los primeros bytes: el nombre dentro del archivo puede mentir. */
     private static WebResourceResponse imagen(byte[] b) {
         String t = b.length > 12 && b[0] == (byte) 0xff ? "jpeg" : b.length > 12 && b[0] == (byte) 0x89 ? "png" : b.length > 12 && b[0] == 'G' ? "gif" : b.length > 12 && b[0] == 'R' && b[8] == 'W' ? "webp" : b.length > 12 && b[4] == 'f' && b[5] == 't' ? "avif" : null;
+        int f = b.length < 12 ? 0 : (b[0] & 0xff) << 24 | (b[1] & 0xff) << 16 | (b[2] & 0xff) << 8 | b[3] & 0xff; // las letras que trae un libro
+        if (f == 0x00010000 || f == 0x74727565 || f == 0x4f54544f || f == 0x774f4646 || f == 0x774f4632) return new WebResourceResponse("font/" + (f == 0x774f4632 ? "woff2" : f == 0x774f4646 ? "woff" : f == 0x4f54544f ? "otf" : "ttf"), null, new ByteArrayInputStream(b));
         return t == null ? nada() : new WebResourceResponse("image/" + t, null, new ByteArrayInputStream(b));
     }
 

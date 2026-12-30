@@ -71,11 +71,15 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
 .campo{width:100%;height:52px;padding:0 18px;border:0;border-radius:26px;background:var(--g);-webkit-user-select:text;user-select:text}
 .campo::placeholder{color:var(--t)}
-.port{position:relative;height:128px;border-radius:14px;overflow:hidden;background:var(--r)}
+.port{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--r)}
 .port img{width:100%;height:100%;object-fit:cover;display:block}
 .port b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 40px var(--co);color:var(--b)}
-.pista{position:absolute;left:8px;right:8px;bottom:8px;height:5px;border-radius:3px;background:var(--n)}
-.pista i{display:block;height:5px;border-radius:3px}
+/* Un libro: esquinas rectas, su proporción de verdad, el pliegue del lomo y el canto de las hojas */
+.port.lib{border-radius:1px;overflow:visible;box-shadow:2px 2px 0 #F2F3EE,3px 3px 0 rgba(16,18,22,.45),0 5px 10px rgba(16,18,22,.28)}.port.lib:has(img){aspect-ratio:auto}.port.lib img{height:auto;min-height:90px;max-height:190px}
+.port.lib::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.22) 3%,rgba(0,0,0,.2) 6%,transparent 10%)}
+.tres{align-items:end}
+.pista{height:4px;margin-top:9px;border-radius:2px;background:rgba(16,18,22,.2);overflow:hidden}.pista.nada{background:none}
+.pista i{display:block;height:4px;border-radius:2px;background:var(--n)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
 .cal button{height:39px;border-radius:11px;font-size:14px;font-weight:500;text-align:center}
 .lista{border-radius:24px;overflow:hidden;background:var(--c)}
@@ -114,7 +118,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bt img{display:block;max-width:100%;max-height:92%;margin:.6em auto;object-fit:contain}
 /* Las imágenes van con el fondo: en negro, las de fondo blanco se invierten y las demás se apagan; en papel, el blanco se funde con la página */
 #b.negro .bt img{filter:brightness(.72)}#b.negro .bt img.tinta{filter:invert(1) brightness(.84)}
-.bt .im{display:block;height:auto;background:var(--pa)}#b.papel .bt .im img{mix-blend-mode:multiply}.bt blockquote{margin:1em 1.4em}.bt table{max-width:100%;font-size:.85em}.bt pre{white-space:pre-wrap}
+.bt .im.linea{display:inline;background:none}.bt .im.linea img{display:inline-block;max-height:3em;margin:0;vertical-align:middle}.bt .im{display:block;text-indent:0;height:auto;background:var(--pa)}#b.papel .bt .im img{mix-blend-mode:multiply}.bt blockquote{margin:1em 1.4em}.bt table{max-width:100%;font-size:.85em}.bt pre{white-space:pre-wrap}
 .bt p{margin:0;text-indent:1.4em;orphans:2;widows:2}.bt h1+p,.bt h2+p,.bt h3+p,.bt .ct+p,.bt .cn+p,.bt .sep+p,.bt hr+p{text-indent:0}.bt li p,.bt td p{text-indent:0}.bt td,.bt th,.bt pre{text-align:left}
 .bf{position:absolute;left:20px;right:20px;bottom:calc(var(--ab) + 6px);display:flex;justify-content:space-between;font-size:12px;line-height:18px;color:var(--ap)}
 #b .lc{color:var(--b)}#b.no .lc.a{transform:translateY(-100%)}#b.no .lc.b{transform:translateY(100%)}
@@ -163,6 +167,8 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jp.si{display:block}#j:has(.jp.si) .js{visibility:hidden}
 .jp>div{position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;padding:14px 28px 20px 56px;border-radius:28px 28px 0 0;background:var(--g);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
 .jp button{width:100%;min-height:46px;padding:0 14px;border-radius:15px;font-size:15px;display:flex;align-items:center;justify-content:space-between}
+.jp .con{position:relative}.jp .mas>[role=radio]{padding-right:52px}.jp .tres3{position:absolute;right:4px;top:0;width:44px;padding:0;justify-content:center}.jp .otro{margin-top:7px;position:relative}.jp .otro::before{content:'';position:absolute;left:14px;right:14px;top:-4px;height:1px;background:var(--r)}
+.jp>.menu{left:auto;bottom:auto;display:block;padding:4px;border-radius:18px;background:#3A3F4A;box-shadow:0 6px 24px rgba(0,0,0,.5);animation:sale .12s linear}.jp .menu button{min-width:150px;min-height:44px}
 .jp [aria-checked=true]{background:var(--r);font-weight:700}
 .jl{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:34px}
 #j.ce .jl{display:flex}#j.ce .jc{display:none}#j.ce.no .jl{display:none}
@@ -315,10 +321,10 @@ const faltan = () => activas().filter((o) => o.falta && (o.ult > 0 || o.falta.di
 const sobran = () => { const r = {}; for (const o of S.obras) for (const c of o.caps) if (c[0] >= 0 && c[5] && c[7] > 0) { const k = o.g + '|' + c[1], x = r[k] = r[k] || { o, t: c[1], ids: [], n: [], by: 0, ult: 0 }; x.ids.push(c[0]); x.n.push(c[2]); x.by += c[7]; x.ult = Math.max(x.ult, c[6]); } return Object.values(r).sort((a, b) => b.by - a.by); };
 const porCat = (l) => { const r = {}; for (const x of l) r[fam(x.k)] = (r[fam(x.k)] || 0) + x.m; return r; };
 const entre = (a, b) => S.ratos.filter((r) => r.i >= a && r.i < b);
-function portada(o, alto) {
+function portada(o) {
   const c = o.caps && (o.caps.find((x) => x[0] >= 0)), src = o.img || (c ? 'mini/' + c[0] : '');
   const tot = o.k === 'peli' ? 100 : o.vistos + o.quedan, p = o.k === 'peli' ? (o.vistos ? 100 : cap(o) && cap(o)[3] ? cap(o)[4] / cap(o)[3] * 100 : 0) : tot ? o.vistos / tot * 100 : 0;
-  return `<div class="port" data-g="${esc(o.g)}" ${alto ? `style="height:${alto}px"` : ''}><b>${esc(o.t.charAt(0))}</b>${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()" style="position:relative">` : ''}${p > 0 ? `<div class="pista"><i style="width:${Math.min(100, p)}%;background:${COL[o.k]}"></i></div>` : ''}</div>`;
+  return `<div class="port ${lee(o) ? 'lib' : ''}" data-g="${esc(o.g)}"><b>${esc(o.t.charAt(0))}</b>${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()" style="position:relative">` : ''}</div><div class="pista ${p > 0 ? '' : 'nada'}"><i style="width:${Math.min(100, p)}%"></i></div>`;
 }
 /** Campo de una clave, con botón para pegar lo copiado, que además la comprueba. */
 const campoClave = (t, puesta, manda) => { const f = () => { $('ke').textContent = 'Comprobando...'; manda($('k').value.trim()); }; return `<div style="position:relative"><input class="campo" id="k" style="padding-right:96px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${t}" placeholder="${puesta ? 'Pega otra para cambiarla' : 'Tu clave'}"><button class="pas" style="position:absolute;right:4px;top:4px;padding:0 18px;background:var(--r)" ${al(() => { const c = P.pegar() || ''; if (!c) { $('ke').textContent = 'No hay nada copiado'; return; } $('k').value = c; f(); })}>Pegar</button></div><div id="ke" role="status" style="font-weight:500;margin:-6px 4px"></div><button class="gran" ${al(f)}>Comprobar y guardar</button>`; };
@@ -755,8 +761,9 @@ function muestraAjuste() { const d = V.esc === 1 ? V.des2 : V.t - (V.t - V.des2)
 function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (!V.fin && V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta);  V = null; $('j').className = ''; $('j').innerHTML = ''; P.cerrarVideo(); P.pantalla(''); document.documentElement.classList.remove('video'); $('vp').content = 'width=393, user-scalable=no'; }
 function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) cierraPanel(); else cierraVideo(); }
 function panel() {
-  const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`).join('')}</div>`;
-  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Normal']])}${col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + (V.sub ? '<button data-j="ajusta">Recolocar</button>' : '') + '<button data-j="archivo">Usar un archivo</button></div>'}</div>`;
+  const puntos = `<button class="tres3" data-j="mas3" aria-label="Más opciones de estos subtítulos" aria-haspopup="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>`;
+  const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<div class="con ${k === 'sub' && v && V[k] === v ? 'mas' : ''}"><button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>${k === 'sub' && v && V[k] === v ? puntos : ''}</div>`).join('')}</div>`;
+  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Normal']])}${col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + '<button data-j="archivo" class="otro">Usar un archivo</button></div>'}</div>`;
   q1('.jp').classList.add('si');
 }
 /** Mientras eliges audio o subtítulos el vídeo espera; al cerrar sigue si estaba en marcha. */
@@ -767,6 +774,11 @@ const JH = {
   sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); guardaAjuste(); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
   quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel: abrePanel,
   pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); V.quiere = !!V.sub; } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
+  mas3: (b) => {
+    const ya = q1('.menu'); if (ya) { ya.remove(); return; }
+    const m = document.createElement('div'), r = b.getBoundingClientRect(); m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = '<button role="menuitem" data-j="ajusta">Recolocar</button>';
+    q1('.jp').append(m); m.style.right = innerWidth - r.right + 'px'; m.style.top = (r.bottom + 60 > innerHeight ? r.top - 56 : r.bottom + 4) + 'px';
+  },
   ajusta: () => { cierraPanel(); $('j').classList.add('aj'); muestraAjuste(); if (!V.on) pausa(true); }, listo: () => { $('j').classList.remove('aj'); },
   corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { V.quiere = true; pausa(false); P.subtitulo(V.id); }
 };
@@ -774,7 +786,7 @@ const JH = {
 (() => {
   const j = $('j'); let g = null, ult = 0, tu = 0;
   const enBarra = (e) => { const c = q1('.jb').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - c.left) / c.width)) * V.dur; };
-  j.addEventListener('click', (e) => { const b = e.target.closest('[data-j]'); if (b) JH[b.dataset.j](b); else if (e.target.classList.contains('jp')) cierraPanel(); });
+  j.addEventListener('click', (e) => { const b = e.target.closest('[data-j]'), me = V && q1('.menu'); if (me && !(b && b.dataset.j === 'mas3')) { me.remove(); if (!b) return; } if (b) JH[b.dataset.j](b); else if (e.target.classList.contains('jp')) cierraPanel(); });
   j.addEventListener('pointerdown', (e) => {
     if (!V || e.target.closest('button,.jp,.jx')) return;
     g = { x: e.clientX, y: e.clientY, t: V.t, b: !!e.target.closest('.jb'), izq: e.clientX < innerWidth / 2, m: '' }; j.setPointerCapture(e.pointerId);
@@ -924,11 +936,96 @@ function abreLibro(o, i) {
   capitula();
 }
 const textoCap = (g, i) => window.textoDemo ? textoDemo(g, i) : P.capitulo(g, i);
+/** La letra propia de un trozo: la que trae el libro o, si no, una del móvil que se le parezca. */
+function letraDe(f) {
+  for (const x of f.split(',').map((y) => y.trim().replace(/^["']|["']$/g, '').toLowerCase())) {
+    if ([...LIB.caras.keys()].some((k) => k.startsWith(x + '|'))) return "'lib " + x + "'";
+    if (/mono|courier|consol|typewriter/.test(x)) return 'monospace';
+    if (/sans|arial|helvet|verdana|roboto|tahoma|trebuchet|futura|calibri|univers|frutiger|lato|montserrat|oswald/.test(x)) return 'Roboto,sans-serif';
+    if (/cursive|script|handwrit|brush/.test(x)) return 'cursive';
+    if (/serif|times|georgia|garamond|palatino|minion|caslon|bodoni/.test(x)) return SERIF;
+  }
+  return '';
+}
+const SERIF = "'Noto Serif',Georgia,serif", LIB = { g: '', caras: new Map(), base: null, letras: 0 };
+const redo = (x, a = -9, b = 99) => Math.round(Math.max(a, Math.min(b, x)) * 100) / 100;
+/** Cómo se vería un trozo en el libro. */
+function mirada(w, e) {
+  const c = w.getComputedStyle(e), n = (k) => parseFloat(c[k]) || 0, al = c.textAlign;
+  return { d: c.display, al: /center/.test(al) ? 'center' : /right|end/.test(al) ? 'right' : al === 'justify' ? al : 'left', ti: n('textIndent'), fs: n('fontSize') || 16, ff: c.fontFamily, fw: +c.fontWeight >= 600, it: c.fontStyle !== 'normal', cap: /small/.test(c.fontVariantCaps), tt: c.textTransform, ls: n('letterSpacing'), td: (c.textDecorationLine.match(/underline|line-through/) || [''])[0], co: c.color, bg: c.backgroundColor, li: c.listStyleType, w: n('width'), suelta: c.cssFloat === 'left',
+    m: { top: n('marginTop'), bottom: n('marginBottom'), left: n('marginLeft') + n('paddingLeft'), right: n('marginRight') + n('paddingRight') }, b: ['Top', 'Right', 'Bottom', 'Left'].filter((k) => c['border' + k + 'Style'] !== 'none' && n('border' + k + 'Width') > 0) };
+}
+/** Lo que distingue un trozo (v) de lo que lo rodea (p) y del párrafo normal del libro (ba). Tamaños y márgenes con tope, para que ningún libro se salga de la página. */
+function distinto(e, v, p, ba, ancho) {
+  const s = [], fuera = e.parentNode.tagName === 'BODY', H = /^H\d$/.test(e.tagName), hoja = !e.querySelector('p,div,blockquote,ul,ol,table'), rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number), viene = fuera ? { ...p, fs: ba.fs, ff: ba.ff, fw: false, it: false, cap: false, tt: 'none', ls: 0, al: ba.al } : p;
+  if (H || Math.abs(v.fs - viene.fs) > .4 && !(v.suelta && e.textContent.trim().length < 4)) s.push(`font-size:calc(var(--fs)*${redo(v.fs / ba.fs, .72, 1.9)})`);
+  if (letraDe(v.ff) !== letraDe(viene.ff)) s.push('font-family:' + (letraDe(v.ff) === letraDe(ba.ff) ? 'var(--ff)' : letraDe(v.ff) || 'var(--ff)'));
+  if (H || v.fw !== viene.fw) s.push('font-weight:' + (v.fw ? 700 : 400));
+  if (v.it !== viene.it) s.push('font-style:' + (v.it ? 'italic' : 'normal'));
+  if (v.cap !== viene.cap) s.push('font-variant-caps:' + (v.cap ? 'small-caps' : 'normal'));
+  if (v.tt !== viene.tt) s.push('text-transform:' + v.tt);
+  if (Math.abs(v.ls - viene.ls) > .3) s.push('letter-spacing:' + redo(v.ls / v.fs, -.03, .2) + 'em');
+  if (v.td) s.push('text-decoration:' + v.td);
+  const c = rgb(v.co); if (v.co !== p.co && Math.max(...c.slice(0, 3)) - Math.min(...c.slice(0, 3)) > 70) s.push(`color:color-mix(in srgb,rgb(${c.slice(0, 3)}) 60%,var(--ti))`);
+  if (/^inline|^table/.test(v.d)) return s;
+  // De bloque: colocación, márgenes y recuadros
+  const al = v.al === 'justify' && letraDe(v.ff) === 'monospace' ? 'left' : v.al; // de máquina y justificado deja huecos enormes
+  if (al !== viene.al) s.push('text-align:' + al);
+  if (hoja) { const i = /center|right/.test(v.al) ? 0 : v.ti / v.fs; if (Math.abs(i - ba.ti / ba.fs) > .25) s.push('text-indent:' + redo(i, -2, 3) + 'em'); }
+  if (H) return s;
+  const no = hoja && e.tagName === 'P' ? ba : { m: { top: 0, bottom: 0, left: 0, right: 0 }, fs: 16 };
+  for (const k of ['top', 'bottom']) if (Math.abs(v.m[k] / v.fs - no.m[k] / no.fs) > .2) s.push(`margin-${k}:${redo(v.m[k] / v.fs, 0, 3)}em`);
+  if (!/^(UL|OL|LI|DD)$/.test(e.tagName)) for (const k of ['left', 'right']) if (v.m[k] - no.m[k] > 4) s.push(`margin-${k}:${redo((v.m[k] - no.m[k]) / ancho * 100, 0, 14)}%`);
+  const f = rgb(v.bg), fondo = f[3] !== 0 && Math.min(...f.slice(0, 3)) < 245 && v.bg !== p.bg;
+  for (const k of v.b) s.push(`border-${k.toLowerCase()}:1px solid var(--ap)`);
+  if (fondo) s.push('background:color-mix(in srgb,var(--ti) 11%,transparent)', 'border-radius:.4em');
+  if (fondo || v.b.length) s.push('padding:.6em ' + (fondo || v.b.includes('Left') || v.b.includes('Right') ? '.8em' : '0'));
+  if (/^(UL|OL)$/.test(e.tagName) && v.li === 'none') s.push('list-style:none', 'padding-left:0');
+  return s;
+}
+/** Mide el capítulo con la hoja de estilos del libro, en un documento aparte y sin programas, y devuelve el texto con solo lo que distingue cada trozo. Lo normal va con tu letra. */
+function viste(partes) {
+  const sale = document.createDocumentFragment(), ancho = innerWidth - 40;
+  if (LIB.g !== B.g) { for (const c of LIB.caras.values()) document.fonts.delete(c); LIB.g = B.g; LIB.caras.clear(); LIB.base = null; LIB.letras = 0; }
+  const m = document.createElement('iframe'); m.setAttribute('sandbox', 'allow-same-origin'); m.style.cssText = `position:absolute;left:0;top:0;width:${ancho}px;height:600px;visibility:hidden;border:0`; document.body.append(m);
+  try {
+    for (const [css, clase, estilo, html] of partes) {
+      const d = m.contentDocument, w = m.contentWindow; d.open(); d.write('<!DOCTYPE html><html><head></head><body></body></html>'); d.close();
+      const st = d.createElement('style'); st.textContent = css; d.head.append(st); d.body.className = clase; d.body.style.cssText = estilo; d.body.innerHTML = html;
+      for (const i of d.images) { i.dataset.u = i.getAttribute('src'); i.dataset.a = i.alt; i.alt = ''; i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; }
+      for (const x of st.sheet ? st.sheet.cssRules : []) if (x.type === 5) {
+        const f = x.style.getPropertyValue('font-family').replace(/^["']|["']$/g, '').toLowerCase(), src = x.style.getPropertyValue('src'), de = { weight: x.style.fontWeight || 'normal', style: x.style.fontStyle || 'normal' }, k = f + '|' + de.weight + de.style;
+        if (f && /libro\//.test(src) && !LIB.caras.has(k)) try { const c = new FontFace('lib ' + f, src, de); document.fonts.add(c); LIB.caras.set(k, c); } catch (e) { /* se queda sin esa letra */ }
+      }
+      const els = [...d.body.querySelectorAll('*')], pon = new Map();
+      if (els.length < 9000) {
+        const val = new Map([d.body, ...els].map((e) => [e, mirada(w, e)])), cu = new Map(); let tot = 0;
+        // El párrafo normal es el que más letras suma. Se aprende en un capítulo largo y vale para todo el libro
+        for (const e of els) { const v = val.get(e); if (!/^(P|DIV)$/.test(e.tagName) || v.d === 'none' || e.querySelector('p,div')) continue; const n = e.textContent.length, k = [v.al, v.ti, v.fs, v.ff, v.it, v.fw].join('|'), x = cu.get(k) || [0, v]; x[0] += n; tot += n; cu.set(k, x); }
+        const may = [...cu.values()].sort((a, b) => b[0] - a[0])[0];
+        if (may && may[0] > LIB.letras && (!LIB.base || tot > 1500)) { LIB.base = may[1]; LIB.letras = tot > 1500 ? may[0] : 0; }
+        const b0 = LIB.base; if (b0) { const ba = /center|right/.test(b0.al) ? { ...b0, al: 'justify' } : b0; for (const e of els) { const v = val.get(e); pon.set(e, v.d === 'none' ? null : e.tagName === 'IMG' ? v.w > 1 ? ['width:' + redo(v.w / ancho * 100, 1, 100) + '%'] : [] : distinto(e, v, val.get(e.parentNode), ba, ancho)); } }
+      }
+      for (const e of els) {
+        const s = pon.get(e), { u, a } = e.dataset; if (s === null) { e.remove(); continue; }
+        for (const x of [...e.attributes]) e.removeAttribute(x.name);
+        if (s && s.length) e.style.cssText = s.join(';'); if (u) { e.dataset.u = u; e.dataset.a = a; }
+      }
+      while (d.body.firstChild) sale.append(document.adoptNode(d.body.firstChild));
+    }
+  } finally { m.remove(); }
+  for (const i of sale.querySelectorAll('img')) { i.alt = ''; i.src = i.dataset.u; }
+  return sale;
+}
+/** Deja un título sin los estilos del libro, salvo dónde va. */
+const pela = (e) => { const c = e.style.textAlign; for (const x of [e, ...e.querySelectorAll('*')]) x.removeAttribute('style'); if (c === 'center' || c === 'right') e.style.textAlign = c; };
+/** Una tira al principio del capítulo es su título dibujado; una lámina, no. */
+function esTitulo(im) { const h = im.titular, w = Math.min(im.naturalWidth, innerWidth - 40); if (!h) return; im.titular = null; if (w && w * im.naturalHeight / im.naturalWidth < innerHeight * .3) h.remove(); else h.style.display = ''; }
 const BLO = 'p,div,h1,h2,h3,h4,h5,h6,blockquote,section,article,figure,ul,ol,table,pre,dl';
 const llano = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** El título del capítulo, una sola vez. Cada libro lo trae a su manera: como título, como un párrafo, partido en dos, repetido o de ninguna. */
 function titula(t, nom) {
-  for (const p of t.querySelectorAll('p,div')) if (!p.firstElementChild && /^\s*[*•·⁂~—–-][\s*•·⁂~—–-]*$/.test(p.textContent)) p.className = 'sep';
+  for (const p of t.querySelectorAll('p,div')) if (!p.firstElementChild && /^\s*[*•·⁂~—–-][\s*•·⁂~—–-]*$/.test(p.textContent)) { p.className = 'sep'; p.removeAttribute('style'); }
   if (!llano(t.textContent)) return; // una lámina
   const T = llano(nom), l = [];
   // Lo que hay antes del primer párrafo de verdad
@@ -946,10 +1043,14 @@ function titula(t, nom) {
     for (const n of [2, 3]) if (l.length > i + n && junto(i, n) === l[i + n][1]) { l.splice(i + n, 1)[0][0].remove(); break; }
   }
   let k = 0; while (k < l.length && k < 3 && (esH(l[k][0]) || pega(l[k][1]))) k++; // las líneas que ya hacen de título
-  if (!k) { const j = l.findIndex((x) => esH(x[0]) || pega(x[1])); if (j > 0 && j < 3) { l.slice(0, j).forEach((x) => { x[0].className = 'cn'; }); l[j][0].className = 'ct'; return; } }
-  if (!k) { const h = document.createElement('h2'); h.className = 'ct'; h.textContent = nom; t.prepend(h); return; }
+  if (!k) { const j = l.findIndex((x) => esH(x[0]) || pega(x[1])); if (j > 0 && j < 3) { l.slice(0, j).forEach((x) => { x[0].className = 'cn'; pela(x[0]); }); l[j][0].className = 'ct'; pela(l[j][0]); return; } }
+  if (!k) { const h = document.createElement('h2'); h.className = 'ct'; h.textContent = nom;
+    // Si empieza con una imagen, puede que el título sea ella: se sabe al cargarla
+    const im = t.querySelector('img'); if (im && (!l[0] || im.compareDocumentPosition(l[0][0]) & 4)) { if (pega(llano(im.dataset.a || '') || '-')) return; im.titular = h; h.style.display = 'none'; }
+    t.prepend(h); return;
+  }
   const num = (x) => /^((capitulo|chapter|parte|part|libro) )?(\d+|[ivxlc]+|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)$/.test(x);
-  l.slice(0, k).forEach(([e, x], i) => { e.className = k > 1 && i < k - 1 && num(x) ? 'cn' : i < 2 ? 'ct' : ''; });
+  l.slice(0, k).forEach(([e, x], i) => { e.className = k > 1 && i < k - 1 && num(x) ? 'cn' : i < 2 ? 'ct' : ''; if (e.className) pela(e); });
 }
 /** Dibujo o texto sobre blanco: se puede invertir sin que quede raro. Una foto o algo en color, no. */
 function deTinta(im) {
@@ -960,13 +1061,13 @@ function deTinta(im) {
     return borde > (4 * n - 4) * .75 && claros > n * n * .4 && color < n * n * .06;
   } catch (e) { return false; }
 }
-function capitula() { B.fin = false; const t = $('b').querySelector('.bt'); const h = textoCap(B.g, B.i); t.innerHTML = h.replace(/(^|[\s>])—(?=[^\s<])/g, '$1—\u2060'); /* la raya no se queda sola al final de la línea */ t.lang = P.idioma(B.g) || 'es'; titula(t, B.caps[B.i][0]); for (const im of t.querySelectorAll('img')) { const c = document.createElement('span'); c.className = 'im'; im.replaceWith(c); c.append(im); im.onload = () => { if (B) { im.classList.toggle('tinta', deTinta(im)); compon(); } }; im.onerror = () => { if (B) compon(); }; } $('bc').textContent = B.det = B.caps[B.i][0]; compon(); }
+function capitula() { B.fin = false; const t = $('b').querySelector('.bt'); const h = textoCap(B.g, B.i); t.replaceChildren(viste((/^\[\[/.test(h) ? JSON.parse(h) : [['', '', '', h]]).map((x) => [x[0], x[1], x[2], x[3].replace(/(^|[\s>])—(?=[^\s<])/g, '$1—\u2060')]))); /* la raya no se queda sola al final de la línea */ t.lang = P.idioma(B.g) || 'es'; titula(t, B.caps[B.i][0]); for (const im of t.querySelectorAll('img')) { const c = document.createElement('span'); c.className = im.parentNode.closest('p,div,h1,h2,h3') !== t && llano(im.parentNode.closest('p,div,h1,h2,h3').textContent) ? 'im linea' : 'im'; im.replaceWith(c); c.append(im); im.onload = () => { if (B) { esTitulo(im); im.classList.toggle('tinta', deTinta(im)); compon(); } }; im.onerror = () => { if (B) { esTitulo(im); compon(); } }; } $('bc').textContent = B.det = B.caps[B.i][0]; compon(); if (LIB.caras.size) document.fonts.ready.then(() => { if (B) compon(); }); }
 /** Al releer un libro acabado no se pierde que lo habías terminado. */
 const sitioB = (fin) => { if (!B.yalo || fin) P.libro(B.g, B.t, B.i + B.n / B.tot, !!fin); };
 /** Reparte el capítulo en páginas con la letra puesta y vuelve al mismo punto. */
 function compon() {
   const t = $('b').querySelector('.bt'); t.style.transition = 'none'; t.style.transform = 'none'; t.style.font = `400 ${LET.tam}px/1.55 ${LET.tipo === 'serif' ? "'Noto Serif',Georgia,serif" : 'Roboto,sans-serif'}`;
-  t.style.columnWidth = innerWidth - 40 + 'px';
+  t.style.setProperty('--fs', LET.tam + 'px'); t.style.setProperty('--ff', LET.tipo === 'serif' ? SERIF : 'Roboto,sans-serif'); t.style.columnWidth = innerWidth - 40 + 'px';
   B.tot = Math.max(1, Math.round((t.scrollWidth + 40) / innerWidth)); B.n = Math.min(B.tot - 1, Math.floor(B.f * B.tot + .001)); aPag(0, false);
 }
 function aPag(dx, anim) { const t = $('b').querySelector('.bt'); t.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none'; t.style.transform = `translateX(${-B.n * innerWidth + dx}px)`; if (!dx) pieB(); }

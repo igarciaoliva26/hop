@@ -242,7 +242,11 @@ final class Lecturas {
         Lec l = buscar(grupo);
         if (l == null || l.doc == null) return "<p>Este libro ya no está en el móvil.</p>";
         String id = Catalogo.nombre(l.doc);
-        try { return ((Epub) abierto(id, false)[1]).capitulo(i).replace("<img src=\"@/", "<img src=\"libro/" + id + "/"); }
+        try {
+            JSONArray r = new JSONArray();
+            for (String[] p : ((Epub) abierto(id, false)[1]).partes(i)) { JSONArray x = new JSONArray(); for (String s : p) x.put(s.replace("\"@/", "\"libro/" + id + "/")); r.put(x); }
+            return r.toString();
+        }
         catch (IOException e) { return "<p>No se puede leer este capítulo: " + e.getMessage() + ".</p>"; }
     }
 
