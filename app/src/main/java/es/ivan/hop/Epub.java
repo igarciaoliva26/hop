@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 final class Epub {
     static final class Cap { String titulo; int letras; final List<String> archivos = new ArrayList<String>(); }
 
-    String titulo = "", autor = "", portada;
+    String titulo = "", autor = "", idioma = "", portada;
     final List<Cap> caps = new ArrayList<Cap>();
     private final Zip z;
 
@@ -28,7 +28,7 @@ final class Epub {
         if (z.entradas.containsKey("META-INF/rights.xml") || z.entradas.containsKey("META-INF/encryption.xml") && texto("META-INF/encryption.xml").matches("(?s).*CipherReference[^>]*URI=\"[^\"]*\\.(x?html?|xml)\".*"))
             throw new IOException("lleva protección anticopia");
         String o = texto(opf);
-        titulo = dentro(o, "title"); autor = dentro(o, "creator");
+        titulo = dentro(o, "title"); autor = dentro(o, "creator"); idioma = dentro(o, "language").toLowerCase(Locale.ROOT); if (!idioma.matches("[a-z]{2,3}(-[a-z0-9]+)*")) idioma = "";
         // El manifiesto: identificador, archivo y tipo
         Map<String, String> ruta = new HashMap<String, String>(), tipo = new HashMap<String, String>();
         String toc = null, nav = null, cubierta = null;

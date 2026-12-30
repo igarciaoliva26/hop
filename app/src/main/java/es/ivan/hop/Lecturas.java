@@ -232,6 +232,12 @@ final class Lecturas {
 
     byte[] imagen(String id, String ruta) throws IOException { return ((Zip) abierto(id, false)[0]).leer(ruta); }
 
+    /** Para partir bien las palabras al final de la línea. */
+    String idioma(String grupo) {
+        Lec l = buscar(grupo);
+        try { return l == null || l.doc == null ? "" : ((Epub) abierto(Catalogo.nombre(l.doc), false)[1]).idioma; } catch (IOException e) { return ""; }
+    }
+
     String capitulo(String grupo, int i) {
         Lec l = buscar(grupo);
         if (l == null || l.doc == null) return "<p>Este libro ya no está en el móvil.</p>";

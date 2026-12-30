@@ -37,7 +37,7 @@ with sync_playwright() as p:
     f.evaluate("pest('hoy')"); w(400); ok('Sigue leyendo' in f.inner_text('#v'),'hoy con lectura')
     f.evaluate("pest('biblioteca')"); w(400); f.evaluate("$('v').scrollTop=9999"); w(300); foto(); f.click('section >> button:has-text("Olmos")'); w(500); foto(); f.click('.gran'); w(500); foto()
     x0=f.evaluate('[B.i,B.n]'); ok(g.is_visible('#s'),'libro: hora y batería siempre'); f.click('#b',position=dict(x=360,y=400)); w(300); ok(f.evaluate('B.n')==x0[1]+1,'pasa página'); f.click('#b',position=dict(x=196,y=400)); w(300); foto(); f.click('[data-b=letra]'); w(300); fr=f.evaluate('B.f'); f.click('[data-b=mide][data-v="1"]'); f.click('[data-v=papel]'); w(300); foto(); ok(abs(f.evaluate('B.n/B.tot')-fr)<.06,'mantiene el sitio'); f.evaluate('atras()'); f.click('[data-b=indice]'); w(300); foto(); f.click('[data-b=va] >> nth=5'); w(300)
-    ok(f.evaluate("(()=>{const t=document.querySelector('.bt');return Math.abs((t.scrollWidth+52)/innerWidth-B.tot)<.02})()"),'páginas exactas')
+    ok(f.evaluate("(()=>{const t=document.querySelector('.bt');return Math.abs((t.scrollWidth+40)/innerWidth-B.tot)<.02})()"),'páginas exactas')
     w(200); g.screenshot(path='/tmp/rp.png'); ok(g.evaluate("document.getElementById('s').className")=='o','barra oscura sobre papel'); f.evaluate('pasaB(-1)'); w(250); ok(f.evaluate('B.i')==4 and f.evaluate('B.n===B.tot-1'),'atrás va al final del anterior'); f.evaluate('pasaB(1)'); 
     v0=f.evaluate('B.vel'); f.evaluate("B.i=0;B.f=0;capitula()")
     for k in range(12): f.evaluate("B.desde=Date.now()-60000;pasaB(1)")

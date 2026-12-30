@@ -367,6 +367,7 @@ public final class Inicio extends Activity {
                 v.setSystemUiVisibility(oscura ? v.getSystemUiVisibility() | f : v.getSystemUiVisibility() & ~f);
             } });
         }
+        @JavascriptInterface public String idioma(String g) { return lecturas.idioma(g); }
         @JavascriptInterface public String capitulo(String g, int i) { return lecturas.capitulo(g, i); }
         @JavascriptInterface public void pagina(final String g, final String clave, final String nombre, final int n, final int paginas) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, clave, nombre, n, false, paginas); } }); }
         @JavascriptInterface public void leido(final String g, final String clave, final String nombre, final int paginas, final boolean si) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, clave, nombre, 0, si, paginas); repasar(); } }); }
