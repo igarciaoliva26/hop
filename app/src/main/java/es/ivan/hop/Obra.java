@@ -9,6 +9,7 @@ final class Obra {
     static final class Info {
         int[] temporadas = {};  // capítulos ya emitidos de cada temporada; la posición 0 es la T1
         int minutos;
+        boolean sigue;          // los capítulos no vuelven a empezar en cada temporada: la segunda va del 25 al 48
         long bytes;             // tamaño medio por capítulo de su categoría, para estimar
     }
 
@@ -27,9 +28,9 @@ final class Obra {
     long bytesFaltan;
     boolean corrido;            // anime numerado sin contar temporadas: "Serie 30"
 
-    /** La temporada y el capítulo como se enseñan. Los archivos numerados de corrido se reparten con lo que dice el catálogo. */
+    /** La temporada y el capítulo como se enseñan. Lo numerado de corrido se reparte en temporadas y conserva su número. */
     int[] vista(int t, int c) {
-        if (corrido) for (int i = 0; i < info.temporadas.length; i++) { if (c <= info.temporadas[i] || i == info.temporadas.length - 1) return new int[] { i + 1, c }; c -= info.temporadas[i]; }
+        if (corrido) for (int i = 0, n = c; i < info.temporadas.length; i++) { if (n <= info.temporadas[i] || i == info.temporadas.length - 1) return new int[] { i + 1, c }; n -= info.temporadas[i]; }
         return new int[] { t, c };
     }
     String etiqueta(Ficha f) { int[] v = vista(f.temporada, f.capitulo); return f.episodio() ? "T" + v[0] + " E" + v[1] : f.etiqueta(); }

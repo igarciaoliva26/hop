@@ -248,20 +248,51 @@ final class Subtitulos {
         return sonido ? Dentro.oir(c, f.archivo) : null;
     }
 
-    /** Baja el mejor. Con referencia prueba hasta tres y se queda el primero que encaje de verdad. Devuelve cómo ha quedado, o null si no hay ninguno. */
-    private static String poner(Context c, Ficha f, JSONArray l, Fuentes fuentes, boolean[] ref) throws IOException, JSONException {
-        List<Srt.Frase> primero = null;
+    /** Lo que está puesto pero aún no se sabe si encaja: {vídeo, los otros que había}. */
+    private static final java.util.Queue<Object[]> dudas = new java.util.concurrent.ConcurrentLinkedQueue<Object[]>();
+    private static final String DUDA = "por comprobar";
+
+    /** Baja el primero que se pueda leer y lo pone ya. Si encaja se mira después, que hay que escuchar la peli entera. Devuelve cómo ha quedado, o null si no hay ninguno. */
+    private static String poner(Context c, Ficha f, JSONArray l, Fuentes fuentes) throws IOException, JSONException {
         IOException fallo = null;
-        for (int i = 0; i < Math.min(primero == null ? 3 : ref == null ? 0 : 3, l.length()); i++) {
+        for (int i = 0; i < Math.min(3, l.length()); i++) {
             List<Srt.Frase> s;
             try { s = bajar(c, l.getJSONObject(i).getString("u"), f); } catch (IOException e) { if (e.getMessage() == null || !e.getMessage().matches("vacío|40[34]|410|5\\d\\d")) throw e; if (!e.getMessage().equals("vacío")) fallo = e; continue; } // ese archivo falla: el siguiente
-            if (primero == null) primero = s;
-            Sincro.Ajuste a = ref == null ? null : Sincro.buscar(ref, s);
-            if (a != null) { guardar(fuentes, f, Srt.mover(s, a.escala, a.ms)); return "encaja"; }
+            guardar(fuentes, f, s);
+            JSONArray otros = new JSONArray();
+            for (int k = i + 1; k < Math.min(i + 3, l.length()); k++) otros.put(l.get(k));
+            dudas.add(new Object[] { f, otros });
+            return DUDA;
         }
-        if (primero == null) { if (fallo != null) throw fallo; return null; } // no se ha podido bajar, que no es lo mismo que no haberlo
-        guardar(fuentes, f, primero);
-        return "sin comprobar";
+        if (fallo != null) throw fallo; // no se ha podido bajar, que no es lo mismo que no haberlo
+        return null;
+    }
+
+    private static final Object OYENDO = new Object();
+
+    /** Compara los que se han puesto con el vídeo y los recoloca, o prueba otro si ese no es de tu versión. Va despacio y no hace esperar a nadie. */
+    static void comprobar(Context c, Datos datos, Fuentes fuentes) {
+        synchronized (OYENDO) {
+            Object[] x;
+            while (!Thread.currentThread().isInterrupted() && (x = dudas.poll()) != null) {
+                Ficha f = (Ficha) x[0];
+                JSONArray otros = (JSONArray) x[1];
+                String k = "sub|" + f.clave(), sub = fuentes.subtitulo(f.ruta), como = "sin comprobar";
+                if (sub == null || !datos.dato(k, "").equals(DUDA)) continue; // ya lo has tocado tú
+                boolean[] ref = referencia(c, f, true);
+                if (Thread.currentThread().isInterrupted()) return; // se queda por comprobar para la próxima
+                try {
+                    for (int i = -1; ref != null && i < otros.length(); i++) {
+                        List<Srt.Frase> s = i < 0 ? Srt.leer(Srt.texto(fuentes.leer(sub))) : bajar(c, otros.getJSONObject(i).getString("u"), f);
+                        Sincro.Ajuste a = Sincro.buscar(ref, s);
+                        if (a == null) continue;
+                        if (!datos.dato(k, "").equals(DUDA)) break;
+                        guardar(fuentes, f, Srt.mover(s, a.escala, a.ms)); como = "encaja"; break;
+                    }
+                } catch (IOException e) { /* se queda el que estaba */ } catch (JSONException e) { /* igual */ }
+                if (datos.dato(k, "").equals(DUDA)) datos.guardarDato(k, como);
+            }
+        }
     }
 
     static void guardar(Fuentes fuentes, Ficha f, List<Srt.Frase> l) throws IOException {
@@ -270,7 +301,7 @@ final class Subtitulos {
     }
 
     static String elegido(Context c, Ficha f, String u, Fuentes fuentes, Datos datos) throws IOException, JSONException {
-        String r = poner(c, f, new JSONArray().put(new JSONObject().put("u", u)), fuentes, referencia(c, f, true));
+        String r = poner(c, f, new JSONArray().put(new JSONObject().put("u", u)), fuentes);
         if (r != null) datos.guardarDato("sub|" + f.clave(), r);
         return r;
     }
@@ -287,6 +318,8 @@ final class Subtitulos {
      * Se para si llega al límite del día y sigue al siguiente; lo que no encuentra lo vuelve a buscar a la semana.
      */
     interface Paso { void va(String s); }
+    /** Has pulsado Actualizar información: lo automático se aparta. */
+    static volatile boolean pedido;
 
     /** Olvida las esperas: lo que no apareció o quedó a medias se busca otra vez ahora. */
     static void yaMismo(Context c) { ajustes(c).edit().putLong("subs_desde", System.currentTimeMillis()).remove("subs_espera").remove("os_espera").apply(); }
@@ -306,10 +339,12 @@ final class Subtitulos {
         List<Ficha> l0 = pendientes(datos.todo());
         int van = 0;
         for (Ficha f : l0) {
+            if (paso == null && pedido) return puestos > 0;
             van++;
             if (!fuentes.alcanza(f.ruta)) continue;
             String antes = datos.dato("sub|" + f.clave(), "");
-            if (antes.equals("no hace falta") || vale(fuentes.subtitulo(f.ruta))) continue;
+            if (antes.equals("no hace falta")) continue;
+            if (vale(fuentes.subtitulo(f.ruta))) { if (antes.equals(DUDA)) { boolean ya = false; for (Object[] x : dudas) ya |= ((Ficha) x[0]).archivo == f.archivo; if (!ya) dudas.add(new Object[] { f, new JSONArray() }); } continue; }
             if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0) && ahora - Long.parseLong(antes.substring(3)) < 7 * 86400000L) // lo que no apareció antes de tener clave se vuelve a buscar
                 { sin++; continue; }
             if (para) { quedan++; continue; }
@@ -318,11 +353,11 @@ final class Subtitulos {
             if (enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
             try {
                 JSONArray l = buscar(c, f, datos);
-                String r = l.length() == 0 ? null : poner(c, f, l, fuentes, referencia(c, f, true));
+                String r = l.length() == 0 ? null : poner(c, f, l, fuentes);
                 datos.guardarDato("sub|" + f.clave(), r == null ? "no|" + ahora : r);
                 seguidos = 0;
                 if (r == null) sin++; else puestos++;
-                Thread.sleep(1500); // sin prisa: su servicio limita las peticiones seguidas
+                Thread.sleep(paso == null ? 1500 : 400); // sin prisa: su servicio limita las peticiones seguidas
             } catch (IOException e) {
                 error = error(e); quedan++;
                 if ("406".equals(e.getMessage())) { a.edit().putLong("os_espera", ahora + 20 * 3600000L).apply(); continue; } // se acabó el respaldo por hoy; SubDL sigue

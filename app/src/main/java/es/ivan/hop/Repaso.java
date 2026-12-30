@@ -31,8 +31,12 @@ public final class Repaso extends JobService {
         hilo = new Thread() { @Override public void run() {
             try {
                 Datos d = Datos.de(Repaso.this);
-                new Catalogo(Repaso.this).actualizar(d.foto());
-                Subtitulos.repasar(getApplicationContext(), d, new Fuentes(Repaso.this));
+                Catalogo k = new Catalogo(Repaso.this);
+                Fuentes f = new Fuentes(Repaso.this);
+                k.actualizar(d.foto());
+                Subtitulos.repasar(getApplicationContext(), d, f);
+                k.temporadas(d.foto(), null);
+                Subtitulos.comprobar(getApplicationContext(), d, f);
                 Widget.actualizar(Repaso.this);
             } finally { jobFinished(p, false); }
         } };

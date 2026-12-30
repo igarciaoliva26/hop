@@ -305,6 +305,19 @@ final class Datos extends SQLiteOpenHelper {
         return r;
     }
 
+    /** Cambia solo las temporadas de un título, si las nuevas separan mejor. */
+    void temporadas(String grupo, String nuevas) {
+        Cursor c = getReadableDatabase().rawQuery("SELECT temporadas FROM catalogo WHERE grupo=?", new String[] { grupo });
+        String t = c.moveToFirst() ? c.getString(0) : null;
+        c.close();
+        if (t == null) return;
+        ContentValues v = new ContentValues();
+        String m = Catalogo.mejores(t, nuevas);
+        if (!m.equals(t)) guardarDato("sigue|" + grupo, "1"); // TMDB los numera seguidos
+        v.put("temporadas", m);
+        getWritableDatabase().update("catalogo", v, "grupo=?", new String[] { grupo });
+    }
+
     void catalogo(String grupo, ContentValues v) {
         v.put("grupo", grupo);
         v.put("mirado", System.currentTimeMillis());
@@ -331,6 +344,8 @@ final class Datos extends SQLiteOpenHelper {
         x.leyendo = leyendo();
         x.catalogo = catalogo();
         Map<String, Obra.Info> infos = new HashMap<String, Obra.Info>();
+        Map<String, String> sigue = datos("sigue|");
+        for (Map.Entry<String, Entrada> e : x.catalogo.entrySet()) e.getValue().info.sigue = "1".equals(sigue.get("sigue|" + e.getKey()));
         for (Map.Entry<String, Entrada> e : x.catalogo.entrySet()) if (e.getValue().info.temporadas.length > 0) infos.put(e.getKey(), e.getValue().info);
         Map<String, Long> ab = new HashMap<String, Long>();
         Cursor c = getReadableDatabase().rawQuery("SELECT grupo, cuando FROM abandono", null);

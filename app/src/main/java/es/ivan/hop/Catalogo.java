@@ -64,10 +64,12 @@ final class Catalogo {
         if (!ajustes.getBoolean("catalogo", true)) return false;
         boolean algo = false;
         long ahora = System.currentTimeMillis();
-        boolean todos = paso != null || ajustes.getInt("catalogo_modo", 0) < 2;
+        boolean todos = paso != null || ajustes.getInt("catalogo_modo", 0) < 3;
         int van = 0; // han cambiado los datos que se piden: se vuelven a mirar una vez
         try {
             if (clave().length() > 0) for (Obra o : x.obras) {
+                if (paso == null && Subtitulos.pedido) return algo;
+                pedida = paso != null;
                 if (paso != null) paso.va("Datos: " + o.titulo + " (" + ++van + " de " + x.obras.size() + ")");
                 Datos.Entrada e = x.catalogo.get(o.grupo);
                 if (!todos && e != null && ahora - e.mirado < SEMANA) continue;
@@ -82,7 +84,7 @@ final class Catalogo {
                 algo = true;
                 try { Thread.sleep(2500); } catch (InterruptedException i) { Thread.currentThread().interrupt(); break; } // AniList limita las peticiones por minuto
             }
-            ajustes.edit().putInt("catalogo_modo", 2).remove("catalogo_error").putLong("catalogo_fecha", ahora).apply();
+            ajustes.edit().putInt("catalogo_modo", 3).remove("catalogo_error").putLong("catalogo_fecha", ahora).apply();
         } catch (IOException e) {
             String m = String.valueOf(e.getMessage());
             // Sin conexión es lo normal fuera de casa: no es un error que haya que enseñar
@@ -94,6 +96,27 @@ final class Catalogo {
     }
 
     static String manga(String titulo) { return "m|" + Nombres.normal(titulo); }
+
+    private final Map<String, String> japones = new java.util.LinkedHashMap<String, String>(); // anime sin temporadas de AniList: su título original
+
+    /** Lo lento va aparte: AniList deja preguntar poco y cada anime son varias preguntas. */
+    synchronized boolean temporadas(Datos.Foto x, Subtitulos.Paso paso) {
+        boolean algo = false;
+        int van = 0, son = japones.size();
+        for (Obra o : x.obras) {
+            String t = japones.get(o.grupo);
+            if (t == null) continue;
+            if (paso == null && Subtitulos.pedido || Thread.currentThread().isInterrupted()) return algo;
+            if (paso != null) paso.va("Temporadas: " + o.titulo + " (" + ++van + " de " + son + ")");
+            String a = porTemporadas(t);
+            japones.remove(o.grupo);
+            if (a.length() == 0) continue;
+            datos.guardarDato("anilist|" + o.grupo, System.currentTimeMillis() + "|" + a);
+            datos.temporadas(o.grupo, a);
+            algo = true;
+        }
+        return algo;
+    }
 
     private void video(Obra o, Datos.Entrada previa) throws IOException, JSONException {
         boolean serie = o.grupo.startsWith("s|");
@@ -122,7 +145,13 @@ final class Catalogo {
         v.put("anio", f.matches("\\d{4}.*") ? Integer.parseInt(f.substring(0, 4)) : 0);
         if (serie) {
             String ts = temporadas(d);
-            if (anime(r)) ts = mejores(ts, porTemporadas(d.optString("original_name", o.titulo)));
+            if (anime(r)) {
+                String[] a = datos.dato("anilist|" + o.grupo, "").split("\\|"); // "fecha|24,24,12"
+                if (a.length < 2 || System.currentTimeMillis() - Long.parseLong(a[0]) > SEMANA) japones.put(o.grupo, d.optString("original_name", o.titulo));
+                String m = a.length > 1 ? mejores(ts, a[1]) : ts;
+                datos.guardarDato("sigue|" + o.grupo, m.equals(ts) ? "" : "1");
+                ts = m;
+            }
             v.put("temporadas", ts);
             JSONArray m = d.optJSONArray("episode_run_time");
             v.put("minutos", m == null || m.length() == 0 ? 0 : m.optInt(0));
@@ -262,8 +291,9 @@ final class Catalogo {
 
     private static String texto(JSONObject d, String k) { return d.isNull(k) ? "" : d.optString(k); }
 
+    private boolean pedida; // con prisa no se bajan otra vez las portadas que ya están
     private void bajar(String ruta, String ancho, File f) throws IOException {
-        if (ruta.length() == 0) return;
+        if (ruta.length() == 0 || pedida && f.exists() && System.currentTimeMillis() - f.lastModified() < 4 * SEMANA) return;
         byte[] b = Red.leer(ancho == null ? ruta : "https://image.tmdb.org/t/p/" + ancho + ruta, null);
         File t = new File(f.getPath() + ".tmp"); // si se corta a medias, la anterior sigue entera
         FileOutputStream o = new FileOutputStream(t);

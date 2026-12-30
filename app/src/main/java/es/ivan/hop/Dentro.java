@@ -24,8 +24,8 @@ final class Dentro {
     private static boolean conFrases;
 
     /** Pistas de un .mkv; vacío en otros formatos. Con frases, lee también los subtítulos que lleva. Recuerda el último vídeo. */
-    static synchronized List<Mkv.Pista> pistas(Context c, long archivo, boolean frases) {
-        if (archivo == ultimo && (conFrases || !frases)) return suyas;
+    static List<Mkv.Pista> pistas(Context c, long archivo, boolean frases) {
+        synchronized (Dentro.class) { if (archivo == ultimo && (conFrases || !frases)) return suyas; }
         List<Mkv.Pista> r = new ArrayList<Mkv.Pista>();
         try {
             ParcelFileDescriptor p = c.getContentResolver().openFileDescriptor(Datos.uri(archivo), "r");
@@ -34,7 +34,8 @@ final class Dentro {
                 try { if (Mkv.es(i.getChannel())) { Mkv m = new Mkv(i.getChannel()); if (frases) m.frases(); r = m.pistas; } } finally { i.close(); }
             }
         } catch (IOException e) { r = new ArrayList<Mkv.Pista>(); }
-        ultimo = archivo; suyas = r; conFrases = frases;
+        // Leer las frases de una peli grande puede llevar minutos: se hace sin cerrar el paso a quien solo quiere saber qué pistas hay
+        synchronized (Dentro.class) { ultimo = archivo; suyas = r; conFrases = frases; }
         return r;
     }
 

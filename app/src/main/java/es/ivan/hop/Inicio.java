@@ -61,7 +61,8 @@ public final class Inicio extends Activity {
     private static final int CARPETA = 1, RESTAURAR = 20, BORRAR = 21, SUBTITULO = 22;
 
     // Lo que tarda por la red va aparte, para que nunca haga esperar a lo que apuntas
-    private final ExecutorService fondo = Executors.newSingleThreadExecutor(), red = Executors.newSingleThreadExecutor();
+    private final ExecutorService fondo = Executors.newSingleThreadExecutor(), red = Executors.newSingleThreadExecutor(),
+            pide = Executors.newCachedThreadPool(), lento = Executors.newSingleThreadExecutor(); // lo que pides tú no espera a lo automático, y comprobar subtítulos no hace esperar a nadie
     private WebView web;
     private Datos datos;
     private Fuentes fuentes;
@@ -136,7 +137,7 @@ public final class Inicio extends Activity {
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (rep.abierto()) rep.girado(); }
     @Override protected void onPause() { if (rep.abierto()) { rep.pausa(); js("motorPausa()"); } super.onPause(); }
     @Override protected void onResume() { super.onResume(); if (lista) cargar(); }
-    @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); pide.shutdownNow(); lento.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
     @Override public void onBackPressed() {
@@ -199,6 +200,8 @@ public final class Inicio extends Activity {
                     boolean c = catalogo.actualizar(foto);
                     if (c && !fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } });
                     Subtitulos.repasar(getApplicationContext(), datos, fuentes);
+                    if (foto != null) catalogo.temporadas(foto, null);
+                    comprobar();
                     if (fondo.isShutdown()) return;
                     fondo.execute(new Runnable() { @Override public void run() { mandar(); lista(); Widget.actualizar(Inicio.this); } });
                 } });
@@ -206,6 +209,7 @@ public final class Inicio extends Activity {
         });
     }
 
+    private void comprobar() { if (!lento.isShutdown()) lento.execute(new Runnable() { @Override public void run() { Subtitulos.comprobar(getApplicationContext(), datos, fuentes); if (!fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } }); } }); }
     private void lista() { fuentes.lista(Calculo.lista(foto.obras, datos.deseos(), new SimpleDateFormat("d/M/yyyy", Locale.ROOT).format(new Date()))); }
 
     private void mandar() {
@@ -463,7 +467,7 @@ public final class Inicio extends Activity {
 
         // ---- Subtítulos de OpenSubtitles
         @JavascriptInterface public void buscarSubs(final String id) {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 String r, e = null;
                 try {
                     Ficha f = datos.buscar(Long.parseLong(id));
@@ -475,21 +479,22 @@ public final class Inicio extends Activity {
             } });
         }
         @JavascriptInterface public void bajarSub(final String id, final String sub) {
-            red.execute(new Runnable() { @Override public void run() {
-                String e = null, como = null;
+            pide.execute(new Runnable() { @Override public void run() {
+                String e = null;
                 try {
                     Ficha f = datos.buscar(Long.parseLong(id));
                     if (f == null) e = "Ese vídeo ya no está";
                     else if (!fuentes.alcanza(f.ruta)) e = "Este vídeo está fuera de la carpeta de Hop. Muévelo dentro";
-                    else { como = Subtitulos.elegido(Inicio.this, f, sub, fuentes, datos); if (como == null) e = "Ese archivo no trae subtítulos que se puedan leer"; }
+                    else { if (Subtitulos.elegido(Inicio.this, f, sub, fuentes, datos) == null) e = "Ese archivo no trae subtítulos que se puedan leer"; }
                 } catch (IOException x) { e = Subtitulos.error(x); }
                 catch (JSONException x) { e = "Respuesta de SubDL que no entiendo"; }
-                js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + "," + "encaja".equals(como) + ")");
+                js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
+                if (e == null) comprobar();
                 if (e == null) cambiar(new Runnable() { @Override public void run() { } });
             } });
         }
         @JavascriptInterface public void claveSubs(final String clave) {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 String e = Subtitulos.comprobar(Inicio.this, clave.trim());
                 js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
                 if (e == null) hacer(new Runnable() { @Override public void run() { cargar(); } });
@@ -497,7 +502,7 @@ public final class Inicio extends Activity {
         }
 
         @JavascriptInterface public void claveRespaldo(final String clave) {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 String e = Subtitulos.ponerRespaldo(Inicio.this, clave.trim());
                 js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
                 if (e == null) hacer(new Runnable() { @Override public void run() { cargar(); } });
@@ -506,11 +511,13 @@ public final class Inicio extends Activity {
 
         /** Busca ahora mismo todo lo que falte, sin esperar a cuando le toque. */
         @JavascriptInterface public void actualizarTodo() {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 final Subtitulos.Paso p = new Subtitulos.Paso() { @Override public void va(String s) { js("actualizando(" + JSONObject.quote(s) + ")"); } };
                 String e = null;
+                if (Subtitulos.pedido) return;
                 if (!Repaso.wifi(Inicio.this)) e = "Hace falta wifi";
-                else {
+                else try {
+                    Subtitulos.pedido = true;
                     p.va("Mirando tu carpeta");
                     lecturas.mirar(); fuentes.actualizar();
                     foto = datos.foto();
@@ -518,7 +525,9 @@ public final class Inicio extends Activity {
                     if (!fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } });
                     Subtitulos.yaMismo(Inicio.this);
                     Subtitulos.repasar(getApplicationContext(), datos, fuentes, p);
-                }
+                    catalogo.temporadas(foto, p);
+                    comprobar();
+                } finally { Subtitulos.pedido = false; }
                 final String fin = "actualizado(" + (e == null ? "null" : JSONObject.quote(e)) + ")";
                 if (fondo.isShutdown()) return;
                 fondo.execute(new Runnable() { @Override public void run() { mandar(); lista(); Widget.actualizar(Inicio.this); js(fin); } });
@@ -527,7 +536,7 @@ public final class Inicio extends Activity {
 
         // ---- Versiones nuevas
         @JavascriptInterface public void buscarVersion() {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 String[] v = null; String e = null;
                 try { v = Actualizar.mirar(); } catch (IOException x) { e = String.valueOf(x.getMessage()).matches("\\d{3}") ? "GitHub ha respondido con el error " + x.getMessage() : "No he podido conectar. Comprueba el wifi"; }
                 catch (JSONException x) { e = "Respuesta de GitHub que no entiendo"; }
@@ -536,7 +545,7 @@ public final class Inicio extends Activity {
             } });
         }
         @JavascriptInterface public void instalar() {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 final String[] v = version;
                 if (v == null) return;
                 try { fuentes.intentar(Fuentes.COPIAS); Actualizar.instalar(Inicio.this, v[2], v[3]); }
@@ -599,7 +608,7 @@ public final class Inicio extends Activity {
             } });
         }
         @JavascriptInterface public void clave(final String c) {
-            red.execute(new Runnable() { @Override public void run() {
+            pide.execute(new Runnable() { @Override public void run() {
                 String e = catalogo.comprobar(c.trim());
                 js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
                 if (e == null) cargar();

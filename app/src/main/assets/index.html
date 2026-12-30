@@ -297,8 +297,8 @@ const activas = () => S.obras.filter((o) => !o.ab);
 const cap = (o) => o.sig === undefined ? null : o.caps.find((c) => c[0] === o.sig);
 const queda = (o) => { const c = cap(o); return c ? Math.max(0, c[3] - (c[5] ? 0 : c[4])) : 0; };
 const medias = (o) => { const c = cap(o); return !!c && !c[5] && c[4] > 60000; };
-/** Temporada y capítulo como se enseñan. El anime numerado de corrido se reparte en temporadas con lo que dice el catálogo. */
-const te = (o, c) => { let t = 0, n = c[2]; if (!o.corr) return [c[1], n]; while (t < o.corr.length - 1 && n > o.corr[t]) n -= o.corr[t++]; return [t + 1, n]; };
+/** Temporada y capítulo como se enseñan. El anime numerado de corrido se reparte en temporadas, pero sigue contando: la segunda empieza en el 25. */
+const te = (o, c) => { let t = 0, n = c[2]; if (!o.corr) return [c[1], n]; while (t < o.corr.length - 1 && n > o.corr[t]) n -= o.corr[t++]; return [t + 1, c[2]]; };
 const cual = (o, c) => o.k === 'peli' ? '' : 'T' + te(o, c)[0] + ' E' + te(o, c)[1];
 function linea(o) { const c = cap(o), e = cual(o, c); return [e, c[3] ? (medias(o) ? 'te quedan ' + tiempo(queda(o)) : (o.ult && e ? 'siguiente, ' : '') + tiempo(c[3])) : ''].filter(Boolean).join(' · '); }
 function ultimo() {
@@ -685,9 +685,9 @@ function buscaSubs(o, x) {
 function subsLista(id, l, e, ras) {
   if (!subDe || subDe.id !== id || !$('m').classList.contains('si')) return;
   abre(cabM('Subtítulos', subDe.t) + (e || !l.length ? `<p role="status">${esc(e || 'No he encontrado ninguno en español. Si lo encuentras en otra web, cópialo junto al vídeo y Hop lo empareja.')}</p>${ras ? `<p class="gris peq" style="overflow-wrap:anywhere">${esc(ras)}</p>` : ''}${S.ajustes.osub ? '' : `<button class="gran osc" ${al(() => { cierra(); ir('osub'); })}>Añadir OpenSubtitles de respaldo</button>`}`
-    : `<div style="display:flex;flex-direction:column;gap:8px">${l.map((x, i) => `<button class="fila" style="min-height:58px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { abre(cabM('Subtítulos', subDe.t) + '<p role="status">Descargando y colocándolo en su sitio. Puede tardar un minuto...</p>'); P.bajarSub(id, x.u); })}><span class="cre"><span style="display:block;font-weight:500">${i ? 'Otra opción' : 'El que más se parece'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x.v || 'Sin nombre')}${x.sordos ? ' · con descripciones de sonido' : ''}</span></span></button>`).join('')}</div>`));
+    : `<div style="display:flex;flex-direction:column;gap:8px">${l.map((x, i) => `<button class="fila" style="min-height:58px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { abre(cabM('Subtítulos', subDe.t) + '<p role="status">Descargando...</p>'); P.bajarSub(id, x.u); })}><span class="cre"><span style="display:block;font-weight:500">${i ? 'Otra opción' : 'El que más se parece'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x.v || 'Sin nombre')}${x.sordos ? ' · con descripciones de sonido' : ''}</span></span></button>`).join('')}</div>`));
 }
-function subPuesto(e, bien) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || (bien ? 'Encaja con el vídeo y funciona sin conexión.' : 'Está junto al vídeo, pero no he podido comprobar si encaja. Si va desfasado, recolócalo en el reproductor.'))}</p>`); subDe = null; }
+function subPuesto(e) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || 'Ya puedes ver el vídeo con él, también sin conexión. Mientras, compruebo si va a tiempo y, si no, lo recoloco solo.')}</p>`); subDe = null; }
 /** Lo que va haciendo Actualizar información. Se escribe en su fila sin repintar la página, para no moverte de sitio. */
 function actualizando(t) { const ya = S.act; S.act = t; const b = $('act'); if (!b) return; if (!ya) { pinta(true); return; } b.querySelector('.gris').textContent = t; }
 function actualizado(e) { S.act = ''; if ($('act')) pinta(true); if (e) abre(cabM('No se ha podido actualizar', esc(e))); }

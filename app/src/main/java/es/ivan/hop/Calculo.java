@@ -100,12 +100,20 @@ final class Calculo {
         int[] temp = o.info == null ? new int[0] : o.info.temporadas;
         // Anime numerado de corrido ("Serie 30" sin temporada): se suma todo como una sola
         int mayor = m.lastKey() % 100000;
-        if (temp.length > 1 && m.lastKey() / 100000 <= 1 && mayor > temp[0]) {
+        if (temp.length > 1 && m.lastKey() / 100000 <= 1 && (mayor > temp[0] || o.info.sigue)) {
             o.corrido = true;
-            int s = 0; for (int x : temp) s += x;
-            temp = new int[] { s };
-        }
-        for (int t = 1; t <= temp.length; t++) {
+            // Cuenta hasta el final de la temporada por la que vas o de la que ya tienes algo
+            int hasta = ultimoVisto % 100000 + 1, s = 0, tope = 0;
+            for (Ficha f : m.values()) if (f.archivo >= 0) hasta = Math.max(hasta, f.capitulo);
+            for (int t = 0; t < temp.length; t++) {
+                int v = 0; long cuando = 0;
+                for (int c = s + 1; c <= s + temp[t]; c++) { Ficha f = m.get(id(1, c)); if (f == null) f = m.get(id(0, c)); if (f != null && f.visto) { v++; cuando = Math.max(cuando, f.ultima); } }
+                if (v > 0 && v == temp[t]) o.temporadasHechas.add(new long[] { t + 1, cuando });
+                if (s < hasta) tope = s + temp[t];
+                s += temp[t];
+            }
+            temp = new int[] { tope };
+        } else for (int t = 1; t <= temp.length; t++) {
             int v = 0; long cuando = 0;
             for (int c = 1; c <= temp[t - 1]; c++) { Ficha f = m.get(id(t, c)); if (f != null && f.visto) { v++; cuando = Math.max(cuando, f.ultima); } }
             if (v > 0 && v == temp[t - 1]) o.temporadasHechas.add(new long[] { t, cuando });
