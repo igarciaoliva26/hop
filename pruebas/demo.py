@@ -21,13 +21,13 @@ import datetime as D
 for dias,h,m,c in [(0,1,26,3),(1,22.5,34,3),(2,22.6,28,2),(4,22.2,41,2),(6,22.4,30,2),(8,22.5,25,1),(9,22.1,38,1),(12,22.3,22,1)]:
     d0=E['ahora']-11*3600000-dias*86400000; E['ratos'].append([9000+dias,'libro','El tranvía de Olmos','Capítulo %d'%c,int(d0+h*3600000),m*60000,'libro'])
 E['ratos'].sort(key=lambda r:-r[4])
-E['abiertas']=[]; E['ajustes']['clave']=True; E['ajustes']['peli']='Movies/Pelis'
+E['abiertas']=[]; E['ajustes']['clave']=True; E['ajustes'].update(configurado=False,instala=True,widget=False); E['ajustes']['peli']='Movies/Pelis'
 falso='''<script>
 const E=__E__;
 const av=(s)=>{let t=document.getElementById('av');if(!t){t=document.createElement('div');t.id='av';t.setAttribute('role','status');t.style.cssText='position:fixed;left:24px;right:24px;bottom:84px;padding:12px 16px;border-radius:16px;background:#F2F3EE;color:#101216;font-size:14px;line-height:19px;z-index:40';document.body.append(t)}t.textContent=s;t.hidden=false;clearTimeout(av.t);av.t=setTimeout(()=>t.hidden=true,2600)};
 const ob=(g)=>E.obras.find((o)=>o.g===g),manda=()=>setTimeout(()=>llega(JSON.parse(JSON.stringify(E))),0);
 const recalcula=(o)=>{o.vistos=o.caps.filter((c)=>c[5]).length;o.quedan=o.caps.length-o.vistos;const u=Math.max(0,...o.caps.filter((c)=>c[5]).map((c)=>c[2])),s=o.caps.find((c)=>c[0]>=0&&!c[5]&&(o.k==='peli'||c[2]>u||c[4]>60000));if(s){o.sig=s[0]}else delete o.sig;const f=o.caps.filter((c)=>c[0]<0&&!c[5]&&c[2]>u);if(f.length&&o.k!=='peli')Object.assign(o.falta=o.falta||{by:0,dias:0},{n:f.length,c:f[0][2]});else delete o.falta;o.ult=E.ahora};
-const deMovil={subtitulo:'En el móvil eliges el archivo de subtítulos',carpeta:'En el móvil eliges la carpeta',copiar:'En el móvil se guarda la copia en tu carpeta',restaurar:'En el móvil eliges la copia',web:'En el móvil se abre la web',borrar:'En el móvil Android te pide confirmar el borrado',corregir:'En el móvil se corrige el nombre',permiso:''};
+const deMovil={permisoInstalar:'En el móvil se abre el permiso de Android',ponerWidget:'En el móvil Android te pregunta si añadir el widget',pegar:'',subtitulo:'En el móvil eliges el archivo de subtítulos',carpeta:'En el móvil eliges la carpeta',copiar:'En el móvil se guarda la copia en tu carpeta',restaurar:'En el móvil eliges la copia',web:'En el móvil se abre la web',borrar:'En el móvil Android te pide confirmar el borrado',corregir:'En el móvil se corrige el nombre',permiso:''};
 const lec=(g)=>E.lecturas.find((o)=>o.g===g),cuentaL=(o)=>{o.vistos=o.caps.filter((c)=>c[4]).length;o.quedan=o.caps.length-o.vistos;const c=o.caps.find((x)=>!x[4]);o.d=c?c[1]+(c[3]?', página '+(c[3]+1):''):'Al día';o.ult=E.ahora};
 // Páginas inventadas: viñetas al azar, siempre las mismas para cada tomo y página
 window.pagDemo=(id,n)=>{let s=parseInt(id.slice(1))*7919+n*104729+13;const z=(a=1)=>{s=(s*1103515245+12345)%2147483648;return s/2147483648*a},W=1000,H=1450,m=40,e=18;let d='',k=0;
@@ -56,7 +56,7 @@ libro(g,_,p,fin){const o=lec(g),i=Math.min(Math.floor(p),o.caps.length-1),f=Math
 lista(){margenes(38,24);manda()},portapapeles(){},abierta(k){E.abiertas.push(k)},clave(c){claveLista(/^[0-9a-f]{32}$/i.test(c)?null:'Esa no es: la clave tiene 32 letras y números')},
 desear(t,k,si){E.deseos=E.deseos.filter((d)=>d[0]!==t);if(si){E.deseos.unshift([t,k]);E.recs=E.recs.filter((r)=>r.t!==t)}manda()},abandonar(g,si){ob(g).ab=si?E.ahora:0;manda()},
 marcar(g,t,c,v){const o=ob(g);for(const x of o.caps)if(x[1]===t&&x[2]===c){x[5]=v?1:0;x[4]=0;x[6]=E.ahora}recalcula(o);manda()},anteriores(g,t,c){const o=ob(g);for(const x of o.caps)if(x[2]<c){x[5]=1;x[6]=E.ahora}recalcula(o);manda()},
-ajuste(k,v){if(k==='umbral')E.ajustes.umbral=+v;if(k==='catalogo')E.ajustes.catalogo=v==='1';if(k==='subs_solos')E.ajustes.subsSolos=v==='1';if(k==='subs_auto')E.ajustes.subsAuto=v==='1';manda()},
+ajuste(k,v){if(k==='umbral')E.ajustes.umbral=+v;if(k==='catalogo')E.ajustes.catalogo=v==='1';if(k==='configurado')E.ajustes.configurado=v==='1';if(k==='subs_solos')E.ajustes.subsSolos=v==='1';if(k==='subs_auto')E.ajustes.subsAuto=v==='1';manda()},
 apuntar(c,t,d,m,i){E.ratos.push([Date.now(),c,t,d,+i,m*60000,'manual']);E.ratos.sort((a,b)=>b[4]-a[4]);manda()},borrarRato(i){E.ratos=E.ratos.filter((r)=>String(r[0])!==i);manda()},
 buscar(q){q=q.toLowerCase();const n=(q.match(/(\\d+) *min/)||[])[1],k=/anime/.test(q)?'anime':/peli/.test(q)?'peli':/serie/.test(q)?'serie':'',c=/cort/.test(q)?(k==='peli'?100:30):+n||0;const p=E.obras.find((o)=>q.includes(o.t.toLowerCase()));return JSON.stringify(p?[p.g]:E.obras.filter((o)=>{const s=o.caps.find((x)=>x[0]===o.sig);return s&&!o.ab&&(!k||o.k===k)&&(!c||(s[3]-s[4])<=c*60000)}).map((o)=>o.g))}};
 window.P=new Proxy({},{get:(_,k)=>(...a)=>hace[k]?hace[k](...a):av(deMovil[k]||'Esto solo funciona en el móvil')});

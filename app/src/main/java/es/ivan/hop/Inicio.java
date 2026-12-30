@@ -3,9 +3,11 @@ package es.ivan.hop;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.IntentSender;
@@ -120,7 +122,6 @@ public final class Inicio extends Activity {
         raiz.addView(web);
         setContentView(raiz);
         web.loadUrl(CASA + "index.html");
-        if (!datos.puedeLeer()) requestPermissions(new String[] { Datos.permiso() }, 1);
     }
 
     /** En puntos de la página, que mide siempre 393 de ancho. */
@@ -247,7 +248,7 @@ public final class Inicio extends Activity {
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
                 .put("error", a.getString("catalogo_error", "")).put("subsSolos", a.getBoolean("subs_solos", true)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estadoCopias())
-                .put("hayCopias", fuentes.hayCopias()).put("version", version());
+                .put("hayCopias", fuentes.hayCopias()).put("instala", puedeInstalar()).put("widget", AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, Widget.class)).length > 0).put("configurado", a.getBoolean("configurado", false)).put("version", version());
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
                 .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("sueltos", sueltos()).put("ajenos", nombres(ajenos)).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
@@ -313,6 +314,9 @@ public final class Inicio extends Activity {
         web.setBackgroundColor(video ? 0 : getColor(R.color.fondo));
         raiz.setBackgroundColor(video ? 0xFF000000 : getColor(R.color.fondo));
     }
+
+    /** Si Android ya deja a Hop instalar sus actualizaciones. Existe desde Android 8 y aquí se compila contra uno anterior. */
+    private boolean puedeInstalar() { try { return (Boolean) PackageManager.class.getMethod("canRequestPackageInstalls").invoke(getPackageManager()); } catch (ReflectiveOperationException e) { return true; } }
 
     private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     private boolean instalada(String p) { try { getPackageManager().getPackageInfo(p, 0); return true; } catch (PackageManager.NameNotFoundException e) { return false; } }
@@ -530,7 +534,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void ajuste(final String k, final String v) {
             cambiar(new Runnable() { @Override public void run() {
                 SharedPreferences.Editor e = getSharedPreferences("ajustes", MODE_PRIVATE).edit();
-                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo") || k.equals("subs_auto") || k.equals("subs_solos")) e.putBoolean(k, v.equals("1"));
+                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo") || k.equals("subs_auto") || k.equals("subs_solos") || k.equals("configurado")) e.putBoolean(k, v.equals("1"));
                 e.apply();
             } });
         }
@@ -555,12 +559,31 @@ public final class Inicio extends Activity {
             } });
         }
         @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://subdl.com/panel/api" : "https://www.themoviedb.org/signup"))); } }); }
+        /** Lo que hay copiado, para no tener que pegar a mano una clave de 32 letras. */
+        @JavascriptInterface public String pegar() {
+            try { ClipData c = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip(); return c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(Inicio.this)).trim(); }
+            catch (RuntimeException e) { return ""; }
+        }
+        @JavascriptInterface public void permisoInstalar() { hacer(new Runnable() { @Override public void run() { abrir(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.fromParts("package", getPackageName(), null))); } }); }
+        /** Android enseña el widget y pregunta si se añade. */
+        @JavascriptInterface public void ponerWidget() {
+            hacer(new Runnable() { @Override public void run() {
+                boolean si = false;
+                try { si = (Boolean) AppWidgetManager.class.getMethod("requestPinAppWidget", ComponentName.class, Bundle.class, PendingIntent.class).invoke(AppWidgetManager.getInstance(Inicio.this), new ComponentName(Inicio.this, Widget.class), null, null); }
+                catch (ReflectiveOperationException e) { si = false; }
+                if (!si) avisar("Tu pantalla de inicio no deja hacerlo desde aquí. Mantén pulsado un hueco y entra en Widgets");
+            } });
+        }
         @JavascriptInterface public void portapapeles(final String s) {
             hacer(new Runnable() { @Override public void run() { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("texto", s)); } });
         }
         @JavascriptInterface public void permiso() {
             hacer(new Runnable() { @Override public void run() {
-                if (shouldShowRequestPermissionRationale(Datos.permiso())) requestPermissions(new String[] { Datos.permiso() }, 1);
+                // Android solo deja preguntar un par de veces; después hay que ir a sus ajustes
+                SharedPreferences a = getSharedPreferences("ajustes", MODE_PRIVATE);
+                boolean nunca = !a.getBoolean("permiso_pedido", false);
+                a.edit().putBoolean("permiso_pedido", true).apply();
+                if (nunca || shouldShowRequestPermissionRationale(Datos.permiso())) requestPermissions(new String[] { Datos.permiso() }, 1);
                 else abrir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
             } });
         }
