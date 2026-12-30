@@ -320,6 +320,13 @@ final class Subtitulos {
         return r;
     }
 
+    /** "sub" si ya tiene subtítulos en español, sueltos o dentro del vídeo; "audio" si lo que está en español es el sonido; vacío si nada. */
+    static String tiene(Context c, Ficha f, Fuentes fuentes) {
+        if (vale(fuentes.subtitulo(f.ruta))) return "sub";
+        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && p.deTexto() && !p.forzados) return "sub";
+        return enEspanol(c, f) ? "audio" : "";
+    }
+
     /** Si el propio vídeo ya lleva español, hablado o escrito, no hace falta bajar nada. */
     private static boolean enEspanol(Context c, Ficha f) {
         if ((" " + Nombres.normal(f.ruta.substring(f.ruta.lastIndexOf('/') + 1)) + " ").matches(".* (castellano|spanish|espanol|latino|esp|spa) .*")) return true;

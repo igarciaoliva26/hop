@@ -420,6 +420,12 @@ public final class Inicio extends Activity {
                 return new JSONObject().put("puesto", s == null ? "" : s.substring(s.lastIndexOf('/') + 1)).put("alcanza", fuentes.alcanza(f.ruta)).put("hay", l).toString();
             } catch (JSONException e) { throw new IllegalStateException(e); }
         }
+        @JavascriptInterface public void tieneSubs(final String id) {
+            pide.execute(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id));
+                if (f != null) js("tieneSubs(" + JSONObject.quote(id) + "," + JSONObject.quote(Subtitulos.tiene(Inicio.this, f, fuentes)) + ")");
+            } });
+        }
         @JavascriptInterface public void usarSub(final String id, final String cual) {
             fondo.execute(new Runnable() { @Override public void run() {
                 Ficha f = datos.buscar(Long.parseLong(id));
@@ -776,7 +782,7 @@ public final class Inicio extends Activity {
                 String e = f == null ? "Ese vídeo ya no está" : fuentes.ponerSubtitulo(f.ruta, u);
                 final String m = e != null ? e : "Subtítulo puesto en " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "");
                 hacer(new Runnable() { @Override public void run() { avisar(m); } });
-                js("if(V)P.subsDe(" + JSONObject.quote(id) + ")");
+                js("if(V)P.subsDe(" + JSONObject.quote(id) + ");P.tieneSubs(" + JSONObject.quote(id) + ")");
             } });
             return;
         }
