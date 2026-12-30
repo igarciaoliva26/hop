@@ -57,13 +57,18 @@ final class Catalogo {
     }
 
     /** Busca lo nuevo y repasa cada semana lo que ya estaba. Se para en el primer fallo de red. Devuelve si ha cambiado algo. */
-    synchronized boolean actualizar(Datos.Foto x) {
+    boolean actualizar(Datos.Foto x) { return actualizar(x, null); }
+
+    /** Con paso, porque lo has pedido tú: mira todo otra vez aunque sea reciente. */
+    synchronized boolean actualizar(Datos.Foto x, Subtitulos.Paso paso) {
         if (!ajustes.getBoolean("catalogo", true)) return false;
         boolean algo = false;
         long ahora = System.currentTimeMillis();
-        boolean todos = ajustes.getInt("catalogo_modo", 0) < 2; // han cambiado los datos que se piden: se vuelven a mirar una vez
+        boolean todos = paso != null || ajustes.getInt("catalogo_modo", 0) < 2;
+        int van = 0; // han cambiado los datos que se piden: se vuelven a mirar una vez
         try {
             if (clave().length() > 0) for (Obra o : x.obras) {
+                if (paso != null) paso.va("Datos: " + o.titulo + " (" + ++van + " de " + x.obras.size() + ")");
                 Datos.Entrada e = x.catalogo.get(o.grupo);
                 if (!todos && e != null && ahora - e.mirado < SEMANA) continue;
                 video(o, e);

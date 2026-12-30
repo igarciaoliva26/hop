@@ -87,15 +87,24 @@ final class Subtitulos {
         return r;
     }
 
+    /** Cómo es lo que manda SubDL, para verlo si no se entiende. */
+    static String muestra(JSONObject s) {
+        JSONArray d = s.optJSONArray("unpack_files");
+        JSONObject x = d == null ? null : d.optJSONObject(0);
+        return s.optString("url", "sin dirección") + (x == null ? "" : " · " + x.optString("language") + " " + x.optString("url", "sin dirección"));
+    }
+
     private static JSONArray subdl(Context c, Ficha f, Ficha otra, String tmdb, String imdb, List<String> nombres, StringBuilder cuenta) throws IOException, JSONException {
         JSONArray r = new JSONArray();
         int vistos = 0;
+        String muestra = "";
         java.util.Set<String> pedidas = new java.util.HashSet<String>();
         for (String[] q : consultas(f, otra, clave(c), tmdb, imdb, nombres)) {
             if (r.length() > 0) break;
             JSONObject d = new JSONObject(Red.pedir(q[0], null, "User-Agent", "Hop", "Accept", "application/json"));
             if (!d.optBoolean("status")) { if (d.optString("error").toLowerCase(java.util.Locale.ROOT).contains("key")) throw new IOException("401"); continue; } // también contesta así cuando no conoce el título
             vistos += d.optJSONArray("subtitles") == null ? 0 : d.getJSONArray("subtitles").length();
+            if (muestra.length() == 0 && d.optJSONArray("subtitles") != null && d.getJSONArray("subtitles").length() > 0) muestra = muestra(d.getJSONArray("subtitles").getJSONObject(0));
             r = ordenar(d, q[2].length() > 0 ? otra : f, q[1].length() > 0 ? null : nombres);
             // Solo contesta con los del primer título que se llama así. Si el tuyo es otro, se le pregunta por su número
             JSONArray t = d.optJSONArray("results");
@@ -111,7 +120,7 @@ final class Subtitulos {
                 r = ordenar(y, f, null);
             }
         }
-        cuenta.append("SubDL: ").append(vistos == 0 ? "ninguno en español" : vistos + " en español" + (r.length() == 0 ? ", ninguno vale para este" : "")).append(". ");
+        cuenta.append("SubDL: ").append(vistos == 0 ? "ninguno en español" : vistos + " en español" + (r.length() == 0 ? ", ninguno vale para este [" + muestra + "]" : "")).append(". ");
         return r;
     }
 
@@ -142,21 +151,41 @@ final class Subtitulos {
         return s;
     }
 
-    private static void meter(List<Object[]> o, java.util.Set<String> ya, String mio, String u, JSONObject x, JSONObject s) throws JSONException {
-        u = u.replaceFirst("^https://dl\\.subdl\\.com", "");
-        if (!u.matches("/?subtitle/[\\w./-]+") || u.contains("..") || !ya.add(u)) return;
+    /**
+     * La dirección de descarga, venga como venga: entera, a medias, con espacios o sin ella pero con el número del subtítulo. Null si no es de SubDL.
+     * Las de siempre se quedan cortas, "/subtitle/1-1.zip".
+     */
+    static String direccion(String u) {
+        u = u == null ? "" : u.trim().replaceFirst("^//", "https://").replaceFirst("(?i)^http://", "https://");
+        if (u.length() == 0 || u.equals("null") || u.contains("..") || u.contains("\\")) return null;
+        if (!u.matches("(?i)[a-z][a-z0-9+.-]*:.*")) u = BAJAR + (u.startsWith("/") ? "" : "/") + u;
+        if (!u.matches("(?i)https://([a-z0-9-]+\\.)*subdl\\.com/[^@]+")) return null;
+        StringBuilder r = new StringBuilder();
+        for (char c : u.toCharArray()) {
+            if (c > 32 && c < 127 && "\"<>^`{|}[]".indexOf(c) < 0) { r.append(c); continue; }
+            try { r.append(URLEncoder.encode(String.valueOf(c), "UTF-8").replace("+", "%20")); } catch (java.io.UnsupportedEncodingException e) { throw new IllegalStateException(e); }
+        }
+        return r.toString().startsWith(BAJAR + "/") ? r.substring(BAJAR.length()) : r.toString();
+    }
+
+    private static void meter(List<Object[]> o, java.util.Set<String> ya, String mio, String cual, JSONObject x, JSONObject s) throws JSONException {
+        String u = direccion(cual), n = s.optString("n_id");
+        if (u == null && x == s && n.matches("[\\w-]+") && !n.equals("null")) u = "https://api.subdl.com/api/v2/subtitles/" + n + "/download";
+        if (u == null || !ya.add(u)) return;
         String v = x.optString("release_name", ""); if (v.length() == 0) v = s.optString("release_name", ""); if (v.length() == 0) v = x.optString("name", "");
         int comun = 0;
         for (String p : Nombres.normal(v).split(" ")) if (p.length() > 1 && mio.contains(" " + p + " ")) comun++;
         boolean sordos = x.optBoolean("hi") || s.optBoolean("hi");
-        o.add(new Object[] { comun * 10 - (sordos ? 5 : 0) - o.size() / 10, new JSONObject().put("u", u.startsWith("/") ? u : "/" + u).put("v", v).put("sordos", sordos) });
+        o.add(new Object[] { comun * 10 - (sordos ? 5 : 0) - o.size() / 10, new JSONObject().put("u", u).put("v", v).put("sordos", sordos) });
     }
 
     /** Baja uno y saca el texto. Puede venir suelto o en un .zip con toda la temporada. */
     static List<Srt.Frase> bajar(Context c, String u, Ficha f) throws IOException {
         boolean os = u.matches("os:\\d+");
-        if (!os && (!u.matches("/subtitle/[\\w./-]+") || u.contains(".."))) throw new IOException("dirección rara");
-        byte[] b = os ? Opensubs.bajar(respaldo(c), u) : Red.leer(BAJAR + u, null, "User-Agent", "Hop");
+        String d = os ? u : direccion(u);
+        if (d == null) throw new IOException("dirección rara");
+        if (d.startsWith("/")) d = BAJAR + d;
+        byte[] b = os ? Opensubs.bajar(respaldo(c), u) : d.startsWith("https://api.") ? Red.leer(d, null, "User-Agent", "Hop", "x-api-key", clave(c)) : Red.leer(d, null, "User-Agent", "Hop");
         if (b.length > 4 && b[0] == 'P' && b[1] == 'K') b = delZip(b, f);
         List<Srt.Frase> l = Srt.leer(Srt.texto(b));
         if (l.size() < 5) throw new IOException("vacío");
@@ -257,16 +286,27 @@ final class Subtitulos {
      * Con wifi, baja lo que falta para que luego esté sin conexión. Primero lo siguiente de lo que tienes a medias y después el resto.
      * Se para si llega al límite del día y sigue al siguiente; lo que no encuentra lo vuelve a buscar a la semana.
      */
-    static synchronized boolean repasar(Context c, Datos datos, Fuentes fuentes) {
+    interface Paso { void va(String s); }
+
+    /** Olvida las esperas: lo que no apareció o quedó a medias se busca otra vez ahora. */
+    static void yaMismo(Context c) { ajustes(c).edit().putLong("subs_desde", System.currentTimeMillis()).remove("subs_espera").remove("os_espera").apply(); }
+
+    static boolean repasar(Context c, Datos datos, Fuentes fuentes) { return repasar(c, datos, fuentes, null); }
+
+    /** Con paso, porque lo has pedido tú: busca aunque lo automático esté apagado. */
+    static synchronized boolean repasar(Context c, Datos datos, Fuentes fuentes, Paso paso) {
         SharedPreferences a = ajustes(c);
         long ahora = System.currentTimeMillis();
-        if (!a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
+        if (paso == null && !a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
         // La búsqueda ha mejorado: lo que no apareció con la de antes se vuelve a buscar
-        if (a.getInt("subs_modo", 0) < 3) a.edit().putInt("subs_modo", 3).putLong("subs_desde", ahora).apply();
+        if (a.getInt("subs_modo", 0) < 4) a.edit().putInt("subs_modo", 4).putLong("subs_desde", ahora).apply();
         int puestos = 0, quedan = 0, sin = 0, seguidos = 0;
         boolean para = false;
         String error = null;
-        for (Ficha f : pendientes(datos.todo())) {
+        List<Ficha> l0 = pendientes(datos.todo());
+        int van = 0;
+        for (Ficha f : l0) {
+            van++;
             if (!fuentes.alcanza(f.ruta)) continue;
             String antes = datos.dato("sub|" + f.clave(), "");
             if (antes.equals("no hace falta") || vale(fuentes.subtitulo(f.ruta))) continue;
@@ -274,6 +314,7 @@ final class Subtitulos {
                 { sin++; continue; }
             if (para) { quedan++; continue; }
             if (clave(c).length() + respaldo(c).length() == 0) continue;
+            if (paso != null) paso.va("Subtítulos: " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "") + " (" + van + " de " + l0.size() + ")");
             if (enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
             try {
                 JSONArray l = buscar(c, f, datos);

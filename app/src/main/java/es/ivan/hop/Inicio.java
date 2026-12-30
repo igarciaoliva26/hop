@@ -229,6 +229,7 @@ public final class Inicio extends Activity {
             if (o.sig != null) j.put("sig", o.sig.f.archivo).put("hueco", o.sig.falta);
             if (!o.faltan.isEmpty()) j.put("falta", new JSONObject().put("txt", Calculo.texto(o.faltan)).put("n", o.faltan.size()).put("by", o.bytesFaltan).put("dias", o.diasFalta)
                     .put("t", o.faltan.get(0)[0]).put("c", o.faltan.get(0)[1]));
+            if (o.info != null) { JSONArray p = new JSONArray(); for (int n : o.info.temporadas) p.put(n); j.put("tem", p); }
             if (o.corrido) { JSONArray p = new JSONArray(); for (int n : o.info.temporadas) p.put(n); j.put("corr", p); }
             JSONArray t = new JSONArray();
             for (long[] h : o.temporadasHechas) t.put(new JSONArray().put(h[0]).put(h[1]));
@@ -503,6 +504,27 @@ public final class Inicio extends Activity {
             } });
         }
 
+        /** Busca ahora mismo todo lo que falte, sin esperar a cuando le toque. */
+        @JavascriptInterface public void actualizarTodo() {
+            red.execute(new Runnable() { @Override public void run() {
+                final Subtitulos.Paso p = new Subtitulos.Paso() { @Override public void va(String s) { js("actualizando(" + JSONObject.quote(s) + ")"); } };
+                String e = null;
+                if (!Repaso.wifi(Inicio.this)) e = "Hace falta wifi";
+                else {
+                    p.va("Mirando tu carpeta");
+                    lecturas.mirar(); fuentes.actualizar();
+                    foto = datos.foto();
+                    catalogo.actualizar(foto, p);
+                    if (!fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } });
+                    Subtitulos.yaMismo(Inicio.this);
+                    Subtitulos.repasar(getApplicationContext(), datos, fuentes, p);
+                }
+                final String fin = "actualizado(" + (e == null ? "null" : JSONObject.quote(e)) + ")";
+                if (fondo.isShutdown()) return;
+                fondo.execute(new Runnable() { @Override public void run() { mandar(); lista(); Widget.actualizar(Inicio.this); js(fin); } });
+            } });
+        }
+
         // ---- Versiones nuevas
         @JavascriptInterface public void buscarVersion() {
             red.execute(new Runnable() { @Override public void run() {
@@ -674,6 +696,8 @@ public final class Inicio extends Activity {
     private Ficha ficha(String grupo, int t, int c) {
         Ficha r = null;
         for (Ficha f : datos.todo()) if (f.grupo().equals(grupo) && f.temporada == t && f.capitulo == c && (r == null || f.archivo >= 0)) r = f;
+        Datos.Foto x = foto;
+        if (r == null && x != null && c > 0) for (Obra o : x.obras) if (o.grupo.equals(grupo)) { r = new Ficha(); r.tipo = o.tipo; r.titulo = o.titulo; r.temporada = t; r.capitulo = c; } // uno que no tienes: también se puede marcar
         return r;
     }
 
