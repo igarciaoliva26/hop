@@ -56,7 +56,7 @@ libro(g,_,p,fin){const o=lec(g),i=Math.min(Math.floor(p),o.caps.length-1),f=Math
 lista(){margenes(38,24);manda()},portapapeles(){},abierta(k){E.abiertas.push(k)},clave(c){claveLista(/^[0-9a-f]{32}$/i.test(c)?null:'Esa no es: la clave tiene 32 letras y números')},
 desear(t,k,si){E.deseos=E.deseos.filter((d)=>d[0]!==t);if(si){E.deseos.unshift([t,k]);E.recs=E.recs.filter((r)=>r.t!==t)}manda()},abandonar(g,si){ob(g).ab=si?E.ahora:0;manda()},
 marcar(g,t,c,v){const o=ob(g);for(const x of o.caps)if(x[1]===t&&x[2]===c){x[5]=v?1:0;x[4]=0;x[6]=E.ahora}recalcula(o);manda()},anteriores(g,t,c){const o=ob(g);for(const x of o.caps)if(x[2]<c){x[5]=1;x[6]=E.ahora}recalcula(o);manda()},
-ajuste(k,v){if(k==='umbral')E.ajustes.umbral=+v;if(k==='catalogo')E.ajustes.catalogo=v==='1';if(k==='subs_auto')E.ajustes.subsAuto=v==='1';manda()},
+ajuste(k,v){if(k==='umbral')E.ajustes.umbral=+v;if(k==='catalogo')E.ajustes.catalogo=v==='1';if(k==='subs_solos')E.ajustes.subsSolos=v==='1';if(k==='subs_auto')E.ajustes.subsAuto=v==='1';manda()},
 apuntar(c,t,d,m,i){E.ratos.push([Date.now(),c,t,d,+i,m*60000,'manual']);E.ratos.sort((a,b)=>b[4]-a[4]);manda()},borrarRato(i){E.ratos=E.ratos.filter((r)=>String(r[0])!==i);manda()},
 buscar(q){q=q.toLowerCase();const n=(q.match(/(\\d+) *min/)||[])[1],k=/anime/.test(q)?'anime':/peli/.test(q)?'peli':/serie/.test(q)?'serie':'',c=/cort/.test(q)?(k==='peli'?100:30):+n||0;const p=E.obras.find((o)=>q.includes(o.t.toLowerCase()));return JSON.stringify(p?[p.g]:E.obras.filter((o)=>{const s=o.caps.find((x)=>x[0]===o.sig);return s&&!o.ab&&(!k||o.k===k)&&(!c||(s[3]-s[4])<=c*60000)}).map((o)=>o.g))}};
 window.P=new Proxy({},{get:(_,k)=>(...a)=>hace[k]?hace[k](...a):av(deMovil[k]||'Esto solo funciona en el móvil')});

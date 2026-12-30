@@ -257,7 +257,7 @@ nuevas();
         Reloj r = new Reloj(); r.poner(12345, 0); r.andar(true, 100); r.dice(0, 150);
         igual("12345 12745", r.va(100) + " " + r.va(500), "empieza donde ibas aunque VLC diga 0"); r.dice(13000, 1000); igual("13200 14000", r.va(1200) + " " + r.va(9000), "entre avisos se calcula, y si calla no se inventa más de un segundo");
         r.poner(600000, 10000); r.dice(14000, 10050); igual("600100", "" + r.va(10100), "un aviso de antes del salto no cuenta"); r.dice(600120, 10300); r.andar(false, 10400); igual("600220 600220", r.va(10400) + " " + r.va(20000), "en pausa no avanza");
-        r.andar(true, 20000); r.velocidad(2, 20000); igual("600620", "" + r.va(20200), "al doble"); r.poner(5000, 30000); igual("5000", "" + r.va(30000), "salto atrás");
+        r.andar(true, 20000); igual("600420", "" + r.va(20200), "y luego sigue"); r.poner(5000, 30000); igual("5000", "" + r.va(30000), "salto atrás");
         // ---- 0.5: copia antes de actualizar
         java.io.File dir = java.nio.file.Files.createTempDirectory("hop").toFile(), db = new java.io.File(dir, "historial.db"), cop = new java.io.File(dir, "antes");
         for (int ver = 4; ver <= 11; ver++) {

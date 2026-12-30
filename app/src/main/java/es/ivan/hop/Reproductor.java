@@ -40,7 +40,6 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     private int ancho, alto, vueltas;
     private float fx, fy;
     private long desde, inicio, rato, tic;
-    private float velocidad = 1;
 
     Reproductor(Activity a, FrameLayout marco, Pagina p) {
         act = a; this.marco = marco; pagina = p; datos = Datos.de(a);
@@ -53,7 +52,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     void abrir(Ficha x, long ms, int umbral, boolean vlc) {
         rematar(umbral);
         soltar();
-        f = x; desde = ms; quiere = true; terminado = false; visto = false; rato = 0; velocidad = 1;
+        f = x; desde = ms; quiere = true; terminado = false; visto = false; rato = 0;
         inicio = System.currentTimeMillis();
         montar(vlc);
     }
@@ -148,7 +147,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         if (mp == null || !listo) return;
         if (sonido.requestAudioFocus(foco, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { mp.pausa(); pagina.js("motorVa(" + mp.posicion() + ",false)"); return; }
         if (!oyendo) { act.registerReceiver(cascos, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); oyendo = true; }
-        mp.sigue(velocidad);
+        mp.sigue();
     }
 
     void pausa() { quiere = false; if (mp != null && listo && mp.andando()) { mp.pausa(); guardar(mp.posicion()); } }
@@ -166,7 +165,6 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         if (que.equals("sigue")) { if (terminado) { terminado = false; } sigue(); }
         else if (que.equals("pausa")) pausa();
         else if (que.equals("a")) { terminado = false; mp.ir(Long.parseLong(v)); }
-        else if (que.equals("vel")) { velocidad = Float.parseFloat(v); if (mp.andando()) mp.velocidad(velocidad); }
         else if (que.equals("aud")) { int i = Integer.parseInt(v); if (i >= 0 && i < mp.idiomas.size()) try { mp.audio(i); } catch (RuntimeException e) { pagina.js("aviso('No se puede cambiar el audio')"); } }
     }
 

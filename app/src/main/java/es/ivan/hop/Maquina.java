@@ -2,7 +2,6 @@ package es.ivan.hop;
 
 import android.content.Context;
 import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.view.SurfaceView;
@@ -32,10 +31,9 @@ abstract class Maquina {
     abstract long posicion();
     abstract long duracion();
     abstract boolean andando();
-    abstract void sigue(float velocidad);
+    abstract void sigue();
     abstract void pausa();
     abstract void ir(long ms);
-    abstract void velocidad(float v);
     abstract void audio(int i);
     abstract void soltar();
 
@@ -73,14 +71,13 @@ abstract class Maquina {
         @Override long posicion() { return mp.getCurrentPosition(); }
         @Override long duracion() { return mp.getDuration(); }
         @Override boolean andando() { return mp.isPlaying(); }
-        @Override void sigue(float v) { mp.start(); if (v != 1) velocidad(v); }
+        @Override void sigue() { mp.start(); }
         @Override void pausa() { if (mp.isPlaying()) mp.pause(); }
         @Override void ir(long ms) {
             // El salto exacto existe desde Android 8 y aquí se compila contra uno anterior; 3 es SEEK_CLOSEST
             try { MediaPlayer.class.getMethod("seekTo", long.class, int.class).invoke(mp, ms, 3); }
             catch (ReflectiveOperationException e) { mp.seekTo((int) ms); }
         }
-        @Override void velocidad(float v) { mp.setPlaybackParams(new PlaybackParams().setSpeed(v)); }
         @Override void audio(int i) { mp.selectTrack(pistas.get(i)); }
         @Override void soltar() { mp.release(); }
     }

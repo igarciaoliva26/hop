@@ -152,7 +152,7 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jn>.cua{width:56px;height:56px;border-radius:28px;background:rgba(16,18,22,.86)}
 .jp{position:absolute;inset:0;display:none;background:rgba(6,7,9,.6)}
 .jp.si{display:block}
-.jp>div{position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;padding:14px 28px 20px 56px;border-radius:28px 28px 0 0;background:var(--g);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
+.jp>div{position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;padding:14px 28px 20px 56px;border-radius:28px 28px 0 0;background:var(--g);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;animation:sube .24s cubic-bezier(.2,.8,.2,1)}
 .jp button{width:100%;min-height:46px;padding:0 14px;border-radius:15px;font-size:15px;display:flex;align-items:center;justify-content:space-between}
 .jp [aria-checked=true]{background:var(--r);font-weight:700}
 .jl{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:34px}
@@ -336,7 +336,7 @@ hoy(v) {
     + (dos ? `<div class="dos">${uv.ult >= ul.ult ? med(uv, 'Sigue viendo') + med(ul, 'Sigue leyendo') : med(ul, 'Sigue leyendo') + med(uv, 'Sigue viendo')}</div>`
       : u ? `<div class="fila" style="gap:8px;padding:14px 14px 14px 18px;border-radius:24px;background:${COL[u.k]};color:var(--n)"><button class="cre" ${al(() => lee(u) ? manga(u) : ir('ficha', { g: u.g }))}><span style="display:block;font-size:14px;font-weight:500">Sigue con</span><span class="co una" style="display:block;font-size:32px;line-height:36px">${esc(u.t)}</span><span class="una" style="display:block;font-size:14px">${esc(u.k === 'libro' ? u.vistos + ' %, quedan ' + tiempo(u.quedaMs) : lee(u) ? u.d : linea(u))}</span></button><button aria-label="Seguir con ${esc(u.t)}" style="width:60px;height:60px;border-radius:30px;background:var(--n);color:${COL[u.k]};display:flex;align-items:center;justify-content:center;flex:none" ${al(() => abrir(u))}>${PLAY}</button></div>`
       : S.obras.length || S.lecturas.length ? `<div class="caja"><h2>Aún no has empezado nada</h2><p class="gris" style="margin:4px 0 12px">Elige algo en Biblioteca y aquí saldrá por dónde vas.</p><button class="gran osc" ${al(() => pest('biblioteca'))}>Ir a Biblioteca</button></div>`
-      : `<div class="caja"><h2>Todavía no hay nada</h2><p class="gris" style="margin:4px 0 12px">Todo va en una sola carpeta. Te digo cómo crearla y copiar tus archivos.</p><button class="gran osc" ${al(() => ir('pasar'))}>Ver los pasos</button></div>`)
+      : `<div class="caja"><h2>Todavía no hay nada</h2><p class="gris" style="margin:4px 0 12px">${S.ajustes.entrada ? 'Copia algo a la carpeta ' + esc(S.ajustes.entrada) + ' y saldrá aquí.' : 'Todo va en una sola carpeta. La creo yo y tú solo das permiso.'}</p>${S.ajustes.entrada ? '' : `<button class="gran" style="margin-bottom:8px" ${al(() => P.carpeta())}>Crear la carpeta Hop</button>`}<button class="gran osc" ${al(() => ir('pasar'))}>Cómo pasar tus archivos</button></div>`)
     + `<div class="caja"><div class="entre" style="align-items:baseline"><div class="co" style="font-size:26px;line-height:30px">${tot ? tiempo(tot) : '0 min'}</div><div class="gris" style="font-size:14px">llevas hoy</div></div>${tot ? `<div style="display:flex;gap:3px;height:14px;margin:10px 0 8px">${CATS.filter((k) => pc[k]).map((k) => `<div style="flex:${pc[k]} 1 0;border-radius:5px;background:${COL[k]}"></div>`).join('')}</div><div class="fila peq" style="gap:16px">${CATS.filter((k) => pc[k]).map((k) => `<div style="color:${COL[k]}">${NOM[k].split(' ')[0]} ${tiempo(pc[k], 1).replace(' min', '')}</div>`).join('')}</div>` : ''}</div>`
     + (f.length ? `<div><h2 style="margin:0 0 8px 2px;font-size:16px">Para acabar te faltan</h2><div class="dos">${f.map((o) => { const c = cap(o), med = medias(o), n = o.quedan - (med ? 1 : 0), d = o.k === 'peli' ? tiempo(queda(o)) : n && med ? pl(n, 'cap.', 'caps.') + ' y ' + tiempo(queda(o)) : med ? tiempo(queda(o)) : uds(o), no = o.falta && (o.sig === undefined || o.hueco);
         return `<button class="fila" style="gap:11px;height:62px;padding:0 12px;border-radius:18px;background:var(--c)" ${al(() => lee(o) ? manga(o) : ir('ficha', { g: o.g }))}>${palo(o.k)}<span class="cre"><span class="una" style="display:block;font-size:14px;line-height:18px;color:#D5D8DF">${esc(o.t)}</span><span class="co una" style="display:block;font-size:${d.length > 13 ? 16 : 18}px">${d}</span>${no ? `<span style="display:block;font-size:12px;line-height:15px;color:${COL[o.k]}">No tienes el ${o.falta.c}</span>` : ''}</span></button>`; }).join('')}</div></div>` : '')
@@ -387,10 +387,10 @@ ajustes() {
   const des = (k, t, d, valor, ops) => f(t, d, (b) => desplegar(b, t, ops, (x) => { P.ajuste(k, x); a[k] = +x; pinta(true); }), null, `<span class="valor">${esc(valor)}${ico('M5 9l7 7 7-7', 18)}</span>`, 'aria-haspopup="listbox"');
   const n = (k) => S.obras.filter((o) => o.k === k).reduce((x, o) => x + o.caps.filter((c) => c[0] >= 0).length, 0), ab = S.obras.filter((o) => o.ab);
   return `<div class="tit"><h1>Ajustes</h1></div>${sinPermiso()}`
-    + g('Tus archivos', [f('Carpeta de Hop', a.entrada ? [a.entrada, pl(n('serie') + n('anime') + n('peli'), 'vídeo', 'vídeos'), pl(S.lecturas.length, 'libro o manga', 'libros y mangas')].join(' · ') : 'Sin elegir. Es la única que hace falta', () => P.carpeta(), 'var(--b)'), f('Cómo pasar tus archivos', 'Paso a paso: crear la carpeta, copiar desde el PC y qué nombre ponerles', () => ir('pasar'))])
+    + g('Tus archivos', [f('Carpeta de Hop', a.entrada ? [a.entrada, pl(n('serie') + n('anime') + n('peli'), 'vídeo', 'vídeos'), pl(S.lecturas.length, 'libro o manga', 'libros y mangas')].join(' · ') : 'Sin crear. Toca y la preparo', () => P.carpeta(), 'var(--b)'), f('Cómo pasar tus archivos', 'Paso a paso, desde el PC, y qué nombre ponerles', () => ir('pasar'))])
     + (a.fallos ? `<p class="gris peq" style="margin:-8px 4px 0">${pl(a.fallos, 'archivo no se puede', 'archivos no se pueden')} leer. Hop lee .cbz, .zip y .epub sin protección.</p>` : '')
     + g('Reproducción', [des('umbral', 'Dar por visto', 'Cuánto hay que llegar a ver', a.umbral + ' %', [80, 85, 88, 90, 95].map((x) => [String(x), x + ' %', '', x === a.umbral]))])
-    + g('Subtítulos en español', [f('Descargarlos solos', !a.subsAuto ? 'Apagado. Se pueden buscar a mano' : (a.subsEstado || 'Con wifi, los de todo lo que no has visto') + (a.subs ? '' : '. Sin clave, solo anime'), () => P.ajuste('subs_auto', a.subsAuto ? '0' : '1'), null, sw(a.subsAuto)), f('Clave de SubDL', a.subs ? 'Puesta' : 'Gratuita, para series y pelis. Te digo cómo sacarla', () => ir('subs'))])
+    + g('Subtítulos en español', [f('Descargarlos solos', !a.subsAuto ? 'Apagado. Se pueden buscar a mano' : (a.subsEstado || 'Con wifi, los de todo lo que no has visto') + (a.subs ? '' : '. Sin clave, solo anime'), () => P.ajuste('subs_auto', a.subsAuto ? '0' : '1'), null, sw(a.subsAuto)), f('Ponerlos al empezar', a.subsSolos !== false ? 'El vídeo arranca con los subtítulos puestos' : 'Apagado. Se eligen en el vídeo, en Audio y subtítulos', () => P.ajuste('subs_solos', a.subsSolos !== false ? '0' : '1'), null, sw(a.subsSolos !== false)), f('Clave de SubDL', a.subs ? 'Puesta' : 'Gratuita, para series y pelis. Te digo cómo sacarla', () => ir('subs'))])
     + g('Biblioteca', [f('Descargar portadas y datos', a.error || 'Se guardan para verlos sin conexión', () => P.ajuste('catalogo', a.catalogo ? '0' : '1'), null, sw(a.catalogo)), f('Clave de TMDB', a.clave ? 'Puesta' : 'Falta. Es gratuita y te digo cómo sacarla', () => ir('clave')), f('Títulos abandonados', ab.length ? pl(ab.length, 'título', 'títulos') + ' · se pueden recuperar' : 'Ninguno', () => ir('abandonados'))])
     + g('Copias de seguridad', [f('Hacer una copia ahora', a.copias + '. Se guardan 7 en ' + (a.entrada || 'Hop') + '/Copias', () => P.copiar()), f('Restaurar una copia', 'Sustituye lo que hay ahora', () => pregunta('Restaurar', 'Se sustituye todo tu historial por el de la copia que elijas.', 'Elegir copia', () => P.restaurar()))])
     + g('Hop ' + esc(a.version || ''), [f('Buscar actualizaciones', 'Mira si hay una versión nueva publicada', () => { abre(cabM('Buscando...', 'Un momento')); P.buscarVersion(); })])
@@ -399,13 +399,12 @@ ajustes() {
 
 pasar() {
   const c = S.ajustes.entrada, ej = (k, n, col) => `<div class="fila" style="min-height:48px;padding:6px 14px;border-radius:14px;background:var(--c)"><span class="palo" style="height:28px;background:${col}"></span><span class="cre"><span class="gris peq" style="display:block">${k}</span><span style="display:block;font-size:14px;font-weight:500;overflow-wrap:anywhere">${n}</span></span></div>`;
-  return cab('Pasar tus archivos') + '<p style="color:#D5D8DF">Una sola carpeta para todo. Los dos primeros pasos solo se hacen una vez.</p>'
-    + guia(1, 'Crea la carpeta Hop', 'En la app Archivos del móvil, entra en el almacenamiento interno, abre los tres puntos y pulsa Nueva carpeta.')
-    + guia(2, 'Dime cuál es', c ? 'Hecho. Ahora es ' + esc(c) + '.' : 'Elígela y pulsa Usar esta carpeta. Dentro crearé Series, Anime, Pelis, Libros y Copias.', `<button class="pas" style="margin-top:8px;padding:0 18px;background:var(--r)" ${al(() => P.carpeta())}>${c ? 'Cambiarla' : 'Elegir la carpeta'}</button>`)
-    + guia(3, 'Conecta el móvil al PC', 'Con la pantalla desbloqueada, baja las notificaciones, toca la del USB y elige Transferencia de archivos.')
-    + guia(4, 'Cópialo todo a Hop', 'En el PC: Este equipo, tu móvil, almacenamiento interno, ' + esc(c || 'Hop') + '. Vídeos, subtítulos, manga y libros, todos juntos. No hace falta crear nada dentro.')
-    + guia(5, 'Que el nombre diga qué es', 'Hop saca de ahí el título, el capítulo y de quién es cada subtítulo.', `<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${ej('Serie o anime', 'Dark S01E03.mkv', COL.serie) + ej('Peli', 'Heat (1995).mkv', COL.peli) + ej('Subtítulo', 'Heat (1995).srt', 'var(--b)') + ej('Manga o cómic', 'Vagabond 05.cbz', COL.libro) + ej('Libro', 'Cualquiera que acabe en .epub', COL.libro)}</div>`)
-    + guia(6, 'Abre Hop', 'Ya está todo listo para ver y leer. Si quieres la carpeta recogida, pulsa Ordenar en Hoy.');
+  return cab('Pasar tus archivos') + '<p style="color:#D5D8DF">Una sola carpeta para todo. El primer paso solo se hace una vez.</p>'
+    + guia(1, 'La carpeta Hop', c ? 'Hecho. Ahora es ' + esc(c) + '.' : 'La crea Hop, en Documents. Android te la enseñará: pulsa Usar esta carpeta y luego Permitir.', `<button class="pas" style="margin-top:8px;padding:0 18px;background:var(--r)" ${al(() => P.carpeta())}>${c ? 'Cambiarla' : 'Crear la carpeta'}</button>`)
+    + guia(2, 'Conecta el móvil al PC', 'Con la pantalla desbloqueada, baja las notificaciones, toca la del USB y elige Transferencia de archivos.')
+    + guia(3, 'Cópialo todo a Hop', 'En el PC: Este equipo, tu móvil, almacenamiento interno, ' + esc(c || 'Hop') + '. Vídeos, subtítulos, manga y libros, todos juntos. No hace falta crear nada dentro.')
+    + guia(4, 'Que el nombre diga qué es', 'Hop saca de ahí el título, el capítulo y de quién es cada subtítulo.', `<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${ej('Serie o anime', 'Dark S01E03.mkv', COL.serie) + ej('Peli', 'Heat (1995).mkv', COL.peli) + ej('Subtítulo', 'Heat (1995).srt', 'var(--b)') + ej('Manga o cómic', 'Vagabond 05.cbz', COL.libro) + ej('Libro', 'Cualquiera que acabe en .epub', COL.libro)}</div>`)
+    + guia(5, 'Abre Hop', 'Ya está todo listo para ver y leer. Si quieres la carpeta recogida, pulsa Ordenar en Hoy.');
 },
 
 abandonados() {
@@ -659,7 +658,7 @@ function aprende() {
 }
 function abreVideo(o, x) {
   const an = V;
-  V = { g: o.g, k: o.k, x, dur: x[3], id: String(x[0]), t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, ya: Date.now(), va: false, cues: [], subs: [[0, 'Sin subtítulos']], esc: 1, des2: 0, vel: an ? an.vel : 1, aud: 0, sub: 0, bri: an ? an.bri : 1, vol: an ? an.vol : +(P.volumen() || .6), fuera: false, fin: false, tic: 0, des: antes(o), sale: 0 };
+  V = { g: o.g, k: o.k, x, dur: x[3], id: String(x[0]), t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, ya: Date.now(), va: false, cues: [], subs: [[0, 'Sin subtítulos']], esc: 1, des2: 0, aud: 0, sub: 0, quiere: an ? an.quiere : null, bri: an ? an.bri : 1, vol: an ? an.vol : +(P.volumen() || .6), fuera: false, fin: false, tic: 0, des: antes(o), sale: 0 };
   if (!an) { P.pantalla('video'); if (!S.demo) { document.documentElement.classList.add('video'); $('vp').content = 'width=873, user-scalable=no'; } }
   P.abrirVideo(V.id, Math.round(V.t));
   const s = siguiente(o, x), hay = s && s[0] >= 0;
@@ -698,15 +697,16 @@ function frase() {
 function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); V.base = V.t; V.ya = Date.now(); P.motor('a', String(Math.round(V.t))); pasa(); }
 const visto = () => P.marcar(V.g, V.x[1], V.x[2], true);
 // Entre aviso y aviso del motor se calcula el minuto, para que los subtítulos entren en su momento
-setInterval(() => { if (V && V.on && !V.arr && (S.demo || V.va)) { V.t = Math.min(V.dur, V.base + (Date.now() - V.ya) * V.vel); frase(); if (++V.tic % 4 === 0 || !V.tic) { V.tic = 0; pasa(); } } }, 60);
+setInterval(() => { if (V && V.on && !V.arr && (S.demo || V.va)) { V.t = Math.min(V.dur, V.base + (Date.now() - V.ya)); frase(); if (++V.tic % 4 === 0 || !V.tic) { V.tic = 0; pasa(); } } }, 60);
 // ---- Lo que cuenta el motor
-function motorListo(dur, auds) { if (!V) return; if (dur > 0) V.dur = dur; V.auds = auds; if (V.vel !== 1) P.motor('vel', String(V.vel)); pasa(); }
+function motorListo(dur, auds) { if (!V) return; if (dur > 0) V.dur = dur; V.auds = auds; pasa(); }
 function motorVa(ms, on) { if (!V) return; V.va = on; if (!V.arr && !V.fin) { V.base = ms; V.ya = Date.now(); if (Math.abs(V.t - ms) > 150 || !on) { V.t = ms; pasa(); } } }
 function motorFin() { if (V) { V.t = V.dur; pasa(); } }
 function motorPausa() { if (V && V.on) { pausa(false); mandos(true); } }
 function motorFallo(t) { const id = V && V.x[0]; if (V) { V.roto = true; cierraVideo(); } abre(cabM('No se ha podido ver', esc(t)) + (S.ajustes.vlc && id ? `<button class="gran" ${al(() => { P.ver(String(id)); cierra(); })}>Probar en la app de VLC</button>` : '')); }
 /** Los subtítulos que hay y el que conviene. */
-function subsHay(id, l, k) { if (!V || V.id !== id) return; V.subs = [[0, 'Sin subtítulos'], ...l]; V.subs.pon = k; ponSub(k || 0); }
+/** k: los que tocan. Salen puestos si así está en Ajustes; lo que elijas a mano en un capítulo manda también en los siguientes. */
+function subsHay(id, l, k) { if (!V || V.id !== id) return; V.subs = [[0, 'Sin subtítulos'], ...l]; const si = V.quiere === null ? S.ajustes.subsSolos !== false : V.quiere; ponSub(si ? k || (V.quiere && l[0] ? l[0][0] : 0) : 0); }
 function ponSub(k) { V.sub = k; V.cues = []; V.h = null; V.esc = 1; V.des2 = 0; frase(); if (k) P.frases(V.id, k); }
 function frasesListas(id, k, l) { if (V && V.id === id && V.sub === k) { V.cues = l; if (!l.length) aviso('No se pueden leer esos subtítulos'); frase(); } }
 /** Se guarda al cerrar o al cambiar, junto al vídeo, y la próxima vez ya sale bien. */
@@ -717,16 +717,16 @@ function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (
 function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) p.classList.remove('si'); else cierraVideo(); }
 function panel() {
   const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`).join('')}</div>`;
-  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Normal']])}${col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + (V.sub ? '<button data-j="ajusta">Recolocar</button>' : '') + '<button data-j="archivo">Usar un archivo</button></div>'}${col('Velocidad', 'vel', [[.75, '0,75x'], [1, 'Normal'], [1.25, '1,25x'], [1.5, '1,5x'], [2, '2x']])}</div>`;
+  q1('.jp').innerHTML = `<div>${col('Audio', 'aud', V.auds || [[0, 'Normal']])}${col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + (V.sub ? '<button data-j="ajusta">Recolocar</button>' : '') + '<button data-j="archivo">Usar un archivo</button></div>'}</div>`;
   q1('.jp').classList.add('si');
 }
 const JH = {
   sale: () => cierraVideo(), para: () => { if (V.fin) a(0); pausa(!V.on); mandos(true); }, menos: () => { a(V.t - 1e4); mandos(true); }, mas: () => { a(V.t + 1e4); mandos(true); },
   sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); guardaAjuste(); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
   quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel,
-  pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
+  pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); V.quiere = !!V.sub; } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
   ajusta: () => { q1('.jp').classList.remove('si'); $('j').classList.add('aj'); muestraAjuste(); if (!V.on) pausa(true); }, listo: () => { $('j').classList.remove('aj'); },
-  corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { pausa(false); P.subtitulo(V.id); }
+  corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { V.quiere = true; pausa(false); P.subtitulo(V.id); }
 };
 /** Gestos: un toque enseña los mandos, dos a un lado saltan 10 s, de lado busca y de arriba abajo cambia brillo (izquierda) o volumen (derecha). */
 (() => {

@@ -27,7 +27,7 @@ final class Vlc extends Maquina implements MediaPlayer.EventListener, IVLCVout.O
         try {
             // LibVLC cierra la app si falta algo: se prueba antes
             System.loadLibrary("c++_shared"); System.loadLibrary("vlc"); System.loadLibrary("vlcjni");
-            vlc = new LibVLC(c.getApplicationContext(), new ArrayList<String>(Arrays.asList("--no-video-title-show", "--no-stats", "--audio-time-stretch")));
+            vlc = new LibVLC(c.getApplicationContext(), new ArrayList<String>(Arrays.asList("--no-video-title-show", "--no-stats")));
             return true;
         } catch (LinkageError e) { return false; }
         catch (RuntimeException e) { return false; }
@@ -115,20 +115,18 @@ final class Vlc extends Maquina implements MediaPlayer.EventListener, IVLCVout.O
     @Override long duracion() { return duracion > 0 ? duracion : Math.max(0, mp.getLength()); }
     @Override boolean andando() { return !acabado && mp.isPlaying(); }
 
-    @Override void sigue(float v) {
+    @Override void sigue() {
         if (acabado) { // terminado ya no admite saltos: se abre otra vez donde toque
             long a = reloj.va(ya());
             mp.stop();
             try { poner(a >= duracion() ? 0 : a); } catch (IOException e) { o.fallo(); return; }
         } else if (vuelve) mp.setTime(posicion());
         vuelve = false;
-        velocidad(v);
         if (!mp.isPlaying()) mp.play();
     }
 
     @Override void pausa() { if (mp.isPlaying()) mp.pause(); }
     @Override void ir(long ms) { reloj.poner(ms, ya()); if (!acabado) mp.setTime(ms); }
-    @Override void velocidad(float v) { reloj.velocidad(v, ya()); mp.setRate(v); }
     @Override void audio(int i) { mp.setAudioTrack(pistas.get(i)); }
 
     @Override void soltar() {

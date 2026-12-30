@@ -70,6 +70,19 @@ final class Fuentes {
         return true;
     }
 
+    /**
+     * Dónde abrir el selector para elegir la carpeta de Hop. Si no hay ninguna, la crea: sin permisos, Android solo deja hacerlo dentro de Documents,
+     * y para leer lo que copies tú desde el PC hay que darle a "Usar esta carpeta" una vez.
+     */
+    Uri crear() {
+        String c = camino(ENTRADA), id = c;
+        if (c.length() == 0) {
+            java.io.File suelta = new java.io.File(RAIZ + "Hop"), f = new java.io.File(RAIZ + "Documents/Hop");
+            id = suelta.isDirectory() ? "Hop" : f.isDirectory() || f.mkdirs() ? "Documents/Hop" : "";
+        }
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + id);
+    }
+
     /** Deja hechas las carpetas de dentro, la primera vez. */
     void preparar() {
         Uri a = carpeta(ENTRADA);

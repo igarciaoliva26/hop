@@ -246,7 +246,7 @@ public final class Inicio extends Activity {
         JSONArray recs = Calculo.recomendar(x.obras, x.catalogo, datos.deseos());
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
-                .put("error", a.getString("catalogo_error", "")).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estadoCopias())
+                .put("error", a.getString("catalogo_error", "")).put("subsSolos", a.getBoolean("subs_solos", true)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estadoCopias())
                 .put("hayCopias", fuentes.hayCopias()).put("version", version());
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
@@ -523,14 +523,14 @@ public final class Inicio extends Activity {
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                             | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                            .putExtra("android.provider.extra.INITIAL_URI", android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:")), CARPETA);
+                            .putExtra("android.provider.extra.INITIAL_URI", fuentes.crear()), CARPETA);
                 } catch (ActivityNotFoundException e) { avisar("Falta la app Archivos de Android"); }
             } });
         }
         @JavascriptInterface public void ajuste(final String k, final String v) {
             cambiar(new Runnable() { @Override public void run() {
                 SharedPreferences.Editor e = getSharedPreferences("ajustes", MODE_PRIVATE).edit();
-                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo") || k.equals("subs_auto")) e.putBoolean(k, v.equals("1"));
+                if (k.equals("umbral")) e.putInt(k, Integer.parseInt(v)); else if (k.equals("catalogo") || k.equals("subs_auto") || k.equals("subs_solos")) e.putBoolean(k, v.equals("1"));
                 e.apply();
             } });
         }
