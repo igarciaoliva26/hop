@@ -122,7 +122,7 @@ final class Subtitulos {
         try {
             JSONObject r = new JSONObject(Red.pedir(API + "api_key=" + clave + "&film_name=dune&type=movie&languages=ES", null, "User-Agent", "Hop", "Accept", "application/json"));
             if (!r.optBoolean("status") && r.optString("error").toLowerCase(java.util.Locale.ROOT).contains("key")) return "SubDL no acepta esa clave";
-            ajustes(c).edit().putString("subdl", clave).remove("subs_espera").apply();
+            ajustes(c).edit().putString("subdl", clave).putLong("subs_desde", System.currentTimeMillis()).remove("subs_espera").apply();
             return null;
         } catch (IOException e) { return error(e); }
         catch (JSONException e) { return "Respuesta de SubDL que no entiendo"; }
@@ -195,7 +195,8 @@ final class Subtitulos {
             if (!fuentes.alcanza(f.ruta)) continue;
             String antes = datos.dato("sub|" + f.clave(), "");
             if (antes.equals("no hace falta") || vale(fuentes.subtitulo(f.ruta))) continue;
-            if (antes.startsWith("no|") && ahora - Long.parseLong(antes.substring(3)) < 7 * 86400000L) { sin++; continue; }
+            if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0) && ahora - Long.parseLong(antes.substring(3)) < 7 * 86400000L) // lo que no apareció antes de tener clave se vuelve a buscar
+                { sin++; continue; }
             if (error != null) { quedan++; continue; }
             if (clave(c).length() == 0 && !f.tipo.equals(Ficha.ANIME)) continue; // sin clave solo se puede buscar anime
             if (enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
