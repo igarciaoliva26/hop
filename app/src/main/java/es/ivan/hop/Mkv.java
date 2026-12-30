@@ -23,6 +23,7 @@ final class Mkv {
     final List<Pista> pistas = new ArrayList<Pista>();
     private final FileChannel canal;
     private final ByteBuffer b = ByteBuffer.allocate(1 << 17);
+    private int antes;
     private long base, pos, fin, escala = 1000000, datos;
 
     static boolean es(FileChannel c) throws IOException {
@@ -59,22 +60,57 @@ final class Mkv {
     }
 
     /** Recorre todo el archivo saltándose imagen y sonido. Tarda unos segundos en uno grande, así que se hace aparte. */
-    void frases() throws IOException {
+    void frases() throws IOException { recorrer(null, 0); }
+
+    /** Solo unos trozos repartidos por el vídeo, de un minuto cada uno, hasta que se acabe el tiempo. Apunta en m qué parte se ha mirado. */
+    void trozos(Sincro.Muestra m, int cuantos, long hasta) throws IOException {
+        for (Pista p : pistas) p.frases.clear();
+        for (int i = 0; i < cuantos && System.currentTimeMillis() < hasta; i++) {
+            // Desordenados, para que si no da tiempo a todos queden repartidos
+            pos = datos + (fin - datos) / cuantos * ((i * 5 + 2) % cuantos) + (fin - datos) / cuantos / 3;
+            if (alGrupo()) recorrer(m, hasta);
+        }
+    }
+
+    /** Busca dónde empieza el siguiente grupo de datos desde un punto cualquiera del archivo. */
+    private boolean alGrupo() throws IOException {
+        ByteBuffer x = ByteBuffer.allocate(1 << 20);
+        for (long de = pos; de < fin && de < pos + (64L << 20); de += x.limit() - 12) {
+            x.clear();
+            int n = canal.read(x, de);
+            if (n < 16) return false;
+            x.limit(n);
+            for (int i = 0; i + 12 < n; i++) if (x.get(i) == 0x1F && x.getInt(i) == 0x1F43B675) {
+                int t = Integer.numberOfLeadingZeros(x.get(i + 4) & 0xff) - 24, h = i + 5 + t;
+                if (t > 7 || h >= n || !"E7 BF EC AB A7".contains(String.format("%02X", x.get(h) & 0xff))) continue; // eran datos que se parecían
+                pos = de + i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void recorrer(Sincro.Muestra m, long hasta) throws IOException {
         java.util.Map<Integer, Pista> t = new java.util.HashMap<Integer, Pista>();
-        for (Pista p : pistas) if (p.deTexto()) { t.put(p.numero, p); p.frases.clear(); }
+        for (Pista p : pistas) if (p.deTexto()) { t.put(p.numero, p); if (m == null) p.frases.clear(); }
         if (t.isEmpty() || datos == 0) return;
-        pos = datos;
-        long grupo = 0;
+        if (m == null) pos = datos;
+        long grupo = 0, primero = -1;
         Srt.Frase ultima = null;
         while (pos < fin) {
-            if (Thread.interrupted()) throw new IOException("parado");
+            if (Thread.currentThread().isInterrupted()) throw new IOException("parado");
             long id, n;
             try { id = id(); n = tam(); } catch (IOException e) { break; } // archivo a medio copiar: vale lo leído
             long aqui = pos;
             if (id == 0x1F43B675L) continue;
             if (id == 0xA0) { ultima = null; continue; }
             if (n < 0 || aqui + n > fin) break;
-            if (id == 0xE7) grupo = numero(n);
+            if (id == 0xE7) {
+                grupo = numero(n);
+                long ms = grupo * escala / 1000000;
+                if (primero < 0) primero = ms;
+                if (m != null && (ms - primero > 60000 || System.currentTimeMillis() > hasta)) { m.meter(primero, new boolean[(int) ((ms - primero) / 10)]); break; }
+            }
             else if (id == 0x9B) { if (ultima != null) ultima.a = ultima.de + numero(n) * escala / 1000000; }
             else if ((id == 0xA3 || id == 0xA1) && n > 4) {
                 Pista p = t.get((int) tam());
@@ -110,9 +146,11 @@ final class Mkv {
 
     private int uno() throws IOException {
         if (pos < base || pos >= base + b.limit()) {
-            b.clear(); base = pos;
+            b.clear();
+            if (pos != base + antes) b.limit(16384); // tras un salto, lo justo para ver qué viene
+            base = pos;
             int n = canal.read(b, pos);
-            b.limit(Math.max(0, n));
+            b.limit(antes = Math.max(0, n));
             if (n <= 0) throw new IOException("archivo cortado");
         }
         return b.get((int) (pos++ - base)) & 0xff;

@@ -35,7 +35,8 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     private SurfaceView vista, encima;
     private Maquina mp;
     private Ficha f;
-    private boolean listo, quiere, terminado, conVlc, seVe, revuelto, pronto;
+    private boolean listo, quiere, terminado, conVlc, revuelto, pronto;
+    private volatile boolean seVe;
     private volatile boolean visto;
     private int ancho, alto, vueltas;
     private float fx, fy;
@@ -46,6 +47,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         sonido = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
     }
 
+    boolean seVe() { return seVe; }
     boolean abierto() { return f != null; }
 
     /** Con vlc a cierto va directamente a VLC, porque ya se sabe que Android no puede. */

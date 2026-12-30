@@ -24,25 +24,45 @@ final class Sincro {
         return r;
     }
 
+    /** Unos trozos de un vídeo: cuándo se habla y qué parte se ha mirado. */
+    static final class Muestra {
+        boolean[] habla = {}, visto = {};
+        /** Añade lo que se ha oído desde ese momento. */
+        synchronized void meter(long de, boolean[] h) {
+            int a = (int) Math.max(0, de / PASO), n = a + h.length;
+            if (n > habla.length) { habla = java.util.Arrays.copyOf(habla, n); visto = java.util.Arrays.copyOf(visto, n); }
+            for (int i = 0; i < h.length; i++) { habla[a + i] = h[i]; visto[a + i] = true; }
+        }
+        /** Los mismos trozos, con lo que se habla según otro subtítulo. */
+        synchronized Muestra con(boolean[] h) { Muestra m = new Muestra(); m.visto = visto.clone(); m.habla = java.util.Arrays.copyOf(h, visto.length); return m; }
+        synchronized long mirado() { long r = 0; for (boolean x : visto) if (x) r += PASO; return r; }
+    }
+
     /** habla: si se habla o no, en trozos de 10 ms. Null si no está claro. */
-    static Ajuste buscar(boolean[] habla, List<Srt.Frase> sub) {
+    static Ajuste buscar(boolean[] habla, List<Srt.Frase> sub) { return buscar(habla, null, sub, LEJOS); }
+
+    /** Con unos trozos. Hay menos con lo que comparar, así que solo se buscan desfases de menos de medio minuto, que son casi todos. */
+    static Ajuste buscar(Muestra m, List<Srt.Frase> sub) { synchronized (m) { return m.mirado() < 90000 ? null : buscar(m.habla, m.visto, sub, 30000); } }
+
+    private static Ajuste buscar(boolean[] habla, boolean[] visto, List<Srt.Frase> sub, int LEJOS) {
         if (sub.size() < 20 || habla.length < 60000 / PASO) return null;
-        int si = 0;
-        for (boolean x : habla) if (x) si++;
-        double p = si / (double) habla.length;
+        int si = 0, son = 0;
+        for (int i = 0; i < habla.length; i++) if (visto == null || visto[i]) { son++; if (habla[i]) si++; }
+        double p = si / (double) son;
         if (p < .02 || p > .98) return null;
         // Suma acumulada con media cero: acertar en una frase suma y caer en silencio resta
         double[] s = new double[habla.length + 1];
-        for (int i = 0; i < habla.length; i++) s[i + 1] = s[i] + (habla[i] ? 1 - p : -p);
+        for (int i = 0; i < habla.length; i++) s[i + 1] = s[i] + (visto != null && !visto[i] ? 0 : habla[i] ? 1 - p : -p);
         int n = sub.size();
         double todo = 0;
         for (Srt.Frase f : sub) todo += (f.a - f.de) / (double) PASO;
-        long centro = (sub.get(0).de + sub.get(n - 1).a) / 2, largo = sub.get(n - 1).a - sub.get(0).de;
+        long centro = (sub.get(0).de + sub.get(n - 1).a) / 2, gira = visto == null ? centro : 0, largo = sub.get(n - 1).a - sub.get(0).de;
         int pasos = 2 * LEJOS / 50 + 1;
+        double fuera = visto == null ? .3 : 0; // con unos trozos, lo que no se ha mirado no dice nada
         double[][] v = new double[ESCALAS.length][pasos];
         int be = 0, bo = 0;
         for (int e = 0; e < ESCALAS.length; e++) for (int o = 0; o < pasos; o++) {
-            v[e][o] = puntos(s, sub, ESCALAS[e], o * 50L - LEJOS - Math.round(centro * (ESCALAS[e] - 1)));
+            v[e][o] = puntos(s, sub, ESCALAS[e], o * 50L - LEJOS - Math.round(gira * (ESCALAS[e] - 1)), fuera);
             if (v[e][o] > v[be][bo]) { be = e; bo = o; }
         }
         // A igualdad, la velocidad normal
@@ -51,25 +71,30 @@ final class Sincro {
         // El segundo mejor, sin contar los que dejan todo casi en el mismo sitio
         double otro = 0;
         for (int e = 0; e < ESCALAS.length; e++) for (int o = 0; o < pasos; o++) {
-            double lejos = Math.abs(o - bo) * 50 + Math.abs(ESCALAS[e] - ESCALAS[be]) * largo / 2;
+            double lejos = Math.abs((o - bo) * 50 + (ESCALAS[e] - ESCALAS[be]) * (centro - gira)) + Math.abs(ESCALAS[e] - ESCALAS[be]) * largo / 2;
             if (lejos > 3000 && v[e][o] > otro) otro = v[e][o];
         }
         Ajuste a = new Ajuste();
         a.escala = ESCALAS[be];
-        long ini = bo * 50L - LEJOS - Math.round(centro * (a.escala - 1));
+        long ini = bo * 50L - LEJOS - Math.round(gira * (a.escala - 1));
         double mejor = -1;
-        for (long o = ini - 300; o <= ini + 300; o += PASO) { double x = puntos(s, sub, a.escala, o); if (x > mejor) { mejor = x; a.ms = o; } }
+        for (long o = ini - 300; o <= ini + 300; o += PASO) { double x = puntos(s, sub, a.escala, o, fuera); if (x > mejor) { mejor = x; a.ms = o; } }
         a.seguro = mejor / Math.max(1, otro);
-        return a.seguro >= 1.25 && mejor / todo > .22 * (1 - p) ? a : null;
+        if (visto != null) { // solo cuenta el texto que cae en lo que se ha mirado
+            todo = 0;
+            for (Srt.Frase f : sub) for (int i = Math.max(0, (int) ((f.de * a.escala + a.ms) / PASO)), j = Math.min(visto.length, (int) ((f.a * a.escala + a.ms) / PASO)); i < j; i++) if (visto[i]) todo++;
+            if (todo < 3000) return null;
+        }
+        return a.seguro >= (visto == null ? 1.25 : 1.35) && mejor / todo > .22 * (1 - p) ? a : null;
     }
 
-    private static double puntos(double[] s, List<Srt.Frase> sub, double e, long ms) {
+    private static double puntos(double[] s, List<Srt.Frase> sub, double e, long ms, double fuera) {
         double r = 0;
         int n = s.length - 1;
         for (int i = 0, k = sub.size(); i < k; i++) {
             Srt.Frase f = sub.get(i);
             int a = (int) ((f.de * e + ms) / PASO), b = (int) ((f.a * e + ms) / PASO);
-            if (b <= 0 || a >= n) { r -= (b - a) * .3; continue; }
+            if (b <= 0 || a >= n) { r -= (b - a) * fuera; continue; }
             r += s[Math.min(n, b)] - s[Math.max(0, a)];
         }
         return r;

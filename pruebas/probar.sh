@@ -6,4 +6,4 @@ sed 's/<manifest /<manifest package="es.ivan.hop" /' $M/AndroidManifest.xml > $D
 sh app/libs/vlc/compilar.sh $D
 aapt package -f -m -M $D/AndroidManifest.xml -S $M/res -I $A -J $D
 javac -encoding UTF-8 -nowarn -Xlint:-options -cp $A:$D -source 8 -target 8 -d $D $M/java/es/ivan/hop/*.java $D/es/ivan/hop/R.java pruebas/Pruebas.java
-java -cp $D:/usr/share/java/com.android.json.jar:$A es.ivan.hop.Pruebas
+java -cp $D:/usr/share/java/com.android.json.jar:$A es.ivan.hop.Pruebas "$@"

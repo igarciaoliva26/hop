@@ -62,7 +62,7 @@ public final class Inicio extends Activity {
 
     // Lo que tarda por la red va aparte, para que nunca haga esperar a lo que apuntas
     private final ExecutorService fondo = Executors.newSingleThreadExecutor(), red = Executors.newSingleThreadExecutor(),
-            pide = Executors.newCachedThreadPool(), lento = Executors.newSingleThreadExecutor(); // lo que pides tú no espera a lo automático, y comprobar subtítulos no hace esperar a nadie
+            pide = Executors.newCachedThreadPool(), lento = Executors.newSingleThreadExecutor(); // lo que pides tú no espera a lo automático, y comprobar un subtítulo no hace esperar a nadie
     private WebView web;
     private Datos datos;
     private Fuentes fuentes;
@@ -201,7 +201,6 @@ public final class Inicio extends Activity {
                     if (c && !fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } });
                     Subtitulos.repasar(getApplicationContext(), datos, fuentes);
                     if (foto != null) catalogo.temporadas(foto, null);
-                    comprobar();
                     if (fondo.isShutdown()) return;
                     fondo.execute(new Runnable() { @Override public void run() { mandar(); lista(); Widget.actualizar(Inicio.this); } });
                 } });
@@ -209,7 +208,15 @@ public final class Inicio extends Activity {
         });
     }
 
-    private void comprobar() { if (!lento.isShutdown()) lento.execute(new Runnable() { @Override public void run() { Subtitulos.comprobar(getApplicationContext(), datos, fuentes); if (!fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } }); } }); }
+    private java.util.concurrent.Future<?> oyendo;
+    /** La primera vez que ves un vídeo con un subtítulo recién bajado, mira si va a tiempo y lo recoloca sobre la marcha. Ya queda así para las siguientes. */
+    private synchronized void comprobar(final Ficha f) {
+        if (oyendo != null) oyendo.cancel(true);
+        oyendo = f == null || lento.isShutdown() ? null : lento.submit(new Runnable() { @Override public void run() {
+            try { for (int i = 0; i < 40 && !rep.seVe(); i++) Thread.sleep(150); } catch (InterruptedException e) { return; } // primero la imagen
+            if (Subtitulos.comprobar(getApplicationContext(), f, datos, fuentes)) js("subAjustado(" + JSONObject.quote(String.valueOf(f.archivo)) + ")");
+        } });
+    }
     private void lista() { fuentes.lista(Calculo.lista(foto.obras, datos.deseos(), new SimpleDateFormat("d/M/yyyy", Locale.ROOT).format(new Date()))); }
 
     private void mandar() {
@@ -406,11 +413,11 @@ public final class Inicio extends Activity {
                 final Ficha f = datos.buscar(Long.parseLong(id));
                 final boolean vlc = f != null && Dentro.pega(Inicio.this, f.archivo) != null;
                 if (vlc) Vlc.arrancar(Inicio.this); // que tarde aquí y no en el hilo de la pantalla
-                hacer(new Runnable() { @Override public void run() { if (turno != turnos.get()) return; if (f == null) js("motorFallo('Ese vídeo ya no está en el móvil')"); else rep.abrir(f, ms, umbral(), vlc); } });
+                hacer(new Runnable() { @Override public void run() { if (turno != turnos.get()) return; if (f == null) js("motorFallo('Ese vídeo ya no está en el móvil')"); else { rep.abrir(f, ms, umbral(), vlc); comprobar(f); } } });
             } });
         }
         @JavascriptInterface public void motor(final String que, final String v) { hacer(new Runnable() { @Override public void run() { rep.mandar(que, v); } }); }
-        @JavascriptInterface public void cerrarVideo() { turnos.incrementAndGet(); hacer(new Runnable() { @Override public void run() { rep.cerrar(umbral()); fondo.execute(new Runnable() { @Override public void run() { mandar(); Widget.actualizar(Inicio.this); } }); } }); }
+        @JavascriptInterface public void cerrarVideo() { turnos.incrementAndGet(); comprobar(null); hacer(new Runnable() { @Override public void run() { rep.cerrar(umbral()); fondo.execute(new Runnable() { @Override public void run() { mandar(); Widget.actualizar(Inicio.this); } }); } }); }
         /** Qué subtítulos hay para este vídeo y cuál conviene poner. */
         @JavascriptInterface public void subsDe(final String id) { new Thread() { @Override public void run() { subsHay(Long.parseLong(id)); } }.start(); }
         @JavascriptInterface public void frases(final String id, final String cual) {
@@ -424,7 +431,9 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void recolocar(final String id, final String cual) {
             new Thread() { @Override public void run() {
                 long n = Long.parseLong(id);
-                boolean[] ref = null;
+                Sincro.Ajuste ya = Dentro.deprisa(Inicio.this, n, frasesDe(n, cual), cual.startsWith("m") ? Integer.parseInt(cual.substring(1)) : -1, new java.util.ArrayList<Sincro.Muestra>());
+                if (ya != null) { js("recolocado(" + JSONObject.quote(id) + "," + ya.escala + "," + ya.ms + ")"); return; }
+                boolean[] ref = null; // con unos trozos no está claro: ahora sí, entero
                 for (Mkv.Pista p : Dentro.pistas(Inicio.this, n, true)) if (ref == null && p.deTexto() && !p.forzados && p.frases.size() > 40 && !cual.equals("m" + p.numero)) ref = Sincro.habla(p.frases);
                 Sincro.Ajuste a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual));
                 if (a == null) { ref = Dentro.oir(Inicio.this, n); a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual)); }
@@ -489,7 +498,7 @@ public final class Inicio extends Activity {
                 } catch (IOException x) { e = Subtitulos.error(x); }
                 catch (JSONException x) { e = "Respuesta de SubDL que no entiendo"; }
                 js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
-                if (e == null) comprobar();
+
                 if (e == null) cambiar(new Runnable() { @Override public void run() { } });
             } });
         }
@@ -526,7 +535,6 @@ public final class Inicio extends Activity {
                     Subtitulos.yaMismo(Inicio.this);
                     Subtitulos.repasar(getApplicationContext(), datos, fuentes, p);
                     catalogo.temporadas(foto, p);
-                    comprobar();
                 } finally { Subtitulos.pedido = false; }
                 final String fin = "actualizado(" + (e == null ? "null" : JSONObject.quote(e)) + ")";
                 if (fondo.isShutdown()) return;

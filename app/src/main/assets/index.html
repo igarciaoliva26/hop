@@ -470,7 +470,7 @@ osub() {
 
 subs() {
   return cab('Subtítulos') + '<p style="color:#D5D8DF">Con wifi, Hop baja los subtítulos en español de lo que aún no has visto y los deja junto al vídeo. Después funcionan sin conexión.</p>' + pasosSubdl()
-    + '<p class="gris" style="font-size:14px;line-height:20px">Cada subtítulo se compara con el vídeo y, si va desfasado, se recoloca solo. Si alguno no queda bien, en el reproductor: Subtítulos, los tres puntos, Recolocar.</p>';
+    + '<p class="gris" style="font-size:14px;line-height:20px">La primera vez que ves un vídeo, Hop compara el subtítulo con lo que se oye y, si va desfasado, lo recoloca y lo guarda para las siguientes. Si alguno no queda bien, en el reproductor: Subtítulos, los tres puntos, Recolocar.</p>';
 },
 
 /** El asistente: una ventana por cosa, como al estrenar un móvil. Todo se puede saltar y repetir desde Ajustes. */
@@ -687,7 +687,7 @@ function subsLista(id, l, e, ras) {
   abre(cabM('Subtítulos', subDe.t) + (e || !l.length ? `<p role="status">${esc(e || 'No he encontrado ninguno en español. Si lo encuentras en otra web, cópialo junto al vídeo y Hop lo empareja.')}</p>${ras ? `<p class="gris peq" style="overflow-wrap:anywhere">${esc(ras)}</p>` : ''}${S.ajustes.osub ? '' : `<button class="gran osc" ${al(() => { cierra(); ir('osub'); })}>Añadir OpenSubtitles de respaldo</button>`}`
     : `<div style="display:flex;flex-direction:column;gap:8px">${l.map((x, i) => `<button class="fila" style="min-height:58px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { abre(cabM('Subtítulos', subDe.t) + '<p role="status">Descargando...</p>'); P.bajarSub(id, x.u); })}><span class="cre"><span style="display:block;font-weight:500">${i ? 'Otra opción' : 'El que más se parece'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x.v || 'Sin nombre')}${x.sordos ? ' · con descripciones de sonido' : ''}</span></span></button>`).join('')}</div>`));
 }
-function subPuesto(e) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || 'Ya puedes ver el vídeo con él, también sin conexión. Mientras, compruebo si va a tiempo y, si no, lo recoloco solo.')}</p>`); subDe = null; }
+function subPuesto(e) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || 'Funciona sin conexión. La primera vez que veas el vídeo comprobaré si va a tiempo y, si no, lo recolocaré para siempre.')}</p>`); subDe = null; }
 /** Lo que va haciendo Actualizar información. Se escribe en su fila sin repintar la página, para no moverte de sitio. */
 function actualizando(t) { const ya = S.act; S.act = t; const b = $('act'); if (!b) return; if (!ya) { pinta(true); return; } b.querySelector('.gris').textContent = t; }
 function actualizado(e) { S.act = ''; if ($('act')) pinta(true); if (e) abre(cabM('No se ha podido actualizar', esc(e))); }
@@ -785,6 +785,8 @@ function motorFallo(t) { const id = V && V.x[0]; if (V) { V.roto = true; cierraV
 function subsHay(id, l, k) { if (!V || V.id !== id) return; V.subs = [[0, 'Sin subtítulos'], ...l]; const si = V.quiere === null ? S.ajustes.subsSolos !== false : V.quiere; ponSub(si ? k || (V.quiere && l[0] ? l[0][0] : 0) : 0); }
 function ponSub(k) { V.sub = k; V.cues = []; V.h = null; V.esc = 1; V.des2 = 0; frase(); if (k) P.frases(V.id, k); }
 function frasesListas(id, k, l) { if (V && V.id === id && V.sub === k) { V.cues = l; if (!l.length) aviso('No se pueden leer esos subtítulos'); frase(); } }
+/** Se ha recolocado solo mientras lo ves. Si lo estabas moviendo tú, manda lo tuyo. */
+function subAjustado(id) { if (V && V.id === id && V.sub === 'x' && V.esc === 1 && !V.des2 && !$('j').classList.contains('aj')) { ponSub('x'); aviso('Subtítulos recolocados'); } }
 /** Se guarda al cerrar o al cambiar, junto al vídeo, y la próxima vez ya sale bien. */
 function guardaAjuste() { if (V.sub && (V.esc !== 1 || Math.abs(V.des2) >= 50)) P.guardarAjuste(V.id, V.sub, V.esc, Math.round(V.des2)); }
 function recolocado(id, e, ms) { if (!V || V.id !== id) return; V.bus = false; if (e === null) { muestraAjuste(); aviso('No lo tengo claro. Muévelos a mano'); return; } V.esc = e; V.des2 = ms; frase(); muestraAjuste(); aviso('Recolocados'); }

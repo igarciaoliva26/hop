@@ -36,7 +36,6 @@ public final class Repaso extends JobService {
                 k.actualizar(d.foto());
                 Subtitulos.repasar(getApplicationContext(), d, f);
                 k.temporadas(d.foto(), null);
-                Subtitulos.comprobar(getApplicationContext(), d, f);
                 Widget.actualizar(Repaso.this);
             } finally { jobFinished(p, false); }
         } };

@@ -149,6 +149,13 @@ public final class Pruebas {
         for (int i = 0; i < 300; i++) { long d = 700 + z9.nextInt(3000); bien.add(new Srt.Frase(t0, t0 + d, "a")); if (i % 9 > 0) tarde.add(new Srt.Frase((long) ((t0 + 4200 + z9.nextInt(200)) * k), (long) ((t0 + d + 4300) * k), "b")); t0 += d + 100 + z9.nextInt(6000); long d2 = 700 + z9.nextInt(3000); ajena.add(new Srt.Frase(t1, t1 + d2, "c")); t1 += d2 + 100 + z9.nextInt(6000); }
         Sincro.Ajuste aj = Sincro.buscar(Sincro.habla(bien), tarde); igual(true, aj != null && Math.abs(aj.escala - 1 / k) < 1e-6 && Math.abs(aj.ms + 4250) < 200, "recoloca desfase y velocidad: " + (aj == null ? "nada" : aj.escala + " " + aj.ms)); igual(null, Sincro.buscar(Sincro.habla(bien), ajena), "un subtítulo de otra cosa no se fuerza");
         aj = Sincro.buscar(Sincro.habla(bien), bien); igual("1.0 0", aj.escala + " " + aj.ms, "si ya está bien, no lo mueve");
+        Sincro.Muestra mu = new Sincro.Muestra(); boolean[] hb = Sincro.habla(bien); for (int i = 0; i < 4; i++) { int d = hb.length / 4 * i + 3000; mu.meter(d * 10L, java.util.Arrays.copyOfRange(hb, d, d + 9000)); }
+        aj = Sincro.buscar(mu, tarde); igual(true, mu.mirado() == 360000 && aj != null && Math.abs(aj.escala - 1 / k) < 1e-6 && Math.abs(aj.ms + 4250) < 250, "con seis minutos sueltos también recoloca: " + (aj == null ? "nada" : aj.escala + " " + aj.ms)); igual(null, Sincro.buscar(mu, ajena), "ni con trozos se fuerza uno de otra cosa");
+        if (GRANDE != null) { // un .mkv grande hecho en el momento: a saltos ve lo mismo que entero
+            Mkv g = new Mkv(new java.io.FileInputStream(GRANDE).getChannel()); Sincro.Muestra mq = new Sincro.Muestra(); long ya = System.currentTimeMillis(); g.trozos(mq, 8, ya + 60000); long tardo = System.currentTimeMillis() - ya; int trozo = 0; java.util.Set<String> son = new java.util.HashSet<String>();
+            for (Mkv.Pista x : g.pistas) if (x.deTexto()) { trozo += x.frases.size(); for (Srt.Frase y : x.frases) son.add(y.de + y.texto); } g.frases(); int entero = 0; for (Mkv.Pista x : g.pistas) for (Srt.Frase y : x.frases) { entero++; son.remove(y.de + y.texto); }
+            System.out.println("a saltos: " + trozo + " frases de " + entero + ", " + mq.mirado() / 1000 + " s mirados en " + tardo + " ms"); igual(true, trozo > 50 && son.isEmpty(), "a saltos lee las mismas frases");
+        }
         java.io.File mk = new java.io.File("pruebas/muestra.mkv"); Mkv m = new Mkv(new java.io.FileInputStream(mk).getChannel()); m.frases(); StringBuilder ps = new StringBuilder(); for (Mkv.Pista x : m.pistas) ps.append(x.tipo).append(' ').append(x.idioma).append(' ').append(x.deTexto() ? x.frases.size() + " " + x.frases.get(1).de + "-" + x.frases.get(1).a + " " + x.frases.get(1).texto : x.formato).append("; ");
         igual("1 und V_MPEG4/ISO/AVC; 2 eng A_AC3; 17 eng 2 2000-3500 Two; 17 spa 2 2000-3500 <i>Dos</i>; ", ps.toString(), "pistas y subtítulos de un .mkv");
         igual("true true true false false", Subtitulos.vale("/a/Dark.hop.srt") + " " + Subtitulos.vale("/a/Dark.es.srt") + " " + Subtitulos.vale("/a/Dark.srt") + " " + Subtitulos.vale("/a/Dark.en.srt") + " " + Subtitulos.vale(null), "qué subtítulos ya valen");
@@ -160,7 +167,9 @@ public final class Pruebas {
         String mala = ""; try { Actualizar.leer("{\"version\":\"../x\",\"sha256\":\"a\"}"); } catch (org.json.JSONException mal) { mala = "no"; } igual("no", mala, "versión rara no se descarga");
     }
 
+    private static String GRANDE; // un .mkv de verdad, si se le da
     public static void main(String[] a) throws Exception {
+        if (a.length > 0) GRANDE = a[0];
 nuevas();
         igual(1200000L, Motor.dedicado(1200000, 0, 1200000), "tiempo normal");
         igual(1560000L, Motor.dedicado(9000000, 0, 1200000), "las horas en pausa no cuentan");
