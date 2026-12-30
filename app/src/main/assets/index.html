@@ -150,8 +150,8 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jc>*{pointer-events:none}.jc button,.jb{pointer-events:auto}
 #j.no .jc{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 #j:not(.no) .js{transform:translateY(-62px)}
-/* Fondo: tapa los subtítulos que ya vienen pintados en la imagen */
-.js>span{display:block}#j.fo .js{bottom:16px}#j.fo .js>span{display:flex;flex-direction:column;justify-content:center;width:fit-content;min-width:min(100%,400px);max-width:100%;min-height:72px;box-sizing:border-box;margin:0 auto;padding:6px 22px;border-radius:10px;background:#000;text-shadow:none}
+/* Fondo: subrayado ceñido a cada línea, para que las letras se lean encima de lo que sea */
+#j.fo .js span{padding:2px 9px;border-radius:5px;background:rgba(0,0,0,.88);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:none}
 .jm{display:flex;align-items:center;justify-content:center;gap:52px}
 .jm button{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;position:relative}
 .jm .g{width:80px;height:80px;border-radius:40px;background:var(--col);color:var(--n)!important}
@@ -768,7 +768,7 @@ function pasa() {
 /** La frase que toca ahora, con el ajuste puesto. */
 function frase() {
   const t = (V.t - V.des2) / V.esc; let h = ''; for (const c of V.cues) { if (c[0] > t) break; if (c[1] > t) h += (h ? '\n' : '') + c[2]; }
-  if (h !== V.h) { V.h = h; q1('.js').innerHTML = h && '<span><span>' + esc(h).replace(/&#60;(\/?)i&#62;/g, '<$1i>') + '</span></span>'; }
+  if (h !== V.h) { V.h = h; q1('.js').innerHTML = h && '<span>' + esc(h).replace(/&#60;(\/?)i&#62;/g, '<$1i>') + '</span>'; }
 }
 function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); V.base = V.t; V.ya = Date.now(); P.motor('a', String(Math.round(V.t))); pasa(); }
 const visto = () => P.marcar(V.g, V.x[1], V.x[2], true);
