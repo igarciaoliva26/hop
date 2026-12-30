@@ -1,10 +1,10 @@
-# Hop 1.12
+# Hop 1.13
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. Instala `Hop-1.12.apk` y dale permiso para ver vídeos: "Permitir todo".
+1. Instala `Hop-1.13.apk` y dale permiso para ver vídeos: "Permitir todo".
 2. Pulsa Crear la carpeta Hop y, en lo que enseña Android, "Usar esta carpeta". Queda en `Documents/Hop`. Es la única: todo lo que copies ahí se puede ver y leer sin más. Dentro, Hop crea Series, Anime, Pelis, Libros y Copias.
 3. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
 4. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
@@ -48,7 +48,7 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 1.12 22` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.13 23` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 `app/libs/xz-1.9.jar` es XZ for Java, de dominio público. `app/libs/vlc` es libVLC 3.7.6, de VideoLAN, con licencia LGPL 2.1 o posterior.
 
@@ -65,4 +65,4 @@ La firma (`app/pruebas.keystore`) no está en el repositorio a propósito: quien
 
 1. Subir `versionCode` y `versionName` en `app/build.gradle`.
 2. `./compilar.sh <versión> <código>` y pasar las pruebas: `sh pruebas/probar.sh` y `python3 pruebas/pantallas.py`.
-3. Crear una Release con la etiqueta `v<versión>` y adjuntar el `.apk`. Hop la encuentra en Ajustes > Buscar actualizaciones, y Obtainium también.
+3. `sh publicar.sh <versión> "<qué cambia>"`. Deja el `.apk` en la rama `descargas`, en lugar del anterior, y Hop lo encuentra en Ajustes > Buscar actualizaciones.

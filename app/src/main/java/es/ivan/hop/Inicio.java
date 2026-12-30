@@ -493,7 +493,7 @@ public final class Inicio extends Activity {
             red.execute(new Runnable() { @Override public void run() {
                 final String[] v = version;
                 if (v == null) return;
-                try { fuentes.intentar(Fuentes.COPIAS); Actualizar.instalar(Inicio.this, v[2]); }
+                try { fuentes.intentar(Fuentes.COPIAS); Actualizar.instalar(Inicio.this, v[2], v[3]); }
                 catch (IOException e) { hacer(new Runnable() { @Override public void run() { avisar("No se ha podido descargar"); } }); }
             } });
         }

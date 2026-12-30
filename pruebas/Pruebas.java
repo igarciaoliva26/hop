@@ -124,6 +124,8 @@ public final class Pruebas {
         StringBuilder sb = new StringBuilder(); for (Ficha w : Subtitulos.pendientes(Arrays.asList(a1, d4, d2, d3, f1, no))) sb.append(w.titulo).append(w.capitulo).append(' ');
         igual("Fargo1 Dark3 Dark4 Alien1 ", sb.toString(), "subtítulos: primero lo que estás viendo");
         igual("true false false true", Actualizar.nueva("0.10", "0.9") + " " + Actualizar.nueva("v0.9", "0.9") + " " + Actualizar.nueva("0.8", "0.9") + " " + Actualizar.nueva("v1.0", "0.9"), "versiones");
+        String[] vn = Actualizar.leer("{\"version\":\"1.13\",\"sha256\":\"" + new String(new char[64]).replace("\0", "a") + "\",\"notas\":\"Hola\"}"); igual("1.13 Hola https://raw.githubusercontent.com/igarciaoliva26/hop/descargas/Hop-1.13.apk", vn[0] + " " + vn[1] + " " + vn[2], "versión nueva");
+        String mala = ""; try { Actualizar.leer("{\"version\":\"../x\",\"sha256\":\"a\"}"); } catch (org.json.JSONException mal) { mala = "no"; } igual("no", mala, "versión rara no se descarga");
     }
 
     public static void main(String[] a) throws Exception {
