@@ -87,6 +87,11 @@ public final class Pruebas {
         String[] drm = Arrays.copyOf(libro, libro.length + 2); drm[drm.length - 2] = "META-INF/encryption.xml"; drm[drm.length - 1] = "<e><CipherReference URI=\"OPS/t/1.xhtml\"/></e>"; e = "";
         try { new Epub(abrir(zip(drm))); } catch (java.io.IOException x) { e = x.getMessage(); } igual("lleva protección anticopia", e, "libro protegido");
         drm[drm.length - 1] = "<e><CipherReference URI=\"OPS/f/letra.otf\"/></e>"; igual("2", new Epub(abrir(zip(drm))).caps.size(), "letras incrustadas no es protección");
+        String[] rev = Arrays.copyOf(libro, libro.length + 4); rev[5] = opf.replace("<package ", "<package unique-identifier='bid' ").replace("<dc:title>", "<dc:identifier id='bid'>urn:uuid:00000000-0000-0000-0000-000000000000</dc:identifier><dc:title>");
+        rev[libro.length] = "META-INF/encryption.xml"; rev[libro.length + 1] = "<e><EncryptionMethod Algorithm=\"http://ns.adobe.com/pdf/enc#RC\"/><CipherReference URI=\"OPS/f/a.ttf\"/><EncryptionMethod Algorithm=\"http://www.idpf.org/2008/embedding\"/><CipherReference URI=\"OPS/f/b.ttf\"/></e>";
+        rev[libro.length + 2] = "OPS/f/a.ttf"; rev[libro.length + 3] = "hola"; rev = Arrays.copyOf(rev, rev.length + 2); rev[rev.length - 2] = "OPS/f/b.ttf"; rev[rev.length - 1] = "hola";
+        Epub er = new Epub(abrir(zip(rev))); byte[] sh = java.security.MessageDigest.getInstance("SHA-1").digest("urn:uuid:00000000-0000-0000-0000-000000000000".getBytes("UTF-8")), br = er.recurso("OPS/f/b.ttf");
+        igual("hola true", new String(er.recurso("OPS/f/a.ttf")) + " " + ((byte) (br[0] ^ sh[0]) == 'h' && (byte) (br[3] ^ sh[3]) == 'a'), "libro: letras cifradas por la editorial");
         // Reparto
         igual("serie | Dark | T1 E6 | Dark", orden("Dark.S01E06.1080p.mkv", null), "serie"); igual("anime | Dr. Stone | T1 E6 | Dr. Stone", orden("Dr. Stone S01E06.mkv", null), "si ya la tienes en anime, va a anime");
         igual("anime | Frieren | T1 E5 | Frieren", orden("[Grupo] Frieren - 05 [1080p].mkv", null), "anime por el nombre"); igual("peli | Dune | 2021 | Dune (2021)", orden("Dune.2021.1080p.BluRay.x264.mkv", null), "peli");

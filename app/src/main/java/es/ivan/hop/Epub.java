@@ -18,6 +18,8 @@ final class Epub {
     String titulo = "", autor = "", idioma = "", portada;
     final List<Cap> caps = new ArrayList<Cap>();
     private final Zip z;
+    private final Map<String, String> revueltas = new HashMap<String, String>(); // letra: con qué está cifrada
+    private String id = "", uuid = "";
 
     Epub(Zip z) throws IOException {
         this.z = z;
@@ -29,6 +31,18 @@ final class Epub {
             throw new IOException("lleva protección anticopia");
         String o = texto(opf);
         titulo = dentro(o, "title"); autor = dentro(o, "creator"); idioma = dentro(o, "language").toLowerCase(Locale.ROOT); if (!idioma.matches("[a-z]{2,3}(-[a-z0-9]+)*")) idioma = "";
+        m = Pattern.compile("(?s)<dc:identifier\\b([^>]*)>(.*?)</dc:identifier>").matcher(o);
+        Matcher q = etiqueta("package").matcher(o);
+        String cual = q.find() ? attr(q.group(1), "unique-identifier") : "";
+        while (m.find()) {
+            String v = entidades(m.group(2)).trim(), u = v.replaceFirst("(?i)^urn:uuid:", "").replace("-", "");
+            if (id.length() == 0 || attr(m.group(1), "id").equals(cual)) id = v;
+            if (u.matches("[0-9a-fA-F]{32}") && uuid.length() == 0) uuid = u;
+        }
+        if (z.entradas.containsKey("META-INF/encryption.xml")) {
+            m = Pattern.compile("(?s)EncryptionMethod\\b([^>]*)>.*?CipherReference\\b([^>]*)>").matcher(texto("META-INF/encryption.xml"));
+            while (m.find()) revueltas.put(resolver("", attr(m.group(2), "URI")), attr(m.group(1), "Algorithm"));
+        }
         // El manifiesto: identificador, archivo y tipo
         Map<String, String> ruta = new HashMap<String, String>(), tipo = new HashMap<String, String>();
         String toc = null, nav = null, cubierta = null;
@@ -94,6 +108,18 @@ final class Epub {
             l.add(new String[] { c.toString(), b ? attr(m.group(1), "class") : "", b ? attr(m.group(1), "style") : "", limpiar(a) });
         }
         return l;
+    }
+
+    /** Una imagen o una letra del libro. Algunas editoriales cifran el principio de sus letras con el identificador del libro: no es una protección del texto y todos los lectores lo deshacen. */
+    byte[] recurso(String r) throws IOException {
+        byte[] b = z.leer(r);
+        String como = revueltas.get(r);
+        if (como == null) return b;
+        byte[] k = null;
+        if (como.contains("idpf")) try { k = java.security.MessageDigest.getInstance("SHA-1").digest(id.replaceAll("[ \t\r\n]", "").getBytes("UTF-8")); } catch (java.security.NoSuchAlgorithmException e) { return b; }
+        else if (uuid.length() == 32) { k = new byte[16]; for (int i = 0; i < 16; i++) k[i] = (byte) Integer.parseInt(uuid.substring(i * 2, i * 2 + 2), 16); }
+        if (k != null) for (int i = 0; i < Math.min(b.length, como.contains("idpf") ? 1040 : 1024); i++) b[i] ^= k[i % k.length];
+        return b;
     }
 
     private String css(String r, int hondo) throws IOException {

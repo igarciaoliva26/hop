@@ -230,7 +230,7 @@ final class Lecturas {
         return ((Zip) o[0]).leer(l.get(n));
     }
 
-    byte[] imagen(String id, String ruta) throws IOException { return ((Zip) abierto(id, false)[0]).leer(ruta); }
+    byte[] imagen(String id, String ruta) throws IOException { return ((Epub) abierto(id, false)[1]).recurso(ruta); }
 
     /** Para partir bien las palabras al final de la línea. */
     String idioma(String grupo) {

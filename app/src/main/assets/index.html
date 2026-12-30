@@ -110,7 +110,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 #b.si{display:block;animation:sale .18s linear}
 #b.negro{--pa:#000;--ti:#CFD1D6;--ap:#8C919C}#b.papel{--pa:#F4EBD9;--ti:#2B2419;--ap:#75684F}#b.claro{--pa:#FFFFFF;--ti:#16181D;--ap:#666B75}
 .bw{position:absolute;left:0;right:0;top:calc(var(--at) + 14px);bottom:calc(var(--ab) + 34px);overflow:hidden}
-.bt{height:100%;margin:0 20px;column-width:353px;column-gap:40px;column-fill:auto;text-align:justify;hyphens:auto;hyphenate-limit-chars:6 3 3;overflow-wrap:break-word}
+.bt{height:100%;margin:0 20px;column-width:353px;column-gap:40px;column-fill:auto;text-align:justify;hyphens:auto;hyphenate-limit-chars:5 2 2;overflow-wrap:break-word}
 .bt h1,.bt h2,.bt h3,.bt h4,.bt h5,.bt h6{font-family:inherit;font-size:1.3em;line-height:1.25;font-weight:700;margin:1.6em 0 .8em;text-align:left;text-indent:0;hyphens:none;text-wrap:balance;break-after:avoid}.bt h4,.bt h5,.bt h6{font-size:1.1em}
 /* El principio del capítulo: el número, pequeño, y el título, grande */
 .bt .ct{font-size:1.65em;line-height:1.2;font-weight:700;margin:1.1em 0 1.3em;text-align:left;text-indent:0;hyphens:none;text-wrap:balance}.bt .ct *{font:inherit}.bt .cn{font-size:.85em;line-height:1.4;font-weight:500;color:var(--ap);margin:2em 0 0;text-align:left;text-indent:0;hyphens:none}.bt .cn *{font:inherit}.bt .cn+.ct{margin-top:.15em}
@@ -121,7 +121,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .bt .im.linea{display:inline;background:none}.bt .im.linea img{display:inline-block;max-height:3em;margin:0;vertical-align:middle}.bt .im{display:block;text-indent:0;height:auto;background:var(--pa)}#b.papel .bt .im img{mix-blend-mode:multiply}.bt blockquote{margin:1em 1.4em}.bt table{max-width:100%;font-size:.85em}.bt pre{white-space:pre-wrap}
 .bt p{margin:0;text-indent:1.4em;orphans:2;widows:2}.bt h1+p,.bt h2+p,.bt h3+p,.bt .ct+p,.bt .cn+p,.bt .sep+p,.bt hr+p{text-indent:0}.bt li p,.bt td p{text-indent:0}.bt td,.bt th,.bt pre{text-align:left}
 .bf{position:absolute;left:20px;right:20px;bottom:calc(var(--ab) + 6px);display:flex;justify-content:space-between;font-size:12px;line-height:18px;color:var(--ap)}
-#b .lc{color:var(--b)}#b.no .lc.a{transform:translateY(-100%)}#b.no .lc.b{transform:translateY(100%)}
+#b .lc{color:var(--b);background:var(--n)}#b .lc.b{flex-direction:row;align-items:center;padding-left:12px}#b.no .lc.a{transform:translateY(-100%)}#b.no .lc.b{transform:translateY(100%)}
 #b input{width:100%;height:34px;margin:0;accent-color:var(--libro)}
 #b button{color:inherit}
 .bp{position:absolute;inset:0;display:none;align-items:flex-end;background:rgba(6,7,9,.45)}.bp.si{display:flex}
@@ -921,7 +921,7 @@ const LH = {
 })();
 // ---- Lector de libros. Cada capítulo: [título, letras]. La posición es el capítulo y qué parte llevas, así aguanta los cambios de letra
 let B = null;
-const LET = { tam: 19, tipo: 'serif', fondo: 'negro' };
+const LET = { tam: 19, fuente: 'libro', fondo: 'negro' };
 function abreLibro(o, i) {
   if (B) clearTimeout(B.tp);
   if (!B) P.pantalla('lector');
@@ -929,8 +929,8 @@ function abreLibro(o, i) {
   B = { g: o.g, i: de ? o.quedan ? o.i || 0 : 0 : i, f: de && o.quedan ? o.f || 0 : 0, n: 0, tot: 1, caps: o.caps, letras: suma(o.caps, (c) => c[1]), vel: vel(o), t: o.t, det: '', desde: Date.now(), ini: B ? B.ini : Date.now(), ms: B ? B.ms : 0, yalo: !o.quedan };
   $('b').className = 'si no ' + LET.fondo;
   $('b').innerHTML = `<div class="bw"><div class="bt" lang="es"></div></div><div class="bf"><span id="bq"></span><span id="bk"></span></div>
-<div class="lc a"><button class="cua" data-b="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq una" id="bc"></div></div><button class="cua" data-b="indice" aria-label="Capítulos">${ico('M4 6h16M4 12h16M4 18h16', 22)}</button><button class="cua co" data-b="letra" aria-label="Letra y fondo" style="font-size:22px">Aa</button></div>
-<div class="lc b"><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
+<div class="lc a"><button class="cua" data-b="sale" aria-label="Salir">${ico(ATRAS)}</button><div class="cre"><div class="una" style="font-size:17px;line-height:22px;font-weight:500">${esc(o.t)}</div><div class="gris peq una" id="bc"></div></div><button class="cua co" data-b="letra" aria-label="Letra y fondo" style="font-size:22px">Aa</button></div>
+<div class="lc b"><button class="cua" data-b="indice" aria-label="Capítulos">${ico('M4 6h16M4 12h16M4 18h16', 22)}</button><input type="range" min="0" max="1000" aria-label="Por dónde vas en el libro"></div><div class="bp"></div>`;
   $('b').querySelector('input').onchange = (e) => { let l = e.target.value / 1000 * B.letras, i = 0; while (i < B.caps.length - 1 && l >= B.caps[i][1]) l -= B.caps[i++][1]; B.i = i; B.f = Math.min(.999, l / B.caps[i][1]); capitula(); };
   $('b').querySelector('input').oninput = (e) => { $('bk').textContent = Math.round(e.target.value / 10) + ' %'; };
   capitula();
@@ -948,6 +948,8 @@ function letraDe(f) {
   return '';
 }
 const SERIF = "'Noto Serif',Georgia,serif", LIB = { g: '', caras: new Map(), base: null, letras: 0 };
+/** La letra con la que está escrito este libro. Si no la trae dentro ni dice cuál es, la clásica. */
+const letraLibro = () => LIB.base ? letraDe(LIB.base.ff) : '', letraPon = () => LET.fuente === 'libro' ? letraLibro() || SERIF : LET.fuente === 'serif' ? SERIF : 'Roboto,sans-serif';
 const redo = (x, a = -9, b = 99) => Math.round(Math.max(a, Math.min(b, x)) * 100) / 100;
 /** Cómo se vería un trozo en el libro. */
 function mirada(w, e) {
@@ -956,7 +958,7 @@ function mirada(w, e) {
     m: { top: n('marginTop'), bottom: n('marginBottom'), left: n('marginLeft') + n('paddingLeft'), right: n('marginRight') + n('paddingRight') }, b: ['Top', 'Right', 'Bottom', 'Left'].filter((k) => c['border' + k + 'Style'] !== 'none' && n('border' + k + 'Width') > 0) };
 }
 /** Lo que distingue un trozo (v) de lo que lo rodea (p) y del párrafo normal del libro (ba). Tamaños y márgenes con tope, para que ningún libro se salga de la página. */
-function distinto(e, v, p, ba, ancho) {
+function distinto(e, v, p, ba, ancho, todo) {
   const s = [], fuera = e.parentNode.tagName === 'BODY', H = /^H\d$/.test(e.tagName), hoja = !e.querySelector('p,div,blockquote,ul,ol,table'), rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number), viene = fuera ? { ...p, fs: ba.fs, ff: ba.ff, fw: false, it: false, cap: false, tt: 'none', ls: 0, al: ba.al } : p;
   if (H || Math.abs(v.fs - viene.fs) > .4 && !(v.suelta && e.textContent.trim().length < 4)) s.push(`font-size:calc(var(--fs)*${redo(v.fs / ba.fs, .72, 1.9)})`);
   if (letraDe(v.ff) !== letraDe(viene.ff)) s.push('font-family:' + (letraDe(v.ff) === letraDe(ba.ff) ? 'var(--ff)' : letraDe(v.ff) || 'var(--ff)'));
@@ -973,9 +975,9 @@ function distinto(e, v, p, ba, ancho) {
   if (al !== viene.al) s.push('text-align:' + al);
   if (hoja) { const i = /center|right/.test(v.al) ? 0 : v.ti / v.fs; if (Math.abs(i - ba.ti / ba.fs) > .25) s.push('text-indent:' + redo(i, -2, 3) + 'em'); }
   if (H) return s;
-  const no = hoja && e.tagName === 'P' ? ba : { m: { top: 0, bottom: 0, left: 0, right: 0 }, fs: 16 };
+  const no = hoja && /^(P|DIV)$/.test(e.tagName) ? ba : { m: { top: 0, bottom: 0, left: 0, right: 0 }, fs: 16 };
   for (const k of ['top', 'bottom']) if (Math.abs(v.m[k] / v.fs - no.m[k] / no.fs) > .2) s.push(`margin-${k}:${redo(v.m[k] / v.fs, 0, 3)}em`);
-  if (!/^(UL|OL|LI|DD)$/.test(e.tagName)) for (const k of ['left', 'right']) if (v.m[k] - no.m[k] > 4) s.push(`margin-${k}:${redo((v.m[k] - no.m[k]) / ancho * 100, 0, 14)}%`);
+  if (!/^(UL|OL|LI|DD)$/.test(e.tagName) && (hoja || e.textContent.length < todo / 2)) for /* lo que envuelve el capítulo entero son los márgenes de página, y esos los pone Hop */ (const k of ['left', 'right']) if (v.m[k] - no.m[k] > 4) s.push(`margin-${k}:${redo((v.m[k] - no.m[k]) / ancho * 100, 0, 14)}%`);
   const f = rgb(v.bg), fondo = f[3] !== 0 && Math.min(...f.slice(0, 3)) < 245 && v.bg !== p.bg;
   for (const k of v.b) s.push(`border-${k.toLowerCase()}:1px solid var(--ap)`);
   if (fondo) s.push('background:color-mix(in srgb,var(--ti) 11%,transparent)', 'border-radius:.4em');
@@ -1004,7 +1006,7 @@ function viste(partes) {
         for (const e of els) { const v = val.get(e); if (!/^(P|DIV)$/.test(e.tagName) || v.d === 'none' || e.querySelector('p,div')) continue; const n = e.textContent.length, k = [v.al, v.ti, v.fs, v.ff, v.it, v.fw].join('|'), x = cu.get(k) || [0, v]; x[0] += n; tot += n; cu.set(k, x); }
         const may = [...cu.values()].sort((a, b) => b[0] - a[0])[0];
         if (may && may[0] > LIB.letras && (!LIB.base || tot > 1500)) { LIB.base = may[1]; LIB.letras = tot > 1500 ? may[0] : 0; }
-        const b0 = LIB.base; if (b0) { const ba = /center|right/.test(b0.al) ? { ...b0, al: 'justify' } : b0; for (const e of els) { const v = val.get(e); pon.set(e, v.d === 'none' ? null : e.tagName === 'IMG' ? v.w > 1 ? ['width:' + redo(v.w / ancho * 100, 1, 100) + '%'] : [] : distinto(e, v, val.get(e.parentNode), ba, ancho)); } }
+        const b0 = LIB.base; if (b0) { const ba = /center|right/.test(b0.al) ? { ...b0, al: 'justify' } : b0; for (const e of els) { const v = val.get(e); pon.set(e, v.d === 'none' ? null : e.tagName === 'IMG' ? v.w > 1 ? ['width:' + redo(v.w / ancho * 100, 1, 100) + '%'] : [] : distinto(e, v, val.get(e.parentNode), ba, ancho, tot)); } }
       }
       for (const e of els) {
         const s = pon.get(e), { u, a } = e.dataset; if (s === null) { e.remove(); continue; }
@@ -1066,11 +1068,11 @@ function capitula() { B.fin = false; const t = $('b').querySelector('.bt'); cons
 const sitioB = (fin) => { if (!B.yalo || fin) P.libro(B.g, B.t, B.i + B.n / B.tot, !!fin); };
 /** Reparte el capítulo en páginas con la letra puesta y vuelve al mismo punto. */
 function compon() {
-  const t = $('b').querySelector('.bt'); t.style.transition = 'none'; t.style.transform = 'none'; t.style.font = `400 ${LET.tam}px/1.55 ${LET.tipo === 'serif' ? "'Noto Serif',Georgia,serif" : 'Roboto,sans-serif'}`;
-  t.style.setProperty('--fs', LET.tam + 'px'); t.style.setProperty('--ff', LET.tipo === 'serif' ? SERIF : 'Roboto,sans-serif'); t.style.columnWidth = innerWidth - 40 + 'px';
-  B.tot = Math.max(1, Math.round((t.scrollWidth + 40) / innerWidth)); B.n = Math.min(B.tot - 1, Math.floor(B.f * B.tot + .001)); aPag(0, false);
+  const t = $('b').querySelector('.bt'); t.style.transition = 'none'; t.style.transform = 'none'; t.style.font = `400 ${LET.tam}px/1.55 ${letraPon()}`;
+  t.style.setProperty('--fs', LET.tam + 'px'); t.style.setProperty('--ff', letraPon()); B.w = t.getBoundingClientRect().width + 40; t.style.columnWidth = B.w - 41 + 'px'; // el ancho de verdad, con decimales: redondeado, cada página se iba un poco más a un lado
+  B.tot = Math.max(1, Math.round((t.scrollWidth + 40) / B.w)); B.n = Math.min(B.tot - 1, Math.floor(B.f * B.tot + .001)); aPag(0, false);
 }
-function aPag(dx, anim) { const t = $('b').querySelector('.bt'); t.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none'; t.style.transform = `translateX(${-B.n * innerWidth + dx}px)`; if (!dx) pieB(); }
+function aPag(dx, anim) { const t = $('b').querySelector('.bt'); t.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none'; t.style.transform = `translateX(${-B.n * B.w + dx}px)`; if (!dx) pieB(); }
 const llevo = () => (suma(B.caps.slice(0, B.i), (c) => c[1]) + B.caps[B.i][1] * (B.fin ? 1 : B.n / B.tot)) / B.letras;
 function pieB() { const m = Math.max(1, Math.round(B.caps[B.i][1] * (1 - B.n / B.tot) / B.vel / 6e4)), p = llevo(); $('bq').textContent = 'Quedan ' + m + ' min del capítulo'; $('bk').textContent = Math.round(p * 100) + ' %'; $('b').querySelector('input').value = Math.round(p * 1000); }
 function pasaB(d) {
@@ -1089,7 +1091,7 @@ const BH = {
   va(b) { B.i = +b.dataset.i; B.f = 0; $('b').querySelector('.bp').classList.remove('si'); $('b').classList.add('no'); capitula(); },
   letra() {
     const p = $('b').querySelector('.bp'), bt = (k, v, t, x = '') => `<button data-b="pon" data-k="${k}" data-v="${v}" aria-pressed="${LET[k] === v}" style="${x}">${t}</button>`;
-    p.innerHTML = `<div><div class="entre"><h2>Tamaño</h2><div class="fila" style="gap:8px"><button class="pas co" style="width:60px;background:var(--r)" data-b="mide" data-v="-1" aria-label="Más pequeña">A</button><span class="co" style="width:26px;text-align:center">${LET.tam}</span><button class="pas co" style="width:60px;background:var(--r);font-size:21px" data-b="mide" data-v="1" aria-label="Más grande">A</button></div></div><div class="tr">${bt('tipo', 'serif', 'Con serifa', "font-family:'Noto Serif',Georgia,serif")}${bt('tipo', 'sans', 'Sin serifa')}</div><div class="tr">${bt('fondo', 'negro', 'Negro', 'background:#000;color:#CFD1D6')}${bt('fondo', 'papel', 'Papel', 'background:#F4EBD9;color:#2B2419')}${bt('fondo', 'claro', 'Claro', 'background:#fff;color:#16181D')}</div></div>`; p.classList.add('si');
+    p.innerHTML = `<div><div class="entre"><h2>Tamaño</h2><div class="fila" style="gap:8px"><button class="pas co" style="width:60px;background:var(--r)" data-b="mide" data-v="-1" aria-label="Más pequeña">A</button><span class="co" style="width:26px;text-align:center">${LET.tam}</span><button class="pas co" style="width:60px;background:var(--r);font-size:21px" data-b="mide" data-v="1" aria-label="Más grande">A</button></div></div><div><h2 style="margin-bottom:8px">Letra</h2><div class="tr">${bt('fuente', 'libro', 'La del libro', 'font-family:' + (letraLibro() || SERIF).replace(/"/g, "'"))}${bt('fuente', 'serif', 'Clásica', "font-family:'Noto Serif',Georgia,serif")}${bt('fuente', 'sans', 'Moderna')}</div>${LET.fuente === 'libro' && !letraLibro().includes('lib ') ? '<p class="gris peq" style="margin-top:8px">Este libro no trae su letra dentro. Uso la más parecida del móvil.</p>' : ''}</div><div class="tr">${bt('fondo', 'negro', 'Negro', 'background:#000;color:#CFD1D6')}${bt('fondo', 'papel', 'Papel', 'background:#F4EBD9;color:#2B2419')}${bt('fondo', 'claro', 'Claro', 'background:#fff;color:#16181D')}</div></div>`; p.classList.add('si');
   },
   mide(b) { LET.tam = Math.max(14, Math.min(30, LET.tam + +b.dataset.v)); compon(); BH.letra(); P.dato('letra', JSON.stringify(LET)); },
   pon(b) { LET[b.dataset.k] = b.dataset.v; $('b').className = 'si ' + LET.fondo; compon(); BH.letra(); P.dato('letra', JSON.stringify(LET)); }
