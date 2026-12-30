@@ -45,6 +45,33 @@ final class Calculo {
         return new ArrayList<Obra>(r.values());
     }
 
+    /** 2160, 1080, 720... Una peli panorámica tiene menos alto del que dice su nombre, así que cuenta también el ancho. */
+    static int calidad(int ancho, int alto) {
+        int a = Math.max(ancho, alto), b = Math.min(ancho, alto);
+        return a >= 3400 || b >= 2000 ? 2160 : a >= 2400 || b >= 1400 ? 1440 : a >= 1800 || b >= 1000 ? 1080 : a >= 1200 || b >= 700 ? 720 : b;
+    }
+
+    /** Lo mismo guardado en más de un archivo. Una peli con año y otra igual sin él cuentan como la misma. Delante, lo último que ha llegado. */
+    static List<List<Ficha>> dobles(List<Ficha> todas) {
+        Map<String, List<Ficha>> m = new LinkedHashMap<String, List<Ficha>>();
+        for (Ficha f : todas) {
+            if (f.archivo < 0) continue;
+            String k = f.episodio() ? f.clave() : "p|" + Nombres.normal(f.titulo);
+            List<Ficha> l = m.get(k);
+            if (l == null) m.put(k, l = new ArrayList<Ficha>());
+            l.add(f);
+        }
+        List<List<Ficha>> r = new ArrayList<List<Ficha>>();
+        for (List<Ficha> l : m.values()) {
+            java.util.Set<Integer> anios = new java.util.HashSet<Integer>();
+            for (Ficha f : l) if (f.anio > 0) anios.add(f.anio);
+            if (l.size() < 2 || anios.size() > 1) continue; // dos versiones de años distintos son dos pelis
+            Collections.sort(l, new Comparator<Ficha>() { @Override public int compare(Ficha a, Ficha b) { return Long.compare(b.anadido, a.anadido); } });
+            r.add(l);
+        }
+        return r;
+    }
+
     private static int id(int t, int c) { return t * 100000 + c; }
 
     static void completar(Obra o, long bytesCategoria) {
@@ -74,6 +101,7 @@ final class Calculo {
         // Anime numerado de corrido ("Serie 30" sin temporada): se suma todo como una sola
         int mayor = m.lastKey() % 100000;
         if (temp.length > 1 && m.lastKey() / 100000 <= 1 && mayor > temp[0]) {
+            o.corrido = true;
             int s = 0; for (int x : temp) s += x;
             temp = new int[] { s };
         }

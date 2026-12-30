@@ -22,6 +22,15 @@ final class Nombres {
             + "10bits?|aac|ac3|e-?ac3|dts|flac|multi|dual|castellano|latino|vose|spanish|remux|proper|repack|amzn|nf|dsnp)(?![a-z0-9]).*$", I);
     private static final Pattern GENERICA = Pattern.compile("^(?:movies|pel[ií]culas|pelis|series?|anime|v[ií]deos?|downloads?|descargas?|dcim|camera|storage|emulated|0|hop|entrada|tv|tv shows|shows)$", I);
 
+    private static final Pattern TEMP_TITULO = Pattern.compile("^(.{2,}?)[ ._-]+(?:(\\d)(?:st|nd|rd|th|ª|a) (?:season|temporada|temp)|(?:season|temporada|temp|s|t)[ ._]?(\\d{1,2})|(ii|iii|iv))$", I);
+    /** "Mob Psycho 100 II", "Dr. Stone 2nd Season": {título, temporada}. Null si el título no la lleva. */
+    static String[] conTemporada(String t) {
+        Matcher m = TEMP_TITULO.matcher(t.trim());
+        if (!m.matches()) return null;
+        String n = m.group(4) == null ? m.group(2) != null ? m.group(2) : m.group(3) : String.valueOf(m.group(4).equalsIgnoreCase("iv") ? 4 : m.group(4).length());
+        return Integer.parseInt(n) < 1 ? null : new String[] { titulo(m.group(1)), String.valueOf(Integer.parseInt(n)) };
+    }
+
     static Ficha leer(String ruta) { return leer(ruta, false); }
 
     /** Con peli=true no busca capítulos: es lo que se hace en la carpeta de pelis. */
@@ -70,6 +79,8 @@ final class Nombres {
             Matcher a = ANIO_PAR.matcher(t);
             if (a.find()) t = titulo(t.substring(0, a.start()));
             if (t.isEmpty() && carpeta != null) t = titulo(ANIO_PAR.matcher(carpeta).replaceAll(""));
+            String[] dos = f.temporada == 1 && (anime || nombre.startsWith("[") || !SXE.matcher(limpio).find()) ? conTemporada(t) : null;
+            if (dos != null) { t = dos[0]; f.temporada = Integer.parseInt(dos[1]); }
             f.titulo = t.isEmpty() ? "Sin nombre" : t;
             f.tipo = anime || nombre.startsWith("[") ? Ficha.ANIME : Ficha.SERIE;
         } else {

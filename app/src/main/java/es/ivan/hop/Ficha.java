@@ -9,6 +9,7 @@ final class Ficha {
 
     // Del archivo
     long archivo = -1, anadido, duracion, bytes;
+    int alto;               // de la imagen, para comparar calidades
     String ruta = "";
 
     // De tu historial

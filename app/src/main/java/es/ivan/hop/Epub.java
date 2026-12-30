@@ -21,7 +21,10 @@ final class Epub {
     private final Map<String, String> revueltas = new HashMap<String, String>(); // letra: con qué está cifrada
     private String id = "", uuid = "";
 
-    Epub(Zip z) throws IOException {
+    Epub(Zip z) throws IOException { this(z, null); }
+
+    /** Con los capítulos ya sabidos no hay que leer el libro entero para abrirlo. */
+    Epub(Zip z, List<Cap> sabidos) throws IOException {
         this.z = z;
         String c = texto("META-INF/container.xml");
         Matcher m = etiqueta("rootfile").matcher(c);
@@ -57,6 +60,7 @@ final class Epub {
         m = etiqueta("meta").matcher(o);
         while (cubierta == null && m.find()) if (attr(m.group(1), "name").equals("cover")) { String id = attr(m.group(1), "content"); if (tipo.containsKey(id) && tipo.get(id).startsWith("image/")) cubierta = ruta.get(id); }
         if (cubierta != null && z.entradas.containsKey(cubierta)) portada = cubierta;
+        if (sabidos != null) { caps.addAll(sabidos); return; }
 
         Map<String, String> titulos = new LinkedHashMap<String, String>();
         if (nav != null && z.entradas.containsKey(nav)) {

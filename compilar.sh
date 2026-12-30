@@ -8,8 +8,7 @@ mkdir -p "$B/gen" "$B/cls"
 sh app/libs/vlc/compilar.sh "$B/cls"
 sed "s/<manifest /<manifest package=\"$P\" /" $M/AndroidManifest.xml > "$B/AndroidManifest.xml"
 aapt package -f -M "$B/AndroidManifest.xml" -S $M/res -A $M/assets -I $J -J "$B/gen" -F "$B/a.apk" --min-sdk-version 35 --target-sdk-version 35 --version-code "${2:-1}" --version-name "$V" -0 arsc
-javac -encoding UTF-8 -nowarn -Xlint:-options -cp "app/libs/xz-1.9.jar:$B/cls" -source 8 -target 8 -bootclasspath $J -d "$B/cls" $(find $M/java "$B/gen" -name '*.java')
-(cd "$B/cls" && unzip -q "$OLDPWD/app/libs/xz-1.9.jar" 'org/*')
+javac -encoding UTF-8 -nowarn -Xlint:-options -cp "$B/cls" -source 8 -target 8 -bootclasspath $J -d "$B/cls" $(find $M/java "$B/gen" -name '*.java')
 dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/cls"
 mkdir -p "$B/lib/arm64-v8a" && cp app/libs/vlc/arm64-v8a/*.so "$B/lib/arm64-v8a/" # comprimidas: Android las saca al instalar
 (cd "$B" && zip -q -0 a.apk classes.dex && zip -q -9 -r a.apk lib)

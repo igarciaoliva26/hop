@@ -125,6 +125,37 @@ final class Catalogo {
         datos.catalogo(o.grupo, v);
     }
 
+    /** Número de IMDb y los otros nombres de un título (inglés, original y, en anime, el japonés con nuestras letras): las webs de subtítulos no lo conocen por el español. Se pregunta una vez. */
+    void identidad(String grupo) throws IOException, JSONException {
+        String id = datos.dato("tmdb|" + grupo, "");
+        if (id.length() == 0 || clave().length() == 0 || datos.dato("nombres|" + grupo, "").length() > 0) return;
+        boolean serie = grupo.startsWith("s|");
+        String[] x = nombres(new JSONObject(Red.pedir(TMDB + (serie ? "tv/" : "movie/") + id + "?append_to_response=external_ids,alternative_titles,translations&api_key=" + clave(), null)));
+        datos.guardarDato("imdb|" + grupo, x[0]);
+        datos.guardarDato("nombres|" + grupo, x[1]);
+    }
+
+    /** {número de IMDb, nombres separados por saltos de línea}. */
+    static String[] nombres(JSONObject d) throws JSONException {
+        java.util.Set<String> r = new java.util.LinkedHashSet<String>();
+        JSONObject t = d.optJSONObject("translations"), a = d.optJSONObject("alternative_titles"), e = d.optJSONObject("external_ids");
+        String original = d.optString("original_title", d.optString("original_name"));
+        if (d.optString("original_language").equals("en")) r.add(original);
+        JSONArray l = t == null ? null : t.optJSONArray("translations");
+        for (int i = 0; l != null && i < l.length(); i++) {
+            JSONObject x = l.getJSONObject(i), y = x.optJSONObject("data");
+            if (y != null && x.optString("iso_639_1").equals("en")) r.add(y.optString("title", y.optString("name")));
+        }
+        r.add(d.optString("title", d.optString("name")));
+        l = a == null ? null : a.has("titles") ? a.optJSONArray("titles") : a.optJSONArray("results");
+        for (int i = 0; l != null && i < l.length(); i++) if (l.getJSONObject(i).optString("iso_3166_1").equals("JP") && l.getJSONObject(i).optString("type").toLowerCase(java.util.Locale.ROOT).contains("roma")) r.add(l.getJSONObject(i).optString("title"));
+        r.add(original);
+        StringBuilder s = new StringBuilder();
+        for (String x : r) if (Nombres.normal(x).matches(".*[a-z0-9].*")) s.append(s.length() > 0 ? "\n" : "").append(x);
+        String imdb = e == null || e.isNull("imdb_id") ? d.optString("imdb_id") : e.optString("imdb_id");
+        return new String[] { imdb.matches("tt\\d+") ? imdb : "", s.toString() };
+    }
+
     /** Capítulos ya emitidos de cada temporada: los anunciados sin fecha no cuentan como que te faltan. */
     static String temporadas(JSONObject d) throws JSONException {
         JSONObject u = d.optJSONObject("last_episode_to_air");

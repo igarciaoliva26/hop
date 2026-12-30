@@ -86,7 +86,7 @@ final class Lecturas {
                     if (Nombres.ajeno(a.nombre)) mal++;
                     if (!manga && !a.nombre.toLowerCase(java.util.Locale.ROOT).endsWith(".epub")) continue;
                     JSONObject x = indice.optJSONObject(a.id);
-                    if (x == null || !x.optString("h").equals(Fuentes.huella(a))) x = abrir(arbol, a, manga);
+                    if (x == null || !x.optString("h").equals(Fuentes.huella(a)) || x.has("c") && x.getJSONArray("c").getJSONArray(0).length() < 3) x = abrir(arbol, a, manga);
                     nuevo.put(a.id, x);
                     if (x.has("e")) { mal++; continue; }
                     docs.put(Catalogo.nombre(a.id), new String[] { arbol.toString(), a.id });
@@ -134,7 +134,7 @@ final class Lecturas {
                 } else {
                     Epub e = new Epub(z);
                     JSONArray c = new JSONArray();
-                    for (Epub.Cap k : e.caps) c.put(new JSONArray().put(k.titulo).put(k.letras));
+                    for (Epub.Cap k : e.caps) c.put(new JSONArray().put(k.titulo).put(k.letras).put(new JSONArray(k.archivos)));
                     String t = e.titulo.length() > 0 ? e.titulo : a.nombre.replaceFirst("\\.[^.]+$", "");
                     x.put("t", t).put("a", e.autor).put("c", c);
                     if (e.portada != null) portada(grupoLibro(t), z.leer(e.portada));
@@ -215,12 +215,28 @@ final class Lecturas {
             String[] d = docs.get(id);
             if (d == null) throw new IOException("ya no está");
             Zip z = zip(Uri.parse(d[0]), d[1]);
-            o = new Object[] { z, manga ? Comic.paginas(z) : new Epub(z) };
+            o = new Object[] { z, manga ? Comic.paginas(z) : new Epub(z, sabidos(d[1])) };
             // Quedan abiertos los tres últimos. No se cierran a mano: puede haber una página leyéndose
             if (abiertos.size() >= 3) abiertos.remove(abiertos.keySet().iterator().next());
             abiertos.put(id, o);
             return o;
         }
+    }
+
+    /** Los capítulos de un libro, de cuando se miró la carpeta. Null si no están apuntados. */
+    private List<Epub.Cap> sabidos(String doc) {
+        JSONObject x = indice.optJSONObject(doc);
+        JSONArray c = x == null ? null : x.optJSONArray("c");
+        List<Epub.Cap> r = new ArrayList<Epub.Cap>();
+        for (int i = 0; c != null && i < c.length(); i++) {
+            JSONArray q = c.optJSONArray(i), a = q == null ? null : q.optJSONArray(2);
+            if (a == null) return null;
+            Epub.Cap k = new Epub.Cap();
+            k.titulo = q.optString(0); k.letras = q.optInt(1);
+            for (int n = 0; n < a.length(); n++) k.archivos.add(a.optString(n));
+            r.add(k);
+        }
+        return r.isEmpty() ? null : r;
     }
 
     @SuppressWarnings("unchecked") byte[] pagina(String id, int n) throws IOException {

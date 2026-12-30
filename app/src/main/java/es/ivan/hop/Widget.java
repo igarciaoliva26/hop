@@ -132,7 +132,7 @@ public final class Widget extends AppWidgetProvider {
         Ficha f = o.sig.f;
         h.titulo = o.titulo; h.grupo = o.grupo; h.archivo = f.archivo; h.abre = ver(c, f.archivo);
         h.tanto = f.empezado() ? f.porcentaje() : 0;
-        h.uno = f.episodio() ? f.etiqueta() : "";
+        h.uno = f.episodio() ? o.etiqueta(f) : "";
         if (f.duracion > 0) h.dos = f.empezado() ? "quedan " + corto(f.queda()) : corto(f.duracion);
     }
 

@@ -109,7 +109,7 @@ final class Datos extends SQLiteOpenHelper {
         List<Ficha> r = new ArrayList<Ficha>();
         Map<String, List<Ficha>> porClave = new HashMap<String, List<Ficha>>();
         if (puedeLeer()) {
-            String[] cols = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DATA, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.SIZE };
+            String[] cols = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DATA, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.WIDTH, MediaStore.Video.Media.HEIGHT };
             c = ctx.getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, null);
             if (c != null) {
                 while (c.moveToNext()) {
@@ -120,6 +120,7 @@ final class Datos extends SQLiteOpenHelper {
                     f.duracion = c.getLong(2);
                     f.anadido = c.getLong(3) * 1000;
                     f.bytes = c.getLong(4);
+                    f.alto = Calculo.calidad(c.getInt(5), c.getInt(6));
                     r.add(f);
                     List<Ficha> l = porClave.get(f.clave());
                     if (l == null) porClave.put(f.clave(), l = new ArrayList<Ficha>());
@@ -128,9 +129,11 @@ final class Datos extends SQLiteOpenHelper {
                 c.close();
             }
         }
-        c = getReadableDatabase().rawQuery("SELECT clave, tipo, titulo, temporada, capitulo, anio, duracion, posicion, acumulado, visto, ultima FROM historia", null);
+        c = getReadableDatabase().rawQuery("SELECT clave, tipo, titulo, temporada, capitulo, anio, duracion, posicion, acumulado, visto, ultima FROM historia ORDER BY ultima", null);
         while (c.moveToNext()) {
             List<Ficha> l = porClave.get(c.getString(0));
+            String[] dos = l == null && c.getInt(3) == 1 && c.getInt(4) >= 0 ? Nombres.conTemporada(c.getString(2)) : null;
+            if (dos != null) l = porClave.get("s|" + Nombres.normal(dos[0]) + "|" + dos[1] + "|" + c.getInt(4)); // guardado cuando la temporada aún se leía como parte del título
             if (l == null) {
                 Ficha f = new Ficha();
                 f.tipo = c.getString(1); f.titulo = c.getString(2); f.temporada = c.getInt(3); f.capitulo = c.getInt(4); f.anio = c.getInt(5); f.duracion = c.getLong(6);

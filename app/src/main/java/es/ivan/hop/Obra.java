@@ -25,6 +25,14 @@ final class Obra {
     List<int[]> faltan = new ArrayList<int[]>();          // {temporada, capítulo}
     List<long[]> temporadasHechas = new ArrayList<long[]>(); // {temporada, cuándo}
     long bytesFaltan;
+    boolean corrido;            // anime numerado sin contar temporadas: "Serie 30"
+
+    /** La temporada y el capítulo como se enseñan. Los archivos numerados de corrido se reparten con lo que dice el catálogo. */
+    int[] vista(int t, int c) {
+        if (corrido) for (int i = 0; i < info.temporadas.length; i++) { if (c <= info.temporadas[i] || i == info.temporadas.length - 1) return new int[] { i + 1, c }; c -= info.temporadas[i]; }
+        return new int[] { t, c };
+    }
+    String etiqueta(Ficha f) { int[] v = vista(f.temporada, f.capitulo); return f.episodio() ? "T" + v[0] + " E" + v[1] : f.etiqueta(); }
 
     int diasFin = -1, diasFalta = -1;   // -1: aún no se sabe
     double reciente, normal;            // minutos al día

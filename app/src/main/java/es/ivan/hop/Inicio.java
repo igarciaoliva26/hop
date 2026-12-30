@@ -229,6 +229,7 @@ public final class Inicio extends Activity {
             if (o.sig != null) j.put("sig", o.sig.f.archivo).put("hueco", o.sig.falta);
             if (!o.faltan.isEmpty()) j.put("falta", new JSONObject().put("txt", Calculo.texto(o.faltan)).put("n", o.faltan.size()).put("by", o.bytesFaltan).put("dias", o.diasFalta)
                     .put("t", o.faltan.get(0)[0]).put("c", o.faltan.get(0)[1]));
+            if (o.corrido) { JSONArray p = new JSONArray(); for (int n : o.info.temporadas) p.put(n); j.put("corr", p); }
             JSONArray t = new JSONArray();
             for (long[] h : o.temporadasHechas) t.put(new JSONArray().put(h[0]).put(h[1]));
             j.put("temps", t);
@@ -253,7 +254,7 @@ public final class Inicio extends Activity {
                 .put("hayCopias", fuentes.hayCopias()).put("instala", puedeInstalar()).put("widget", AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, Widget.class)).length > 0).put("configurado", a.getBoolean("configurado", false)).put("version", version());
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
-                .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("sueltos", sueltos()).put("ajenos", nombres(ajenos)).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
+                .put("obras", obras).put("lecturas", leo).put("entrada", llegado).put("sueltos", sueltos()).put("ajenos", nombres(ajenos)).put("letra", datos.dato("letra", "")).put("sub", subs()).put("ratos", ratos).put("abiertas", datos.abiertas()).put("deseos", deseos).put("recs", recs).put("dobles", dobles(x.todas)).put("ajustes", aj.put("vlc", instalada(Ver.VLC)));
     }
 
     /** Lo que espera en la carpeta de entrada: {documento, nombre, categoría, título, detalle, bytes, a dónde va o "" si falta elegirla, subtítulos}. */
@@ -262,6 +263,19 @@ public final class Inicio extends Activity {
         for (Fuentes.Llegado l : fuentes.entrada(tuyos(x), obliga, x.todas, sueltos = new ArrayList<Fuentes.Suelto>(), ajenos = new ArrayList<Fuentes.Archivo>())) {
             String c = fuentes.camino(Fuentes.ENTRADA) + "/" + Fuentes.dentroDe(l.d.k);
             r.put(new JSONArray().put(l.a.id).put(l.a.nombre).put(l.d.k).put(l.d.titulo).put(l.d.etiqueta).put(l.a.bytes).put(c + (l.d.carpeta.length() > 0 ? "/" + l.d.carpeta : "")).put(l.subs.size()));
+        }
+        return r;
+    }
+
+    /** Lo que tienes dos veces y aún no has decidido: [título, detalle, [[id, archivo, calidad, bytes, duración]...]]. Primero lo último que ha llegado. */
+    private JSONArray dobles(List<Ficha> todas) throws JSONException {
+        JSONArray r = new JSONArray();
+        Map<String, String> vistos = datos.datos("dobles|");
+        for (List<Ficha> l : Calculo.dobles(todas)) {
+            JSONArray v = new JSONArray();
+            boolean nuevo = false;
+            for (Ficha f : l) { v.put(new JSONArray().put(f.archivo).put(f.ruta.substring(f.ruta.lastIndexOf('/') + 1)).put(f.alto).put(f.bytes).put(f.duracion)); if (!vistos.containsKey("dobles|" + f.archivo)) nuevo = true; }
+            if (nuevo) r.put(new JSONArray().put(l.get(0).titulo).put(l.get(0).episodio() ? l.get(0).etiqueta() : "").put(v));
         }
         return r;
     }
@@ -376,7 +390,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void libro(final String g, final String titulo, final double pos, final boolean acabado) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, "libro", titulo, pos, acabado, 0); } }); }
         /** El rato que llevas leyendo: se guarda en cada página, así que no se pierde aunque Android cierre la app. */
         @JavascriptInterface public void leyendo(final String k, final String titulo, final String detalle, final String inicio, final int ms) { fondo.execute(new Runnable() { @Override public void run() { datos.actividad(k, titulo, detalle, Long.parseLong(inicio), ms, "lectura", inicio); } }); }
-        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
+        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos|dobles)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
         @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
 
         // ---- Reproductor
@@ -588,6 +602,18 @@ public final class Inicio extends Activity {
                 a.edit().putBoolean("permiso_pedido", true).apply();
                 if (nunca || shouldShowRequestPermissionRationale(Datos.permiso())) requestPermissions(new String[] { Datos.permiso() }, 1);
                 else abrir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+            } });
+        }
+        /** Se queda con una de las que tienes repetidas. Si tu minuto estaba guardado en la otra, pasa a esta antes de borrarla. */
+        @JavascriptInterface public void sustituir(final String queda, final String otras) {
+            fondo.execute(new Runnable() { @Override public void run() {
+                Ficha q = datos.buscar(Long.parseLong(queda));
+                if (q == null) return;
+                for (String s : otras.split(",")) {
+                    Ficha f = datos.buscar(Long.parseLong(s));
+                    if (f != null && !f.clave().equals(q.clave()) && f.ultima > q.ultima) { datos.corregir(q, f.titulo + (f.anio > 0 ? " (" + f.anio + ")" : "")); q = datos.buscar(q.archivo); }
+                }
+                borrar(otras);
             } });
         }
         /** Android enseña su propia confirmación antes de borrar nada. */
