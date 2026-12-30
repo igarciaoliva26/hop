@@ -247,7 +247,7 @@ public final class Inicio extends Activity {
             j.put("temps", t);
             JSONArray c = new JSONArray();
             String sal = datos.dato("saltos|" + o.grupo, "");
-            j.put("saltos", new JSONArray("[" + sal + "]"));
+            j.put("saltos", new JSONArray("[" + sal + "]")).put("fondo", datos.dato("fondo|" + o.grupo, "").equals("1"));
             for (Ficha f : o.caps) c.put(new JSONArray().put(f.archivo).put(f.temporada).put(f.capitulo).put(f.duracion).put(f.posicion).put(f.visto ? 1 : 0).put(f.ultima).put(f.bytes));
             for (int[] f : o.faltan) if (!tiene(o, f)) c.put(new JSONArray().put(-1).put(f[0]).put(f[1]).put(0).put(0).put(0).put(0).put(0));
             obras.put(j.put("caps", c));
@@ -402,7 +402,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void libro(final String g, final String titulo, final double pos, final boolean acabado) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, "libro", titulo, pos, acabado, 0); } }); }
         /** El rato que llevas leyendo: se guarda en cada página, así que no se pierde aunque Android cierre la app. */
         @JavascriptInterface public void leyendo(final String k, final String titulo, final String detalle, final String inicio, final int ms) { fondo.execute(new Runnable() { @Override public void run() { datos.actividad(k, titulo, detalle, Long.parseLong(inicio), ms, "lectura", inicio); } }); }
-        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos|dobles)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
+        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos|dobles|fondo)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
         @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
 
         // ---- Reproductor
@@ -431,9 +431,10 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void recolocar(final String id, final String cual) {
             new Thread() { @Override public void run() {
                 long n = Long.parseLong(id);
-                Sincro.Ajuste ya = Dentro.deprisa(Inicio.this, n, frasesDe(n, cual), cual.startsWith("m") ? Integer.parseInt(cual.substring(1)) : -1, new java.util.ArrayList<Sincro.Muestra>());
-                if (ya != null) { js("recolocado(" + JSONObject.quote(id) + "," + ya.escala + "," + ya.ms + ")"); return; }
-                boolean[] ref = null; // con unos trozos no está claro: ahora sí, entero
+                List<Srt.Frase> l = frasesDe(n, cual);
+                Sincro.Ajuste ya = Dentro.deprisa(Inicio.this, n, l, cual.startsWith("m") ? Integer.parseInt(cual.substring(1)) : -1, new java.util.ArrayList<Sincro.Muestra>());
+                if (ya != null && Sincro.poco(ya, l)) { js("recolocado(" + JSONObject.quote(id) + "," + ya.escala + "," + ya.ms + ")"); return; }
+                boolean[] ref = null; // con unos trozos no está claro, o sale mucho: ahora sí, entero
                 for (Mkv.Pista p : Dentro.pistas(Inicio.this, n, true)) if (ref == null && p.deTexto() && !p.forzados && p.frases.size() > 40 && !cual.equals("m" + p.numero)) ref = Sincro.habla(p.frases);
                 Sincro.Ajuste a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual));
                 if (a == null) { ref = Dentro.oir(Inicio.this, n); a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual)); }
@@ -445,7 +446,7 @@ public final class Inicio extends Activity {
             fondo.execute(new Runnable() { @Override public void run() {
                 Ficha f = datos.buscar(Long.parseLong(id));
                 if (f == null) return;
-                try { Subtitulos.guardar(fuentes, f, Srt.mover(frasesDe(f.archivo, cual), escala, ms)); datos.guardarDato("sub|" + f.clave(), "encaja"); }
+                try { Subtitulos.guardar(fuentes, f, Srt.mover(frasesDe(f.archivo, cual), escala, ms)); datos.guardarDato("sub|" + f.clave(), "a mano"); }
                 catch (final IOException e) { hacer(new Runnable() { @Override public void run() { avisar(e.getMessage()); } }); }
             } });
         }

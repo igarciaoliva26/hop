@@ -24,6 +24,21 @@ final class Sincro {
         return r;
     }
 
+    static final int POCO = 5000; // más que esto no se mueve nada sin que lo pidas
+
+    /** Si el ajuste es de unos pocos segundos en toda la película. Uno grande suele ser una equivocación, y entonces es mejor dejarlo como venía. */
+    static boolean poco(Ajuste a, List<Srt.Frase> l) {
+        for (Srt.Frase f : l) if (Math.abs(f.de * a.escala + a.ms - f.de) > POCO) return false;
+        return true;
+    }
+
+    /** Cuánto se ha movido un subtítulo respecto a como venía, en milésimas. -1 si no son el mismo. */
+    static long movido(List<Srt.Frase> venia, List<Srt.Frase> esta) {
+        int n = venia.size();
+        if (n == 0 || n != esta.size() || !venia.get(0).texto.equals(esta.get(0).texto) || !venia.get(n - 1).texto.equals(esta.get(n - 1).texto)) return -1;
+        return Math.max(Math.abs(venia.get(0).de - esta.get(0).de), Math.abs(venia.get(n - 1).de - esta.get(n - 1).de));
+    }
+
     /** Unos trozos de un vídeo: cuándo se habla y qué parte se ha mirado. */
     static final class Muestra {
         boolean[] habla = {}, visto = {};

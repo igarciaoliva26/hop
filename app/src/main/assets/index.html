@@ -139,7 +139,7 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jx .pas:not(.si){background:var(--r)}
 #j.aj .ja{top:92px}
 #j.si,#l.si{display:block;animation:sale .18s linear}
-#j button,#l button{color:inherit}
+#j button,#l button{color:inherit}#j .pas.si,#l .pas.si{color:var(--n)}
 .jv{position:absolute;inset:0;background:center/cover}
 .jv i{position:absolute;inset:-6%;background:inherit;animation:pasea 24s ease-in-out infinite alternate}
 @keyframes pasea{from{transform:translateX(-3%) scale(1.02)}to{transform:translateX(3%) scale(1.1)}}
@@ -150,6 +150,8 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jc>*{pointer-events:none}.jc button,.jb{pointer-events:auto}
 #j.no .jc{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 #j:not(.no) .js{transform:translateY(-62px)}
+/* Fondo: tapa los subtítulos que ya vienen pintados en la imagen */
+.js>span{display:block}#j.fo .js{bottom:16px}#j.fo .js>span{display:flex;flex-direction:column;justify-content:center;width:fit-content;min-width:min(100%,400px);max-width:100%;min-height:72px;box-sizing:border-box;margin:0 auto;padding:6px 22px;border-radius:10px;background:#000;text-shadow:none}
 .jm{display:flex;align-items:center;justify-content:center;gap:52px}
 .jm button{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;position:relative}
 .jm .g{width:80px;height:80px;border-radius:40px;background:var(--col);color:var(--n)!important}
@@ -470,7 +472,7 @@ osub() {
 
 subs() {
   return cab('Subtítulos') + '<p style="color:#D5D8DF">Con wifi, Hop baja los subtítulos en español de lo que aún no has visto y los deja junto al vídeo. Después funcionan sin conexión.</p>' + pasosSubdl()
-    + '<p class="gris" style="font-size:14px;line-height:20px">La primera vez que ves un vídeo, Hop compara el subtítulo con lo que se oye y, si va desfasado, lo recoloca y lo guarda para las siguientes. Si alguno no queda bien, en el reproductor: Subtítulos, los tres puntos, Recolocar.</p>';
+    + '<p class="gris" style="font-size:14px;line-height:20px">La primera vez que ves un vídeo, Hop compara el subtítulo con lo que se oye y, si va desfasado unos pocos segundos, lo recoloca y lo guarda para las siguientes. Si parece que va más lejos, lo deja como venía. Para moverlo tú, en el reproductor: Subtítulos, los tres puntos, Recolocar.</p>';
 },
 
 /** El asistente: una ventana por cosa, como al estrenar un móvil. Todo se puede saltar y repetir desde Ajustes. */
@@ -687,7 +689,7 @@ function subsLista(id, l, e, ras) {
   abre(cabM('Subtítulos', subDe.t) + (e || !l.length ? `<p role="status">${esc(e || 'No he encontrado ninguno en español. Si lo encuentras en otra web, cópialo junto al vídeo y Hop lo empareja.')}</p>${ras ? `<p class="gris peq" style="overflow-wrap:anywhere">${esc(ras)}</p>` : ''}${S.ajustes.osub ? '' : `<button class="gran osc" ${al(() => { cierra(); ir('osub'); })}>Añadir OpenSubtitles de respaldo</button>`}`
     : `<div style="display:flex;flex-direction:column;gap:8px">${l.map((x, i) => `<button class="fila" style="min-height:58px;flex:none;padding:8px 14px;border-radius:16px;background:var(--r)" ${al(() => { abre(cabM('Subtítulos', subDe.t) + '<p role="status">Descargando...</p>'); P.bajarSub(id, x.u); })}><span class="cre"><span style="display:block;font-weight:500">${i ? 'Otra opción' : 'El que más se parece'}</span><span class="gris peq" style="display:block;overflow-wrap:anywhere">${esc(x.v || 'Sin nombre')}${x.sordos ? ' · con descripciones de sonido' : ''}</span></span></button>`).join('')}</div>`));
 }
-function subPuesto(e) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || 'Funciona sin conexión. La primera vez que veas el vídeo comprobaré si va a tiempo y, si no, lo recolocaré para siempre.')}</p>`); subDe = null; }
+function subPuesto(e) { if (subDe && $('m').classList.contains('si')) abre(cabM(e ? 'No se ha puesto' : 'Subtítulo puesto', subDe.t) + `<p role="status">${esc(e || 'Funciona sin conexión. La primera vez que veas el vídeo lo ajustaré si va desfasado menos de cinco segundos.')}</p>`); subDe = null; }
 /** Lo que va haciendo Actualizar información. Se escribe en su fila sin repintar la página, para no moverte de sitio. */
 function actualizando(t) { const ya = S.act; S.act = t; const b = $('act'); if (!b) return; if (!ya) { pinta(true); return; } b.querySelector('.gris').textContent = t; }
 function actualizado(e) { S.act = ''; if ($('act')) pinta(true); if (e) abre(cabM('No se ha podido actualizar', esc(e))); }
@@ -732,11 +734,11 @@ function aprende() {
 }
 function abreVideo(o, x) {
   const an = V;
-  V = { g: o.g, k: o.k, x, dur: x[3], id: String(x[0]), t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, ya: Date.now(), va: false, cues: [], subs: [[0, 'Sin subtítulos']], esc: 1, des2: 0, aud: 0, sub: 0, quiere: an ? an.quiere : null, bri: an ? an.bri : 1, vol: an ? an.vol : +(P.volumen() || .6), fuera: false, fin: false, tic: 0, des: antes(o), sale: 0 };
+  V = { g: o.g, k: o.k, x, dur: x[3], id: String(x[0]), t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, ya: Date.now(), va: false, cues: [], subs: [[0, 'Sin subtítulos']], esc: 1, des2: 0, aud: 0, sub: 0, quiere: an ? an.quiere : null, bri: an ? an.bri : 1, vol: an ? an.vol : +(P.volumen() || .6), fuera: false, fin: false, tic: 0, des: antes(o), sale: 0, fondo: !!o.fondo };
   if (!an) { P.pantalla('video'); if (!S.demo) { document.documentElement.classList.add('video'); $('vp').content = 'width=873, user-scalable=no'; } }
   P.abrirVideo(V.id, Math.round(V.t));
   const s = siguiente(o, x), hay = s && s[0] >= 0;
-  $('j').className = 'si ca'; $('j').style.setProperty('--col', COL[o.k]);
+  $('j').className = 'si ca' + (V.fondo ? ' fo' : ''); $('j').style.setProperty('--col', COL[o.k]);
   $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div>
 <div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${o.k === 'peli' ? '' : `<span style="color:#D5D8DF;font-weight:400">${o.k === 'peli' ? '' : ', ' + cual(o, x)}</span>`}</div><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Subtítulos</button><span class="co reloj" style="font-size:19px;margin-left:8px"></span></div>
 <div class="jm"><button data-j="menos" aria-label="10 segundos atrás">${salto('M12 5a8 8 0 1 1-7.500 5.200M12 1.500L8 5l4 3.500')}</button><button class="g" data-j="para" aria-label="Pausa"></button><button data-j="mas" aria-label="10 segundos adelante">${salto('M12 5a8 8 0 1 0 7.500 5.200M12 1.500L16 5l-4 3.500')}</button></div>
@@ -766,7 +768,7 @@ function pasa() {
 /** La frase que toca ahora, con el ajuste puesto. */
 function frase() {
   const t = (V.t - V.des2) / V.esc; let h = ''; for (const c of V.cues) { if (c[0] > t) break; if (c[1] > t) h += (h ? '\n' : '') + c[2]; }
-  if (h !== V.h) { V.h = h; q1('.js').innerHTML = esc(h).replace(/&#60;(\/?)i&#62;/g, '<$1i>'); }
+  if (h !== V.h) { V.h = h; q1('.js').innerHTML = h && '<span><span>' + esc(h).replace(/&#60;(\/?)i&#62;/g, '<$1i>') + '</span></span>'; }
 }
 function a(t) { V.t = Math.max(0, Math.min(V.dur, t)); V.base = V.t; V.ya = Date.now(); P.motor('a', String(Math.round(V.t))); pasa(); }
 const visto = () => P.marcar(V.g, V.x[1], V.x[2], true);
@@ -809,9 +811,10 @@ const JH = {
   pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); V.quiere = !!V.sub; } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
   mas3: (b) => {
     const ya = q1('.menu'); if (ya) { ya.remove(); return; }
-    const m = document.createElement('div'), r = b.getBoundingClientRect(); m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = '<button role="menuitem" data-j="ajusta">Recolocar</button>';
-    q1('.jp').append(m); m.style.right = innerWidth - r.right + 'px'; m.style.top = (r.bottom + 60 > innerHeight ? r.top - 56 : r.bottom + 4) + 'px';
+    const m = document.createElement('div'), r = b.getBoundingClientRect(); m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = `<button role="menuitem" data-j="ajusta">Recolocar</button><button role="menuitemcheckbox" aria-checked="${!!V.fondo}" data-j="fondo" style="display:flex;align-items:center;justify-content:space-between;gap:14px">Fondo negro${V.fondo ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`;
+    q1('.jp').append(m); m.style.right = innerWidth - r.right + 'px'; m.style.top = (r.bottom + 104 > innerHeight ? Math.max(8, r.top - 100) : r.bottom + 4) + 'px';
   },
+  fondo: () => { V.fondo = !V.fondo; const o = S.obras.find((z) => z.g === V.g); if (o) o.fondo = V.fondo; P.dato('fondo|' + V.g, V.fondo ? '1' : ''); $('j').classList.toggle('fo', V.fondo); },
   ajusta: () => { cierraPanel(); $('j').classList.add('aj'); muestraAjuste(); if (!V.on) pausa(true); }, listo: () => { $('j').classList.remove('aj'); },
   corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { V.quiere = true; pausa(false); P.subtitulo(V.id); }
 };

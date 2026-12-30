@@ -261,8 +261,28 @@ final class Subtitulos {
         return null;
     }
 
+    private static final String REVISAR = "revisar";
+
+    /** Si Hop había movido este subtítulo más de unos segundos, vuelve a poner el original. */
+    private static boolean comoVenia(Context c, Ficha f, JSONArray l, Fuentes fuentes, Datos datos) throws IOException, JSONException {
+        String k = "sub|" + f.clave(), sub = fuentes.subtitulo(f.ruta);
+        List<Srt.Frase> esta = Srt.leer(Srt.texto(fuentes.leer(sub)));
+        for (int i = 0; i < Math.min(4, l.length()); i++) {
+            List<Srt.Frase> s;
+            try { s = bajar(c, l.getJSONObject(i).getString("u"), f); } catch (IOException e) { if (String.valueOf(e.getMessage()).matches("vacío|40[34]|410|5\\d\\d")) continue; throw e; }
+            long m = Sincro.movido(s, esta);
+            if (m < 0) continue;
+            if (!datos.dato(k, "").equals(REVISAR)) return false; // lo has cambiado tú mientras tanto
+            if (m > Sincro.POCO) guardar(fuentes, f, s);
+            datos.guardarDato(k, m > Sincro.POCO ? DUDA : "encaja");
+            return m > Sincro.POCO;
+        }
+        datos.guardarDato(k, "encaja"); // no aparece el original: se queda
+        return false;
+    }
+
     /**
-     * Compara el subtítulo con unos trozos del vídeo, en menos de cinco segundos, y si va desfasado lo deja recolocado para siempre. Si no es de tu versión prueba los otros que había.
+     * Compara el subtítulo con unos trozos del vídeo, en menos de cinco segundos, y si va desfasado unos pocos segundos lo deja recolocado para siempre. Si parece que es más, no lo toca. Si no es de tu versión prueba los otros que había.
      * Se hace una sola vez, al empezar a verlo. Devuelve si ha cambiado algo; si se interrumpe, queda para la próxima.
      */
     static boolean comprobar(Context c, Ficha f, Datos datos, Fuentes fuentes) {
@@ -277,7 +297,7 @@ final class Subtitulos {
                 List<Srt.Frase> s = i < 0 ? Srt.leer(Srt.texto(fuentes.leer(sub))) : bajar(c, otros.getJSONObject(i).getString("u"), f);
                 Sincro.Ajuste a = Dentro.deprisa(c, f.archivo, s, -1, vistas);
                 if (Thread.currentThread().isInterrupted()) return false;
-                if (a == null) continue;
+                if (a == null || !Sincro.poco(a, s)) continue; // ni idea, o tanto que no es de fiar: se queda como venía
                 if (!datos.dato(k, "").equals(DUDA)) return false; // lo has movido tú mientras tanto
                 como = "encaja";
                 cambia = i >= 0 || a.escala != 1 || Math.abs(a.ms) >= 100;
@@ -327,6 +347,11 @@ final class Subtitulos {
         if (paso == null && !a.getBoolean("subs_auto", true) || ahora < a.getLong("subs_espera", 0) || !Repaso.wifi(c)) return false;
         // La búsqueda ha mejorado: lo que no apareció con la de antes se vuelve a buscar
         if (a.getInt("subs_modo", 0) < 4) a.edit().putInt("subs_modo", 4).putLong("subs_desde", ahora).apply();
+        // Hasta la 1.21 se movían solos por mucho que fuera: esos se comparan con el original
+        if (a.getInt("subs_modo", 0) < 5) {
+            for (java.util.Map.Entry<String, String> e : datos.datos("sub|").entrySet()) if (e.getValue().equals("encaja")) datos.guardarDato(e.getKey(), REVISAR);
+            a.edit().putInt("subs_modo", 5).apply();
+        }
         int puestos = 0, quedan = 0, sin = 0, seguidos = 0;
         boolean para = false;
         String error = null;
@@ -338,22 +363,24 @@ final class Subtitulos {
             if (!fuentes.alcanza(f.ruta)) continue;
             String antes = datos.dato("sub|" + f.clave(), "");
             if (antes.equals("no hace falta")) continue;
-            if (vale(fuentes.subtitulo(f.ruta))) continue;
+            boolean revisa = antes.equals(REVISAR);
+            if (vale(fuentes.subtitulo(f.ruta))) { if (!revisa || para) continue; } else revisa = false;
             if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0) && ahora - Long.parseLong(antes.substring(3)) < 7 * 86400000L) // lo que no apareció antes de tener clave se vuelve a buscar
                 { sin++; continue; }
             if (para) { quedan++; continue; }
             if (clave(c).length() + respaldo(c).length() == 0) continue;
             if (paso != null) paso.va("Subtítulos: " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "") + " (" + van + " de " + l0.size() + ")");
-            if (enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
+            if (!revisa && enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
             try {
                 JSONArray l = buscar(c, f, datos);
+                if (revisa) { if (comoVenia(c, f, l, fuentes, datos)) puestos++; seguidos = 0; Thread.sleep(paso == null ? 1500 : 400); continue; }
                 String r = l.length() == 0 ? null : poner(c, f, l, fuentes, datos);
                 datos.guardarDato("sub|" + f.clave(), r == null ? "no|" + ahora : r);
                 seguidos = 0;
                 if (r == null) sin++; else puestos++;
                 Thread.sleep(paso == null ? 1500 : 400); // sin prisa: su servicio limita las peticiones seguidas
             } catch (IOException e) {
-                error = error(e); quedan++;
+                error = error(e); if (!revisa) quedan++;
                 if ("406".equals(e.getMessage())) { a.edit().putLong("os_espera", ahora + 20 * 3600000L).apply(); continue; } // se acabó el respaldo por hoy; SubDL sigue
                 // Un vídeo que falla no puede dejar sin buscar a los demás. Se para solo si el fallo es de la clave, del límite o de la conexión
                 para = String.valueOf(e.getMessage()).matches("401|403|429") || ++seguidos >= 3;
