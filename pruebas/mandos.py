@@ -47,5 +47,5 @@ with sync_playwright() as p:
     for i in range(200):
         if f.evaluate('B.fin'): break
         f.evaluate('pasaB(1)')
-    w(300); ok('Has acabado' in f.inner_text('#b'),'fin del libro'); ok(g.evaluate("document.getElementById('s').className")=='','barra clara sobre panel'); f.click('.bp [data-b=sale]'); w(500); ok('100 %' in f.inner_text('#v'),'leído'); f.evaluate("pest('resumen')"); w(400); foto(); f.evaluate("pest('ajustes')"); w(400); ok('Libros' in f.inner_text('#v'),'ajustes')
+    w(300); ok('Has acabado' in f.inner_text('#b'),'fin del libro'); ok(g.evaluate("document.getElementById('s').className")=='','barra clara sobre panel'); f.click('.bp [data-b=sale]'); w(500); ok('100 %' in f.inner_text('#v'),'leído'); f.evaluate("pest('resumen')"); w(400); foto(); f.evaluate("pest('ajustes')"); w(400); ok('Carpeta de Hop' in f.inner_text('#v'),'ajustes')
     print(er or 'todo bien',n)
