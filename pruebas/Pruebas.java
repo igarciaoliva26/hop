@@ -258,11 +258,11 @@ nuevas();
         igual("[b, a]", Arrays.toString(Orden.emparejar(Arrays.asList("interstellar-spa.srt", "The Godfather.srt"), pel)), "por el título"); igual("[null, null]", Arrays.toString(Orden.emparejar(Arrays.asList("uno.srt", "dos.srt"), pel)), "si no se sabe, no se inventa"); igual("[null]", Arrays.toString(Orden.emparejar(Arrays.asList("2_Spanish.srt"), pel)), "uno para dos pelis");
         igual("true false true", Nombres.ajeno("Libro.PDF") + " " + Nombres.ajeno("Libro.epub") + " " + Nombres.ajeno("Tomo 1.cbr"), "lo que no sabe abrir");
         // ---- 1.4: con qué se llena el widget
-        igual("s:Dark l:Olmos s:Fargo", llenar("sD9 sF5 lO7 mV3"), "manga y libros, un solo sitio: lo último"); igual("p:Heat", llenar("pH5"), "solo una peli a medias"); igual("p:Heat*", llenar("pH0"), "solo una peli sin empezar");
-        igual("s:Dark* p:Heat* a:Frieren* l:Vagabond*", llenar("sD0 pH0 aR0 mV0"), "nada a medias: una propuesta por categoría"); igual("p:Heat s:Dark* s:Fargo*", llenar("pH5 sD0 sF0"), "una peli a medias y el resto propuestas");
-        igual("s:Dark p:Heat* s:Fargo s:Lost", llenar("sD9 sF5 sL3 pH0"), "antes lo que tienes a medias que repetir propuestas"); igual("s:Dark* s:Fargo* s:Lost* s:Monk*", llenar("sD0 sF0 sL0 sM0"), "todo de una categoría");
-        igual("p:Heat p:-Alien p:-Dune", llenar("pH5", "Alien", "Dune"), "si no queda nada en el móvil, qué descargar"); igual("p:-Alien p:-Dune p:-Ran", llenar("", "Alien", "Dune", "Ran", "Up"), "sin nada: tres, que arriba va el aviso"); igual("", llenar(""), "vacío del todo");
-        VUELTAS.put("serie", 1); igual("s:Fargo*+ s:Lost*+ s:Monk*+ s:Nip*+", llenar("sD0 sF0 sL0 sM0 sN0"), "pedir otra"); VUELTAS.clear();
+        igual("s:Dark l:Olmos", llenar("sD9 sF5 lO7 mV3"), "manga y libros, un solo sitio: lo último"); igual("p:Heat", llenar("pH5"), "solo una peli a medias"); igual("p:Heat*", llenar("pH0"), "solo una peli sin empezar");
+        igual("s:Dark* p:Heat* a:Frieren* l:Vagabond*", llenar("sD0 pH0 aR0 mV0"), "nada a medias: una propuesta por categoría"); igual("p:Heat s:Dark*+", llenar("pH5 sD0 sF0"), "una peli a medias y una propuesta por categoría");
+        igual("s:Dark p:Heat*", llenar("sD9 sF5 sL3 pH0"), "ninguna categoría sale dos veces"); igual("s:Dark*+", llenar("sD0 sF0 sL0 sM0"), "todo de una categoría");
+        igual("s:Dark p:-Alien", llenar("sD5", "Alien", "Dune"), "si no queda nada de una categoría, qué descargar"); igual("p:Heat", llenar("pH5", "Alien"), "ni para descargar se repite"); igual("p:-Alien", llenar("", "Alien", "Dune", "Ran", "Up"), "sin nada: arriba va el aviso"); igual("", llenar(""), "vacío del todo");
+        VUELTAS.put("serie", 1); igual("s:Fargo*+", llenar("sD0 sF0 sL0 sM0 sN0"), "pedir otra"); VUELTAS.clear();
         // ---- 1.2: por dónde va VLC entre aviso y aviso
         Reloj r = new Reloj(); r.poner(12345, 0); r.andar(true, 100); r.dice(0, 150);
         igual("12345 12745", r.va(100) + " " + r.va(500), "empieza donde ibas aunque VLC diga 0"); r.dice(13000, 1000); igual("13200 14000", r.va(1200) + " " + r.va(9000), "entre avisos se calcula, y si calla no se inventa más de un segundo");

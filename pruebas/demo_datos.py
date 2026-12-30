@@ -8,7 +8,7 @@ P=dict(cat='Te propongo'); HOY=('1 h 35 min hoy','9 h 12 min en 7 días',[(0,45)
 sev=h(0,'Severance',['T1 E1','48 min'],otra=1,**P); fri=h(1,'Frieren',['T1 E1','26 min'],**P); dune=h(2,'Dune',['2 h 35'],**P); isla=h(3,'Islas pequeñas',['Sin empezar'],**P); mind=h(0,'Mindhunter',['T1 E1','50 min'],**P)
 baja=lambda c,t,d:dict(c=c,t=t,d=[d],p=0,cat='Para descargar',fuera=1)
 al,td,an=baja(2,'Alien','Lo tienes apuntado'),baja(0,'True Detective','Si te gustó Dark'),baja(2,'El señor de los anillos','Lo tienes apuntado')
-CASOS=[('Lo normal',[dark,olmos,stone,heat],361,690,HOY),('Una peli a medias y nada más en el móvil',[heat],361,690,CERO),('Una peli y, para bajar, lo que apuntaste',[heat,an,td,al],361,690,CERO),
- ('Una peli y el resto sin empezar',[heat,sev,isla,fri],361,690,CERO),('Nada a medias: todo propuestas',[dict(sev),fri,dune,isla],361,690,CERO),('Solo libros o manga',[olmos],361,690,HOY),
- ('Lo has acabado todo',[('Lo has acabado todo','No te queda nada por ver ni leer en el móvil','Abrir Hop'),an,td,al],361,690,CERO),('Recién instalado',[('Aún no hay nada','Ábreme y preparo la carpeta para tus vídeos y libros','Empezar')],361,690,NUEVO),('Dos cosas',[vaga,dark],361,690,HOY),
- ('Más bajo',[dark,vaga,stone],361,440,HOY),('Muy bajo',[sev],361,215,HOY),('Muy bajo y vacío',[('Aún no hay nada','Ábreme y preparo la carpeta para tus vídeos y libros','Empezar')],361,215,HOY)]
+T=('Lo has acabado todo','No te queda nada por ver ni leer en el móvil','Abrir Hop'); U=('Aún no hay nada','Ábreme y preparo la carpeta para tus vídeos y libros','Empezar')
+CASOS=[('Lo normal',[dark,olmos,stone,heat],361,690,HOY),('Tu caso: un libro y pelis',[olmos,heat],361,328,HOY),('El mismo, más alto',[olmos,heat],361,690,HOY),('Tres, tamaño del tuyo',[olmos,heat,td],361,328,HOY),('El mismo, a dos filas',[olmos,heat],361,215,HOY),('El mínimo',[olmos,heat],361,180,HOY),
+ ('Solo una peli',[heat],361,690,CERO),('Solo una peli, bajo',[heat],361,328,CERO),('Nada a medias: todo propuestas',[dict(sev),fri,dune,isla],361,690,CERO),
+ ('Lo has acabado todo',[T,an,td],361,690,CERO),('Recién instalado',[U],361,690,NUEVO),('Vacío y bajo',[U],361,215,NUEVO),('Tres, medio',[dark,vaga,stone],361,440,HOY),('Dos, estrecho',[olmos,heat],220,328,HOY),('Muy bajo, propuesta',[sev],361,215,HOY)]

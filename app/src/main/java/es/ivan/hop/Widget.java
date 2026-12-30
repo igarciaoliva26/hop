@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -147,17 +148,31 @@ public final class Widget extends AppWidgetProvider {
         if (nada) l.add(0, null);
         // Qué cabe, por orden de importancia. La tarjeta grande se queda con lo que sobra
         int n = l.size(), queda = alto - 16;
-        boolean par = n > 2 && queda - 148 >= 130; if (par) queda -= 148;
-        boolean dia = queda - 100 >= 130; if (dia) queda -= 100;
-        boolean fila = (n == 2 || n > 3 && par) && queda - 76 >= 130; if (fila) queda -= 76;
+        // Lo que llevas hoy sale siempre: entero, en una línea o en el cuadro de la derecha
+        int menos = nada ? 150 : 126;
+        boolean fino = ancho < 280, dos = !fino && n > 2 && queda >= menos + 148 + 36, uso = !fino && !dos && n > 1 && queda >= menos + 148;
+        boolean par = dos || uso, dia = !uso && queda - (dos ? 148 : 0) >= Math.max(130, menos) + 100, corto = !dia && !uso;
+        queda -= (par ? 148 : 0) + (dia ? 100 : corto ? 36 : 0);
+        boolean fila = (fino ? n > 1 : n > 3 && dia) && queda - 76 >= 126; if (fila) queda -= 76; // estrecho, no caben dos cuadros juntos
+        v.setViewVisibility(R.id.corto, corto ? View.VISIBLE : View.GONE);
+        v.setOnClickPendingIntent(R.id.corto, app);
         v.setViewVisibility(R.id.par, par ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.hoy, dia ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.filas, fila ? View.VISIBLE : View.GONE);
         for (int id : new int[] { R.id.grande, R.id.par1, R.id.par2, R.id.filas }) v.removeAllViews(id);
         v.addView(R.id.grande, nada ? vacio(c, x, app, queda) : grande(c, l.get(0), ancho - 16, queda));
-        if (par) { v.addView(R.id.par1, chica(c, l.get(1), R.layout.w_medio, app)); v.addView(R.id.par2, chica(c, l.get(2), R.layout.w_medio, app)); }
-        if (fila) v.addView(R.id.filas, chica(c, l.get(n == 2 ? 1 : 3), R.layout.w_fila, app));
-        if (dia) hoy(v, x.ratos);
+        if (par) { v.addView(R.id.par1, chica(c, l.get(1), R.layout.w_medio, app)); v.addView(R.id.par2, dos ? chica(c, l.get(2), R.layout.w_medio, app) : uso(c, x.ratos, app)); }
+        if (fila) v.addView(R.id.filas, chica(c, l.get(fino ? 1 : 3), R.layout.w_fila, app));
+        hoy(v, x.ratos, dia ? 0 : corto ? 1 : 3);
+        v.setViewVisibility(R.id.semana, fino ? View.GONE : View.VISIBLE);
+        return v;
+    }
+
+    /** El tiempo de hoy en un cuadro, cuando no hay otra cosa que poner a la derecha. */
+    private static RemoteViews uso(Context c, List<Datos.Rato> ratos, PendingIntent app) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_uso);
+        v.setOnClickPendingIntent(R.id.tarjeta, app);
+        hoy(v, ratos, 2);
         return v;
     }
 
@@ -182,12 +197,14 @@ public final class Widget extends AppWidgetProvider {
         Bitmap b = arriba && !alta || portada == null ? fondo : portada;
         if (b == null && h.archivo >= 0) b = Imagenes.de(c, h.archivo);
         if (arriba) {
-            v.setImageViewBitmap(R.id.imagen, Imagenes.tarjeta(b, iw, ih, h.titulo, h.tanto, COLORES[h.color]));
+            v.setImageViewBitmap(R.id.imagen, Imagenes.tarjeta(b, iw, ih, h.titulo, h.tanto, b != null && b == portada, h.lee()));
             v.setInt(R.id.titulo, "setMaxLines", lineas);
         } else {
-            int pw = Math.round(Math.min((alto - 20) / 1.45f, w / (alto > 290 ? 2 : 2.5f)));
-            v.setImageViewBitmap(R.id.imagen, Imagenes.tarjeta(b, pw, Math.min(alto - 20, Math.round(pw * (alto > 290 ? 1.7f : 1.45f))), h.titulo, h.tanto, COLORES[h.color]));
-            v.setInt(R.id.titulo, "setMaxLines", alto < 165 ? 1 : alto < 230 ? 2 : 4);
+            float ra = b != null && b == portada ? Math.max(1.2f, Math.min(1.8f, b.getHeight() / (float) b.getWidth())) : 1.45f;
+            int barra = h.tanto > 0 ? Imagenes.BARRA : 0, pw = Math.round(Math.min((alto - 20 - barra) / ra, w / (w < 264 ? 3.4f : alto > 290 ? 2 : 2.5f)));
+            v.setImageViewBitmap(R.id.imagen, Imagenes.tarjeta(b, pw, Math.round(pw * ra) + barra, h.titulo, h.tanto, b != null && b == portada, h.lee()));
+            if (alto < 134 || w < 264) v.setTextViewTextSize(R.id.titulo, TypedValue.COMPLEX_UNIT_SP, 22);
+            v.setInt(R.id.titulo, "setMaxLines", alto < 150 ? 1 : alto < 230 ? 2 : 4);
         }
         v.setTextViewText(R.id.cat, h.propuesta ? "Para empezar" : h.lee() ? "Sigue leyendo" : "Sigue viendo");
         v.setTextViewText(R.id.titulo, h.titulo);
@@ -229,7 +246,8 @@ public final class Widget extends AppWidgetProvider {
     }
 
     /** Lo que llevas hoy, repartido por categorías, y el total de los últimos siete días. */
-    private static void hoy(RemoteViews v, List<Datos.Rato> ratos) {
+    private static void hoy(RemoteViews v, List<Datos.Rato> ratos, int como) {
+        if (como == 3) return;
         Calendar k = Calendar.getInstance();
         k.set(Calendar.HOUR_OF_DAY, 0); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
         long hoy = k.getTimeInMillis(), total = 0, semana = 0;
@@ -242,9 +260,12 @@ public final class Widget extends AppWidgetProvider {
             total += r.duro;
             for (int i = 0; i < 4; i++) if (r.categoria.equals(CATEGORIAS[i]) || i == 3 && r.categoria.equals("libro")) por[i] += r.duro;
         }
-        v.setTextViewText(R.id.horas, (total == 0 ? "0 min" : Textos.tiempo(total)) + " hoy");
+        String t = total == 0 ? "0 min" : Textos.tiempo(total);
+        if (como == 1) { v.setTextViewText(R.id.horas2, t + " hoy"); v.setImageViewBitmap(R.id.reparto2, Imagenes.reparto(por, COLORES)); return; }
+        v.setTextViewText(R.id.horas, como == 2 ? t : t + " hoy");
         v.setTextViewText(R.id.semana, semana == 0 ? "" : Textos.tiempo(semana) + " en 7 días");
         v.setImageViewBitmap(R.id.reparto, Imagenes.reparto(por, COLORES));
+        if (como == 2) return;
         SpannableStringBuilder s = new SpannableStringBuilder();
         for (int i = 0; i < 4; i++) if (por[i] > 0) {
             int de = s.length();

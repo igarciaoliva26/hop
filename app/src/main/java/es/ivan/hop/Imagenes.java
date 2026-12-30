@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -29,8 +30,10 @@ final class Imagenes {
 
     static Bitmap archivo(File f) { return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null; }
 
-    /** Una portada o foto como las de la app: esquinas redondas y, si está empezado, la barra encima. Medidas en dp. Sin imagen, la inicial. */
-    static Bitmap tarjeta(Bitmap b, int ancho, int alto, String titulo, int tanto, int color) {
+    static final int BARRA = 11; // lo que ocupa la barra de progreso debajo, con su hueco
+
+    /** Una portada o foto como las de la app, con la barra debajo si está empezada. Medidas en dp. Entera: sin recortar. Los libros, con esquinas rectas, lomo y canto. Sin imagen, la inicial. */
+    static Bitmap tarjeta(Bitmap b, int ancho, int alto, String titulo, int tanto, boolean entera, boolean libro) {
         final float e = 2; // puntos por dp: nítido y lejos del límite de memoria de los widgets
         ancho = Math.max(40, ancho); alto = Math.max(40, alto);
         Bitmap r = Bitmap.createBitmap((int) (ancho * e), (int) (alto * e), Bitmap.Config.ARGB_8888);
@@ -39,27 +42,40 @@ final class Imagenes {
         c.setDensity(0); if (b != null) b.setDensity(0);
         c.scale(e, e);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float h = alto - (tanto > 0 ? BARRA : 0) - (libro ? 3 : 0), w = ancho - (libro ? 3 : 0), x = 0, y = 0;
+        if (entera && b != null) {
+            float k = Math.min(w / b.getWidth(), h / b.getHeight()), a = b.getWidth() * k, l = b.getHeight() * k;
+            x = (w - a) / 2; y = (h - l) / 2; w = a; h = l;
+        }
+        RectF t = new RectF(x, y, x + w, y + h);
+        float ra = libro ? 1 : 16;
+        if (libro) { p.setColor(0x73101216); c.drawRect(x + 3, y + 3, x + w + 3, y + h + 3, p); p.setColor(0xFFF2F3EE); c.drawRect(x + 2, y + 2, x + w + 2, y + h + 2, p); }
         p.setColor(0xFF2B2F39);
-        RectF t = new RectF(0, 0, ancho, alto);
-        c.drawRoundRect(t, 16, 16, p);
+        c.drawRoundRect(t, ra, ra, p);
         if (b != null) {
             BitmapShader s = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            float k = Math.max(ancho / (float) b.getWidth(), alto / (float) b.getHeight());
+            float k = Math.max(w / b.getWidth(), h / b.getHeight());
             Matrix m = new Matrix();
             m.setScale(k, k);
-            m.postTranslate((ancho - b.getWidth() * k) / 2, (alto - b.getHeight() * k) / 2);
+            m.postTranslate(x + (w - b.getWidth() * k) / 2, y + (h - b.getHeight() * k) / 2);
             s.setLocalMatrix(m);
             p.setShader(s);
-            c.drawRoundRect(t, 16, 16, p);
+            c.drawRoundRect(t, ra, ra, p);
             p.setShader(null);
         } else if (titulo.length() > 0) {
             p.setColor(0xFFF2F3EE); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(48);
             p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-            c.drawText(titulo.substring(0, 1), ancho / 2f, alto / 2f + 17, p);
+            c.drawText(titulo.substring(0, 1), x + w / 2, y + h / 2 + 17, p);
+        }
+        if (libro) {
+            p.setShader(new LinearGradient(x, 0, x + w / 10, 0, new int[] { 0x47000000, 0x38FFFFFF, 0x33000000, 0 }, new float[] { 0, .3f, .6f, 1 }, Shader.TileMode.CLAMP));
+            c.drawRect(x, y, x + w / 10, y + h, p);
+            p.setShader(null);
         }
         if (tanto > 0) {
-            p.setColor(0xFF101216); c.drawRoundRect(new RectF(8, alto - 14, ancho - 8, alto - 8), 3, 3, p);
-            p.setColor(color); c.drawRoundRect(new RectF(8, alto - 14, 8 + Math.max(6, (ancho - 16) * Math.min(100, tanto) / 100f), alto - 8), 3, 3, p);
+            float s = y + h + (libro ? 3 : 0) + BARRA - 4;
+            p.setColor(0x33101216); c.drawRoundRect(new RectF(x, s, x + w, s + 4), 2, 2, p);
+            p.setColor(0xFF101216); c.drawRoundRect(new RectF(x, s, x + Math.max(4, w * Math.min(100, tanto) / 100f), s + 4), 2, 2, p);
         }
         return r;
     }

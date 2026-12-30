@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/tarjeta" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/caja" android:orientation="vertical" android:paddingBottom="14dp" android:paddingEnd="14dp" android:paddingStart="14dp" android:paddingTop="13dp">
+    <TextView android:id="@+id/cat" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1" android:text="Hoy" android:textColor="#FFB9BDC7" android:textSize="14sp" />
+    <TextView android:id="@+id/horas" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="2dp" android:layout_weight="1" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1" android:textColor="#FFF2F3EE" android:textSize="26sp" />
+    <ImageView android:id="@+id/reparto" android:layout_width="match_parent" android:layout_height="12dp" android:contentDescription="@null" android:scaleType="fitXY" />
+    <TextView android:id="@+id/semana" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1" android:textColor="#FFB9BDC7" android:textSize="13sp" />
+</LinearLayout>
