@@ -35,7 +35,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     private SurfaceView vista, encima;
     private Maquina mp;
     private Ficha f;
-    private boolean listo, quiere, terminado, conVlc;
+    private boolean listo, quiere, terminado, conVlc, seVe, revuelto, pronto;
     private volatile boolean visto;
     private int ancho, alto, vueltas;
     private float fx, fy;
@@ -59,7 +59,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
 
     /** Superficies nuevas cada vez: dos máquinas no pueden compartir la misma mientras la anterior termina de cerrarse. */
     private void montar(boolean vlc) {
-        conVlc = vlc; listo = false; ancho = alto = 0;
+        conVlc = vlc; listo = seVe = revuelto = pronto = false; ancho = alto = 0;
         if (vlc && !Vlc.arrancar(act)) { fallar("No arranca el motor de vídeo"); return; }
         vista = new SurfaceView(act);
         vista.getHolder().addCallback(this);
@@ -96,6 +96,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
 
     @Override public void listo() {
         listo = true;
+        mp.callar(true); reloj.postDelayed(tarda, 12000);
         if (mp.duracion() > 0) f.duracion = mp.duracion();
         JSONArray a = new JSONArray();
         for (int i = 0; i < mp.idiomas.size(); i++) a.put(new JSONArray().put(i).put(idioma(mp.idiomas.get(i), i)).put(mp.idiomas.get(i) == null ? "" : mp.idiomas.get(i)));
@@ -103,7 +104,26 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         pagina.js("motorListo(" + f.duracion + "," + a + ")");
         reloj.removeCallbacks(latido);
         reloj.post(latido);
+        if (pronto) imagen();
     }
+
+    /** Un 4K tarda unos segundos en enseñar algo. Hasta entonces va callado y, si mientras tanto ha avanzado, vuelve al principio: así no te pierdes nada. */
+    @Override public void imagen() {
+        if (seVe || mp == null) return;
+        if (!listo) { pronto = true; return; }
+        if (!revuelto && mp.posicion() - desde > 700) { revuelto = true; mp.saltar(desde); reloj.postDelayed(seguro, 450); return; }
+        mostrar();
+    }
+    private void mostrar() {
+        if (seVe || mp == null) return;
+        seVe = true;
+        reloj.removeCallbacks(tarda); reloj.removeCallbacks(seguro);
+        mp.callar(false);
+        pagina.js("motorImagen()");
+    }
+    private final Runnable seguro = new Runnable() { @Override public void run() { mostrar(); } };
+    /** Por si el vídeo no tiene imagen o no avisa. */
+    private final Runnable tarda = new Runnable() { @Override public void run() { mostrar(); } };
 
     @Override public void fin() { terminado = true; quiere = false; contar(); pagina.js("motorFin()"); }
 
@@ -119,13 +139,13 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         @Override public void run() {
             if (mp == null || !listo) return;
             contar();
-            pagina.js("motorVa(" + mp.posicion() + "," + mp.andando() + ")");
-            if (++vueltas % 20 == 0) guardar(mp.posicion()); // cada cinco segundos
+            pagina.js("motorVa(" + mp.posicion() + "," + (seVe && mp.andando()) + ")");
+            if (++vueltas % 20 == 0 && seVe) guardar(mp.posicion()); // cada cinco segundos
             reloj.postDelayed(this, 250);
         }
     };
 
-    private void contar() { long ya = android.os.SystemClock.elapsedRealtime(); if (tic > 0 && ya - tic < 2000) rato += ya - tic; tic = mp != null && listo && mp.andando() ? ya : 0; }
+    private void contar() { long ya = android.os.SystemClock.elapsedRealtime(); if (tic > 0 && ya - tic < 2000) rato += ya - tic; tic = mp != null && listo && seVe && mp.andando() ? ya : 0; }
 
     /** La media de pantalla más grande que quepa sin deformar la imagen. */
     private void encajar() {
@@ -207,6 +227,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
 
     private void soltar() {
         reloj.removeCallbacks(latido);
+        reloj.removeCallbacks(tarda); reloj.removeCallbacks(seguro);
         if (oyendo) { act.unregisterReceiver(cascos); oyendo = false; }
         sonido.abandonAudioFocus(foco);
         if (mp != null) { mp.soltar(); mp = null; }

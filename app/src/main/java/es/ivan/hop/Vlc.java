@@ -88,6 +88,7 @@ final class Vlc extends Maquina implements MediaPlayer.EventListener, IVLCVout.O
         long ya = ya();
         if (e.type == MediaPlayer.Event.TimeChanged) reloj.dice(e.getTimeChanged(), ya);
         else if (e.type == MediaPlayer.Event.LengthChanged) { if (e.getLengthChanged() > 0) duracion = e.getLengthChanged(); }
+        else if (e.type == MediaPlayer.Event.Vout) { if (e.getVoutCount() > 0) o.imagen(); }
         else if (e.type == MediaPlayer.Event.Paused) reloj.andar(false, ya);
         else if (e.type == MediaPlayer.Event.EncounteredError) o.fallo();
         else if (e.type == MediaPlayer.Event.EndReached) { reloj.andar(false, ya); if (!listo) { o.fallo(); return; } acabado = true; reloj.poner(duracion(), ya); o.fin(); }
@@ -127,6 +128,8 @@ final class Vlc extends Maquina implements MediaPlayer.EventListener, IVLCVout.O
 
     @Override void pausa() { if (mp.isPlaying()) mp.pause(); }
     @Override void ir(long ms) { reloj.poner(ms, ya()); if (!acabado) mp.setTime(ms); }
+    @Override void saltar(long ms) { ir(ms); }
+    @Override void callar(boolean si) { mp.setVolume(si ? 0 : 100); }
     @Override void audio(int i) { mp.setAudioTrack(pistas.get(i)); }
 
     @Override void soltar() {

@@ -16,6 +16,8 @@ abstract class Maquina {
         void listo();
         void fin();
         void fallo();
+        /** Ya se ve el primer fotograma. */
+        void imagen();
         /** Medidas de la imagen; los factores son lo que sobra por los bordes de lo descodificado. Con ceros se coloca sola. */
         void medidas(int ancho, int alto, float fx, float fy);
     }
@@ -35,6 +37,9 @@ abstract class Maquina {
     abstract void pausa();
     abstract void ir(long ms);
     abstract void audio(int i);
+    abstract void callar(boolean si);
+    /** Salto rápido, al fotograma completo de antes: para empezar sin esperar. */
+    abstract void saltar(long ms);
     abstract void soltar();
 
     static final class DeAndroid extends Maquina {
@@ -52,6 +57,7 @@ abstract class Maquina {
             mp.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() { @Override public void onVideoSizeChanged(MediaPlayer m, int w, int h) { o.medidas(w, h, 1, 1); } });
             mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { @Override public void onCompletion(MediaPlayer m) { o.fin(); } });
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() { @Override public boolean onError(MediaPlayer m, int q, int e) { o.fallo(); return true; } });
+            mp.setOnInfoListener(new MediaPlayer.OnInfoListener() { @Override public boolean onInfo(MediaPlayer m, int q, int e) { if (q == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) o.imagen(); return false; } });
             mp.setDisplay(v.getHolder());
             mp.setDataSource(c, u);
             mp.prepareAsync();
@@ -62,7 +68,7 @@ abstract class Maquina {
                 MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
                 for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) { idiomas.add(t[i].getLanguage()); pistas.add(i); }
             } catch (RuntimeException e) { /* sin lista de pistas se oye la primera */ }
-            if (desde > 0) ir(desde);
+            if (desde > 0) saltar(desde);
             o.listo();
         }
 
@@ -78,6 +84,8 @@ abstract class Maquina {
             try { MediaPlayer.class.getMethod("seekTo", long.class, int.class).invoke(mp, ms, 3); }
             catch (ReflectiveOperationException e) { mp.seekTo((int) ms); }
         }
+        @Override void saltar(long ms) { mp.seekTo((int) ms); } // sin modo va al fotograma completo anterior
+        @Override void callar(boolean si) { mp.setVolume(si ? 0 : 1, si ? 0 : 1); }
         @Override void audio(int i) { mp.selectTrack(pistas.get(i)); }
         @Override void soltar() { mp.release(); }
     }

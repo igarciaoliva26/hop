@@ -61,10 +61,11 @@ final class Catalogo {
         if (!ajustes.getBoolean("catalogo", true)) return false;
         boolean algo = false;
         long ahora = System.currentTimeMillis();
+        boolean todos = ajustes.getInt("catalogo_modo", 0) < 2; // han cambiado los datos que se piden: se vuelven a mirar una vez
         try {
             if (clave().length() > 0) for (Obra o : x.obras) {
                 Datos.Entrada e = x.catalogo.get(o.grupo);
-                if (e != null && ahora - e.mirado < SEMANA) continue;
+                if (!todos && e != null && ahora - e.mirado < SEMANA) continue;
                 video(o, e);
                 algo = true;
             }
@@ -76,7 +77,7 @@ final class Catalogo {
                 algo = true;
                 try { Thread.sleep(2500); } catch (InterruptedException i) { Thread.currentThread().interrupt(); break; } // AniList limita las peticiones por minuto
             }
-            ajustes.edit().remove("catalogo_error").putLong("catalogo_fecha", ahora).apply();
+            ajustes.edit().putInt("catalogo_modo", 2).remove("catalogo_error").putLong("catalogo_fecha", ahora).apply();
         } catch (IOException e) {
             String m = String.valueOf(e.getMessage());
             // Sin conexión es lo normal fuera de casa: no es un error que haya que enseñar
@@ -115,7 +116,9 @@ final class Catalogo {
         String f = texto(d, serie ? "first_air_date" : "release_date");
         v.put("anio", f.matches("\\d{4}.*") ? Integer.parseInt(f.substring(0, 4)) : 0);
         if (serie) {
-            v.put("temporadas", temporadas(d));
+            String ts = temporadas(d);
+            if (anime(r)) ts = mejores(ts, porTemporadas(d.optString("original_name", o.titulo)));
+            v.put("temporadas", ts);
             JSONArray m = d.optJSONArray("episode_run_time");
             v.put("minutos", m == null || m.length() == 0 ? 0 : m.optInt(0));
         } else v.put("minutos", d.optInt("runtime"));
@@ -183,6 +186,63 @@ final class Catalogo {
     }
 
     private static boolean anime(JSONObject c) { return "ja".equals(c.optString("original_language")) && (" " + String.valueOf(c.optJSONArray("genre_ids")).replaceAll("\\D+", " ") + " ").contains(" 16 "); }
+
+    private static final String ANILIST = "https://graphql.anilist.co", CAMPOS = "{id status episodes nextAiringEpisode{episode} title{romaji english} relations{edges{relationType node{id type format}}}}}";
+
+    /** TMDB junta a veces todo un anime en una temporada. AniList tiene cada una aparte, enlazada con la anterior y la siguiente. Vacío si no se puede saber. */
+    private static String porTemporadas(String titulo) {
+        try {
+            JSONObject m = anilist(new JSONObject().put("query", "query($s:String){Media(search:$s,type:ANIME,format_in:[TV,TV_SHORT,ONA])" + CAMPOS).put("variables", new JSONObject().put("s", titulo)));
+            java.util.Set<Integer> vistos = new java.util.HashSet<Integer>();
+            java.util.LinkedList<JSONObject> l = new java.util.LinkedList<JSONObject>();
+            l.add(m); vistos.add(m.getInt("id"));
+            for (String hacia : new String[] { "PREQUEL", "SEQUEL" }) for (JSONObject x = m; l.size() < 14; ) {
+                int id = vecina(x, hacia);
+                if (id < 0 || !vistos.add(id)) break;
+                x = anilist(new JSONObject().put("query", "query($i:Int){Media(id:$i)" + CAMPOS).put("variables", new JSONObject().put("i", id)));
+                if (hacia.equals("PREQUEL")) l.addFirst(x); else l.addLast(x);
+            }
+            return juntar(l);
+        } catch (IOException e) { return ""; } catch (JSONException e) { return ""; }
+    }
+
+    private static JSONObject anilist(JSONObject q) throws IOException, JSONException {
+        try { Thread.sleep(2200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IOException("parado"); } // limita las peticiones por minuto
+        return new JSONObject(Red.pedir(ANILIST, q.toString())).getJSONObject("data").getJSONObject("Media");
+    }
+
+    static int vecina(JSONObject m, String cual) throws JSONException {
+        JSONObject r = m.optJSONObject("relations");
+        JSONArray l = r == null ? new JSONArray() : r.getJSONArray("edges");
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject n = l.getJSONObject(i).getJSONObject("node");
+            if (l.getJSONObject(i).optString("relationType").equals(cual) && n.optString("type").equals("ANIME") && n.optString("format").matches("TV|TV_SHORT|ONA")) return n.getInt("id");
+        }
+        return -1;
+    }
+
+    /** Capítulos ya emitidos de cada temporada, "24,24,12". Las segundas partes van con la primera. */
+    static String juntar(java.util.List<JSONObject> l) {
+        java.util.List<Integer> r = new java.util.ArrayList<Integer>();
+        for (JSONObject m : l) {
+            JSONObject s = m.optJSONObject("nextAiringEpisode"), t = m.optJSONObject("title");
+            int n = m.optString("status").equals("NOT_YET_RELEASED") ? 0 : s != null ? s.optInt("episode") - 1 : m.optInt("episodes");
+            if (n <= 0) continue;
+            String nombre = t == null ? "" : (t.optString("romaji") + " " + t.optString("english")).toLowerCase(java.util.Locale.ROOT);
+            if (!r.isEmpty() && nombre.matches(".*(part|cour) ?[2-9].*|.*(2nd|second|3rd) (part|cour).*")) r.set(r.size() - 1, r.get(r.size() - 1) + n); else r.add(n);
+        }
+        StringBuilder x = new StringBuilder();
+        for (int n : r) x.append(x.length() > 0 ? "," : "").append(n);
+        return x.toString();
+    }
+
+    /** Las de AniList solo valen si separan más y no se dejan capítulos por el camino. */
+    static String mejores(String tmdb, String anilist) {
+        int a = 0, b = 0;
+        for (String x : tmdb.split(",")) if (x.length() > 0) a += Integer.parseInt(x);
+        for (String x : anilist.split(",")) if (x.length() > 0) b += Integer.parseInt(x);
+        return anilist.split(",").length > tmdb.split(",").length && b >= a * .8 ? anilist : tmdb;
+    }
 
     private void manga(Datos.Leyendo l) throws IOException, JSONException {
         JSONObject c = new JSONObject().put("query", "query($s:String){Media(search:$s,type:MANGA){startDate{year} coverImage{extraLarge large}}}").put("variables", new JSONObject().put("s", l.titulo));

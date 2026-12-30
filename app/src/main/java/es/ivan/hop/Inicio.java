@@ -250,7 +250,7 @@ public final class Inicio extends Activity {
         JSONArray recs = Calculo.recomendar(x.obras, x.catalogo, datos.deseos());
 
         JSONObject aj = new JSONObject().put("umbral", a.getInt("umbral", 88)).put("clave", catalogo.clave().length() > 0).put("catalogo", a.getBoolean("catalogo", true))
-                .put("error", a.getString("catalogo_error", "")).put("subsSolos", a.getBoolean("subs_solos", true)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estadoCopias())
+                .put("error", a.getString("catalogo_error", "")).put("subsSolos", a.getBoolean("subs_solos", true)).put("entrada", fuentes.camino(Fuentes.ENTRADA)).put("fallos", lecturas.fallos).put("subs", Subtitulos.clave(this).length() > 0).put("osub", Subtitulos.respaldo(this).length() > 0).put("subsAuto", a.getBoolean("subs_auto", true)).put("subsEstado", a.getString("subs_estado", "")).put("copias", fuentes.estadoCopias())
                 .put("hayCopias", fuentes.hayCopias()).put("instala", puedeInstalar()).put("widget", AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, Widget.class)).length > 0).put("configurado", a.getBoolean("configurado", false)).put("version", version());
         StatFs disco = new StatFs(Environment.getExternalStorageDirectory().getPath());
         return new JSONObject().put("ahora", System.currentTimeMillis()).put("permiso", datos.puedeLeer()).put("libre", disco.getAvailableBytes()).put("disco", disco.getTotalBytes())
@@ -470,7 +470,7 @@ public final class Inicio extends Activity {
                     r = Subtitulos.buscar(Inicio.this, f, datos).toString();
                 } catch (IOException x) { r = "[]"; e = Subtitulos.error(x); }
                 catch (JSONException x) { r = "[]"; e = "Respuesta de SubDL que no entiendo"; }
-                js("subsLista(" + JSONObject.quote(id) + "," + r + "," + (e == null ? "null" : JSONObject.quote(e)) + ")");
+                js("subsLista(" + JSONObject.quote(id) + "," + r + "," + (e == null ? "null" : JSONObject.quote(e)) + "," + JSONObject.quote(Subtitulos.rastro) + ")");
             } });
         }
         @JavascriptInterface public void bajarSub(final String id, final String sub) {
@@ -490,6 +490,14 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void claveSubs(final String clave) {
             red.execute(new Runnable() { @Override public void run() {
                 String e = Subtitulos.comprobar(Inicio.this, clave.trim());
+                js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
+                if (e == null) hacer(new Runnable() { @Override public void run() { cargar(); } });
+            } });
+        }
+
+        @JavascriptInterface public void claveRespaldo(final String clave) {
+            red.execute(new Runnable() { @Override public void run() {
+                String e = Subtitulos.ponerRespaldo(Inicio.this, clave.trim());
                 js("claveLista(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
                 if (e == null) hacer(new Runnable() { @Override public void run() { cargar(); } });
             } });
@@ -575,7 +583,7 @@ public final class Inicio extends Activity {
                 if (e == null) cargar();
             } });
         }
-        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://subdl.com/panel/api" : cual.equals("subdl") ? "https://subdl.com" : cual.equals("tmdb_api") ? "https://www.themoviedb.org/settings/api" : "https://www.themoviedb.org/signup"))); } }); }
+        @JavascriptInterface public void web(final String cual) { hacer(new Runnable() { @Override public void run() { abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(cual.equals("subs") ? "https://subdl.com/panel/api" : cual.equals("osub") ? "https://www.opensubtitles.com/es/consumers" : cual.equals("osub_alta") ? "https://www.opensubtitles.com/es/users/sign_up" : cual.equals("subdl") ? "https://subdl.com" : cual.equals("tmdb_api") ? "https://www.themoviedb.org/settings/api" : "https://www.themoviedb.org/signup"))); } }); }
         /** Lo que hay copiado, para no tener que pegar a mano una clave de 32 letras. */
         @JavascriptInterface public String pegar() {
             try { ClipData c = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip(); return c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(Inicio.this)).trim(); }
