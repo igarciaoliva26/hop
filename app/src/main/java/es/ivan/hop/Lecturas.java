@@ -268,6 +268,7 @@ final class Lecturas {
 
     JSONArray json(Ritmo ritmo) throws JSONException {
         JSONArray r = new JSONArray();
+        Map<String, String> sentidos = datos.datos("sentido|"), vels = datos.datos("vel|");
         for (Lec l : hay) {
             double[] f = ritmo.estimar(l.k, l.titulo, l.quedaMs);
             JSONObject j = new JSONObject().put("g", l.grupo).put("k", l.k).put("t", l.titulo).put("d", l.detalle).put("autor", l.autor).put("vistos", l.hecho).put("total", l.total).put("quedan", l.total - l.hecho)
@@ -275,10 +276,10 @@ final class Lecturas {
             JSONArray c = new JSONArray();
             if (l.k.equals("manga")) {
                 for (Parte p : l.partes) c.put(new JSONArray().put(p.doc == null ? "" : Catalogo.nombre(p.doc)).put(p.nombre).put(p.paginas).put(p.pos).put(p.leido ? 1 : 0).put(p.clave));
-                j.put("uni", l.uni).put("sen", datos.dato("sentido|" + l.grupo, "manga"));
+                j.put("uni", l.uni).put("sen", sentidos.containsKey("sentido|" + l.grupo) ? sentidos.get("sentido|" + l.grupo) : "manga");
             } else {
                 for (Object[] x : l.caps) c.put(new JSONArray().put(x[0]).put(x[1]));
-                String v = datos.dato("vel|" + l.grupo, "");
+                String v = vels.containsKey("vel|" + l.grupo) ? vels.get("vel|" + l.grupo) : "";
                 j.put("i", l.i).put("f", l.f).put("quedaMs", l.quedaMs).put("vels", new JSONArray(v.length() == 0 ? "[]" : "[" + v + "]"));
             }
             r.put(j.put("caps", c));

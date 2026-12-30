@@ -14,8 +14,11 @@ import android.net.NetworkCapabilities;
 public final class Repaso extends JobService {
     static void programar(Context c) {
         JobScheduler s = (JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE);
-        for (JobInfo j : s.getAllPendingJobs()) if (j.getId() == 1) return;
-        s.schedule(new JobInfo.Builder(1, new ComponentName(c, Repaso.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).setPeriodic(6 * 3600000L).setPersisted(true).build());
+        for (JobInfo j : s.getAllPendingJobs()) if (j.getId() == 2) return;
+        s.cancel(1); // el de antes de la 1.24 no miraba la batería
+        JobInfo.Builder b = new JobInfo.Builder(2, new ComponentName(c, Repaso.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).setPeriodic(6 * 3600000L).setPersisted(true);
+        try { JobInfo.Builder.class.getMethod("setRequiresBatteryNotLow", boolean.class).invoke(b, true); } catch (ReflectiveOperationException e) { /* existe desde Android 8 */ }
+        s.schedule(b.build());
     }
 
     static boolean wifi(Context c) {
@@ -29,6 +32,7 @@ public final class Repaso extends JobService {
 
     @Override public boolean onStartJob(final JobParameters p) {
         hilo = new Thread() { @Override public void run() {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             try {
                 Datos d = Datos.de(Repaso.this);
                 Catalogo k = new Catalogo(Repaso.this);

@@ -64,7 +64,13 @@ public final class Widget extends AppWidgetProvider {
 
     private static long hoy() { Calendar k = Calendar.getInstance(); return k.get(Calendar.YEAR) * 1000L + k.get(Calendar.DAY_OF_YEAR); }
 
-    static void actualizar(final Context c) { new Thread() { @Override public void run() { pintar(c.getApplicationContext()); } }.start(); }
+    private static final java.util.concurrent.atomic.AtomicBoolean espera = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Varios cambios seguidos se pintan de una vez. */
+    static void actualizar(final Context c) {
+        if (espera.getAndSet(true)) return;
+        new Thread() { @Override public void run() { try { Thread.sleep(600); } catch (InterruptedException e) { /* se pinta ya */ } espera.set(false); pintar(c.getApplicationContext()); } }.start();
+    }
 
     private static synchronized void pintar(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);

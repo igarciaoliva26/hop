@@ -122,6 +122,7 @@ public final class Inicio extends Activity {
         raiz.setBackgroundColor(getColor(R.color.fondo));
         raiz.addView(web);
         setContentView(raiz);
+        fondo.execute(new Runnable() { @Override public void run() { foto = datos.foto(); } }); // mientras carga la página
         web.loadUrl(CASA + "index.html");
     }
 
@@ -135,8 +136,30 @@ public final class Inicio extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); abre = pide(i); }
     private static String pide(Intent i) { return i.hasExtra("leer") ? "abreDe(" + JSONObject.quote(i.getStringExtra("leer")) + ")" : i.hasExtra("ver") ? "abreVer(" + i.getLongExtra("ver", -1) + ")" : null; }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (rep.abierto()) rep.girado(); }
-    @Override protected void onPause() { if (rep.abierto()) { rep.pausa(); js("motorPausa()"); } super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (lista) cargar(); }
+    @Override protected void onPause() { if (rep.abierto()) { rep.pausa(); js("motorPausa()"); } web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); if (lista) volver(); }
+
+    private volatile long vista = -1, cuando, bajado; // en qué cambio iba el índice de archivos de Android al mirar las carpetas, y cuándo fue eso y lo de la red
+    private volatile String mandado; // lo último que se le ha dado a la página
+    private final java.util.concurrent.atomic.AtomicBoolean enRed = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Android lleva la cuenta de los cambios en los archivos del móvil. -1 si no lo dice. */
+    private long cambios() {
+        try { return (Long) android.provider.MediaStore.class.getMethod("getGeneration", android.content.Context.class, String.class).invoke(null, this, "external_primary"); }
+        catch (ReflectiveOperationException e) { return -1; }
+        catch (RuntimeException e) { return -1; }
+    }
+
+    /** Al volver a la app: si no ha cambiado ningún archivo no hace falta recorrer las carpetas ni preguntar otra vez a la red. */
+    private void volver() {
+        final long ya = android.os.SystemClock.elapsedRealtime(), n = cambios();
+        if (n < 0 || n != vista || ya - cuando > 600000 || fondo.isShutdown()) { cargar(); return; }
+        fondo.execute(new Runnable() { @Override public void run() {
+            mandar(false);
+            if (abre != null) { js(abre); abre = null; }
+            if (ya - bajado > 900000) enLaRed();
+        } });
+    }
     @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); pide.shutdownNow(); lento.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
@@ -187,25 +210,35 @@ public final class Inicio extends Activity {
         if (fondo.isShutdown()) return;
         fondo.execute(new Runnable() {
             @Override public void run() {
-                if (foto == null) mandar();
+                if (mandado == null) mandar();
+                long n = cambios();
                 fuentes.preparar();
                 lecturas.mirar();
                 fuentes.actualizar();
                 llegar();
-                mandar();
+                mandar(false);
+                vista = n; cuando = android.os.SystemClock.elapsedRealtime();
                 if (abre != null) { js(abre); abre = null; }
                 lista();
                 Widget.actualizar(Inicio.this);
-                if (!red.isShutdown()) red.execute(new Runnable() { @Override public void run() {
-                    boolean c = catalogo.actualizar(foto);
-                    if (c && !fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(); } });
-                    Subtitulos.repasar(getApplicationContext(), datos, fuentes);
-                    if (foto != null) catalogo.temporadas(foto, null);
-                    if (fondo.isShutdown()) return;
-                    fondo.execute(new Runnable() { @Override public void run() { mandar(); lista(); Widget.actualizar(Inicio.this); } });
-                } });
+                enLaRed();
             }
         });
+    }
+
+    /** Portadas, datos y subtítulos. Si ya hay una vuelta esperando no se apunta otra. */
+    private void enLaRed() {
+        if (!red.isShutdown() && !enRed.getAndSet(true)) red.execute(new Runnable() { @Override public void run() {
+            enRed.set(false);
+            android.os.Process.setThreadPriority(5); // que no le quite el sitio a lo que estás tocando
+            boolean c = catalogo.actualizar(foto);
+            if (c && !fondo.isShutdown()) fondo.execute(new Runnable() { @Override public void run() { mandar(false); } });
+            Subtitulos.repasar(getApplicationContext(), datos, fuentes);
+            if (foto != null) catalogo.temporadas(foto, null);
+            bajado = android.os.SystemClock.elapsedRealtime();
+            if (fondo.isShutdown()) return;
+            fondo.execute(new Runnable() { @Override public void run() { if (mandar(false)) { lista(); Widget.actualizar(Inicio.this); } } });
+        } });
     }
 
     private java.util.concurrent.Future<?> oyendo;
@@ -219,10 +252,19 @@ public final class Inicio extends Activity {
     }
     private void lista() { fuentes.lista(Calculo.lista(foto.obras, datos.deseos(), new SimpleDateFormat("d/M/yyyy", Locale.ROOT).format(new Date()))); }
 
-    private void mandar() {
+    private void mandar() { mandar(true); }
+
+    /** Lo que se hace solo no vuelve a pintar la pantalla si todo sigue igual. Lo que tocas tú, siempre. */
+    private boolean mandar(boolean siempre) {
         try {
             foto = datos.foto();
-            js("llega(" + estado(foto) + ")");
+            JSONObject e = estado(foto);
+            Object ahora = e.remove("ahora"), libre = e.remove("libre"); // cambian a cada momento
+            String s = new SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(new Date()) + e;
+            if (!siempre && s.equals(mandado)) { js("if (S) { S.ahora = " + ahora + "; S.libre = " + libre + "; }"); return false; }
+            mandado = s;
+            js("llega(" + s.substring(8, s.length() - 1) + ",\"ahora\":" + ahora + ",\"libre\":" + libre + "})");
+            return true;
         } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
@@ -231,6 +273,7 @@ public final class Inicio extends Activity {
     private JSONObject estado(Datos.Foto x) throws JSONException {
         SharedPreferences a = getSharedPreferences("ajustes", MODE_PRIVATE);
         JSONArray obras = new JSONArray();
+        Map<String, String> saltos = datos.datos("saltos|"), negros = datos.datos("fondo|");
         for (Obra o : x.obras) {
             Datos.Entrada e = x.catalogo.get(o.grupo);
             JSONObject j = new JSONObject().put("g", o.grupo).put("k", o.tipo).put("t", o.titulo).put("ult", o.ultima).put("ab", o.abandonada).put("hecha", o.hecha)
@@ -246,8 +289,8 @@ public final class Inicio extends Activity {
             for (long[] h : o.temporadasHechas) t.put(new JSONArray().put(h[0]).put(h[1]));
             j.put("temps", t);
             JSONArray c = new JSONArray();
-            String sal = datos.dato("saltos|" + o.grupo, "");
-            j.put("saltos", new JSONArray("[" + sal + "]")).put("fondo", datos.dato("fondo|" + o.grupo, "").equals("1"));
+            String sal = saltos.get("saltos|" + o.grupo);
+            j.put("saltos", new JSONArray("[" + (sal == null ? "" : sal) + "]")).put("neg", "1".equals(negros.get("fondo|" + o.grupo)));
             for (Ficha f : o.caps) c.put(new JSONArray().put(f.archivo).put(f.temporada).put(f.capitulo).put(f.duracion).put(f.posicion).put(f.visto ? 1 : 0).put(f.ultima).put(f.bytes));
             for (int[] f : o.faltan) if (!tiene(o, f)) c.put(new JSONArray().put(-1).put(f[0]).put(f[1]).put(0).put(0).put(0).put(0).put(0));
             obras.put(j.put("caps", c));
@@ -357,7 +400,7 @@ public final class Inicio extends Activity {
     private void avisar(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     public final class Puente {
-        @JavascriptInterface public void lista() { hacer(new Runnable() { @Override public void run() { lista = true; margenes(); cargar(); } }); }
+        @JavascriptInterface public void lista() { hacer(new Runnable() { @Override public void run() { lista = true; mandado = null; margenes(); cargar(); } }); }
         @JavascriptInterface public void ver(final String id) { hacer(new Runnable() { @Override public void run() { startActivity(Ver.abrir(Inicio.this, Long.parseLong(id))); } }); }
         @JavascriptInterface public void subtitulo(final String id) {
             hacer(new Runnable() { @Override public void run() {

@@ -35,6 +35,21 @@ final class Nombres {
 
     /** Con peli=true no busca capítulos: es lo que se hace en la carpeta de pelis. */
     static Ficha leer(String ruta, boolean peli) {
+        String k = (peli ? "p" : "v") + ruta;
+        Ficha s = LEIDAS.get(k), f = new Ficha();
+        if (s == null) LEIDAS.put(k, s = descifrar(ruta, peli));
+        f.ruta = s.ruta; f.tipo = s.tipo; f.titulo = s.titulo; f.temporada = s.temporada; f.capitulo = s.capitulo; f.anio = s.anio;
+        return f;
+    }
+
+    /** Descifrar un nombre es lo que más tarda al preparar la pantalla y siempre da lo mismo: se recuerdan los últimos. */
+    private static <T> java.util.Map<String, T> recuerdo(final int n) {
+        return java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, T>(256, .75f, true) { @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, T> e) { return size() > n; } });
+    }
+    private static final java.util.Map<String, Ficha> LEIDAS = recuerdo(3000);
+    private static final java.util.Map<String, String> NORMALES = recuerdo(4000);
+
+    private static Ficha descifrar(String ruta, boolean peli) {
         String[] p = ruta.split("/");
         String nombre = p[p.length - 1].replaceFirst("\\.[A-Za-z0-9]{2,4}$", "");
         Ficha f = new Ficha();
@@ -164,6 +179,12 @@ final class Nombres {
     static boolean espanol(String n) { return (" " + normal(n) + " ").matches(".* (es|esp|spa|spanish|espanol|castellano|latino|es es|es la) .*"); }
 
     static String normal(String s) {
+        String r = NORMALES.get(s);
+        if (r == null) { r = normalizar(s); if (s.length() < 300) NORMALES.put(s, r); }
+        return r;
+    }
+
+    private static String normalizar(String s) {
         return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
                 .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }

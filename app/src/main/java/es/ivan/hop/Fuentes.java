@@ -49,6 +49,7 @@ final class Fuentes {
     void elegir(String cual, Uri carpeta) {
         cr.takePersistableUriPermission(carpeta, Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        permisos = null;
         ajustes.edit().putString(cual, carpeta.toString()).remove(cual + "_leido").remove(cual + "_error").remove(cual + "_fecha").apply();
     }
 
@@ -220,10 +221,16 @@ final class Fuentes {
         return false;
     }
 
+    private static volatile List<UriPermission> permisos;
+    private static volatile long mirados;
+
     Uri carpeta(String cual) {
         String s = ajustes.getString(cual, null);
         if (s == null) return null;
-        for (UriPermission p : cr.getPersistedUriPermissions()) if (p.getUri().toString().equals(s)) return p.getUri();
+        long ya = android.os.SystemClock.elapsedRealtime();
+        List<UriPermission> l = permisos;
+        if (l == null || ya - mirados > 3000) { permisos = l = cr.getPersistedUriPermissions(); mirados = ya; } // se pregunta por cada vídeo y es una consulta a Android
+        for (UriPermission p : l) if (p.getUri().toString().equals(s)) return p.getUri();
         return null;
     }
 

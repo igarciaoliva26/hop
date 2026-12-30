@@ -122,6 +122,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         reloj.removeCallbacks(tarda); reloj.removeCallbacks(seguro);
         mp.callar(false);
         pagina.js("motorImagen()");
+        reloj.removeCallbacks(latido); reloj.post(latido);
     }
     private final Runnable seguro = new Runnable() { @Override public void run() { mostrar(); } };
     /** Por si el vídeo no tiene imagen o no avisa. */
@@ -142,8 +143,8 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
             if (mp == null || !listo) return;
             contar();
             pagina.js("motorVa(" + mp.posicion() + "," + (seVe && mp.andando()) + ")");
-            if (++vueltas % 20 == 0 && seVe) guardar(mp.posicion()); // cada cinco segundos
-            reloj.postDelayed(this, 250);
+            if (++vueltas % 10 == 0 && seVe) guardar(mp.posicion()); // cada cinco segundos
+            reloj.postDelayed(this, 500); // entre medias la página lleva la cuenta
         }
     };
 

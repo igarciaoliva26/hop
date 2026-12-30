@@ -34,6 +34,12 @@ final class Ritmo {
 
     /** Minutos por día de la semana, o null si aún hay pocos días para saberlo. */
     double[] costumbre(String categoria) {
+        if (!hechas.containsKey(categoria)) hechas.put(categoria, costumbreDe(categoria));
+        return hechas.get(categoria);
+    }
+    private final java.util.Map<String, double[]> hechas = new java.util.HashMap<String, double[]>(); // es la misma para todos los títulos
+
+    private double[] costumbreDe(String categoria) {
         double[] m = new double[7];
         Set<Long> dias = new HashSet<Long>();
         for (Datos.Rato r : ratos) {
