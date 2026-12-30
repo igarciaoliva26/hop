@@ -96,6 +96,7 @@ h2{font-size:17px;line-height:24px;font-weight:700}
 .llave{width:50px;height:30px;border-radius:15px;flex:none;background:var(--r);padding:3px;display:flex}
 .llave i{width:24px;height:24px;border-radius:12px;background:var(--t)}
 .llave.si{background:var(--b);justify-content:flex-end}.llave.si i{background:var(--n)}
+#ct{position:fixed;left:16px;right:16px;bottom:calc(var(--ab) + 82px);z-index:12;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity .16s,transform .2s}#ct.si{opacity:1;transform:none}#ct>span{padding:13px 20px;border-radius:22px;background:#3A3F4A;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:15px;line-height:20px;text-align:center}#ct.solo{bottom:calc(var(--ab) + 28px)}
 #m{position:fixed;inset:0;z-index:9;display:none;align-items:center;padding:16px;background:rgba(6,7,9,.78)}
 #m.si{display:flex;animation:sale .16s linear}
 #m.si>div{animation:sube .26s cubic-bezier(.2,.8,.2,1)}
@@ -173,6 +174,7 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jp.si{display:block}#j:has(.jp.si) .js{right:340px;left:40px;transform:none}#j:has(.jp.si) .jc{opacity:0}
 .jp>div{position:absolute;right:0;top:0;bottom:0;width:312px;overflow-y:auto;padding:18px 16px 20px;border-radius:28px 0 0 28px;background:var(--g);display:flex;flex-direction:column;gap:18px;animation:entra .22s cubic-bezier(.2,.8,.2,1)}@keyframes entra{from{transform:translateX(100%)}to{transform:none}}
 .jp button{width:100%;min-height:46px;padding:0 14px;border-radius:15px;font-size:15px;display:flex;align-items:center;justify-content:space-between}
+.jp .pes{display:flex;gap:4px;padding:4px;border-radius:19px;background:var(--n)}.jp .pes button{justify-content:center;min-height:42px}.jp .pes [aria-selected=true]{background:var(--r);font-weight:700}.jp .pes [aria-selected=false]{color:var(--t)}.jp.ya>div{animation:none}
 .jp .con{position:relative}.jp .mas>[role=radio]{padding-right:52px}.jp .tres3{position:absolute;right:4px;top:0;width:44px;padding:0;justify-content:center}.jp .otro{margin-top:7px;position:relative}.jp .otro::before{content:'';position:absolute;left:14px;right:14px;top:-4px;height:1px;background:var(--r)}
 .jp>.menu{left:auto;bottom:auto;width:auto;display:block;padding:4px;border-radius:18px;background:#3A3F4A;box-shadow:0 6px 24px rgba(0,0,0,.5);animation:sale .12s linear}.jp .menu button{min-width:150px;min-height:44px}
 .jp [aria-checked=true]{background:var(--r);font-weight:700}
@@ -293,6 +295,9 @@ function desplegar(b, titulo, ops, elige) {
 }
 function plegar() { const si = $('d').classList.contains('si'); $('d').classList.remove('si'); $('d').innerHTML = ''; alDia(); return si; }
 /** Lo que ocupan arriba y abajo las barras de Android: la página pasa por debajo y solo aparta los botones. */
+/** Aviso corto. Sale por encima de la barra de abajo, o más cerca del borde si no la hay. */
+let ctT = 0;
+function cartel(t) { let c = $('ct'); if (!c) { c = document.createElement('div'); c.id = 'ct'; c.setAttribute('role', 'status'); document.body.append(c); } c.innerHTML = '<span>' + esc(t) + '</span>'; c.classList.toggle('solo', !!(V || L || B) || !document.querySelector('nav') || getComputedStyle(document.querySelector('nav')).display === 'none'); c.offsetWidth; c.classList.add('si'); clearTimeout(ctT); ctT = setTimeout(() => c.classList.remove('si'), Math.max(2800, t.length * 65)); }
 function margenes(a, b) { document.documentElement.style.setProperty('--at', a + 'px'); document.documentElement.style.setProperty('--ab', b + 'px'); }
 function abre(html) { $('m').innerHTML = `<div role="dialog">${html}</div>`; $('m').classList.add('si'); }
 function cierra() { $('m').classList.remove('si'); $('m').innerHTML = ''; alDia(); }
@@ -819,17 +824,19 @@ function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (
 function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) cierraPanel(); else cierraVideo(); }
 function panel() {
   const puntos = `<button class="tres3" data-j="mas3" aria-label="Más opciones de estos subtítulos" aria-haspopup="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>`;
-  const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}"><h2 style="margin:0 0 4px 14px">${t}</h2>${l.map(([v, n]) => `<div class="con ${k === 'sub' && v && V[k] === v ? 'mas' : ''}"><button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>${k === 'sub' && v && V[k] === v ? puntos : ''}</div>`).join('')}</div>`;
-  q1('.jp').innerHTML = `<div>${col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + '<button data-j="archivo" class="otro">Usar un archivo</button></div>'}${V.auds && V.auds.length > 1 ? col('Audio', 'aud', V.auds) : ''}</div>`;
+  const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}">${l.map(([v, n]) => `<div class="con ${k === 'sub' && v && V[k] === v ? 'mas' : ''}"><button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>${k === 'sub' && v && V[k] === v ? puntos : ''}</div>`).join('')}</div>`;
+  const pes = (k, t) => `<button role="tab" aria-selected="${V.pes === k}" data-j="pes" data-k="${k}">${t}</button>`;
+  q1('.jp').innerHTML = `<div><div class="pes" role="tablist">${pes('sub', 'Subtítulos') + pes('aud', 'Audio')}</div>${V.pes === 'sub' ? col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + '<button data-j="archivo" class="otro">Usar un archivo</button></div>' : (V.auds || []).length ? col('Audio', 'aud', V.auds) : '<p class="gris" style="margin:0 14px">El vídeo aún se está abriendo.</p>'}</div>`;
   q1('.jp').classList.add('si');
 }
 /** Mientras eliges audio o subtítulos el vídeo espera; al cerrar sigue si estaba en marcha. */
-function abrePanel() { V.seguia = V.on && !V.fin; if (V.on) pausa(false); mandos(true); panel(); }
-function cierraPanel() { q1('.jp').classList.remove('si'); if (V.seguia) pausa(true); V.seguia = false; mandos(true); }
+function abrePanel() { V.seguia = V.on && !V.fin; if (V.on) pausa(false); mandos(true); V.pes = 'sub'; panel(); }
+function cierraPanel() { q1('.jp').classList.remove('si', 'ya'); if (V.seguia) pausa(true); V.seguia = false; mandos(true); }
 const JH = {
   sale: () => cierraVideo(), para: () => { if (V.fin) a(0); pausa(!V.on); mandos(true); }, menos: () => { a(V.t - 1e4); mandos(true); }, mas: () => { a(V.t + 1e4); mandos(true); },
   sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); guardaAjuste(); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
   quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel: abrePanel,
+  pes: (b) => { V.pes = b.dataset.k; panel(); q1('.jp').classList.add('ya'); },
   pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); V.quiere = !!V.sub; } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
   mas3: (b) => {
     const ya = q1('.menu'); if (ya) { ya.remove(); return; }

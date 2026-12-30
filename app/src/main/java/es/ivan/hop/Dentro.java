@@ -40,15 +40,18 @@ final class Dentro {
         return r;
     }
 
-    static boolean audioEspanol(Context c, long archivo) {
+    static String primerAudio(Context c, long archivo) {
         MediaExtractor x = new MediaExtractor();
         try {
             x.setDataSource(c, Datos.uri(archivo), null);
-            for (int i = 0; i < x.getTrackCount(); i++) { MediaFormat f = x.getTrackFormat(i); if (f.getString(MediaFormat.KEY_MIME).startsWith("audio/") && f.containsKey(MediaFormat.KEY_LANGUAGE) && f.getString(MediaFormat.KEY_LANGUAGE).matches("(es|spa|esp)([-_].*)?")) return true; }
-        } catch (IOException e) { return false; }
-        catch (RuntimeException e) { return false; }
+            for (int i = 0; i < x.getTrackCount(); i++) {
+                MediaFormat f = x.getTrackFormat(i);
+                if (f.getString(MediaFormat.KEY_MIME).startsWith("audio/")) return f.containsKey(MediaFormat.KEY_LANGUAGE) ? f.getString(MediaFormat.KEY_LANGUAGE) : "";
+            }
+        } catch (IOException e) { return ""; }
+        catch (RuntimeException e) { return ""; }
         finally { x.release(); }
-        return false;
+        return "";
     }
 
     /** Null si Android puede con este vídeo; si no, qué le falta. */
@@ -96,11 +99,11 @@ final class Dentro {
                     if (Mkv.es(i.getChannel())) {
                         Mkv k = new Mkv(i.getChannel());
                         boolean hay = false;
-                        for (Mkv.Pista q : k.pistas) hay |= q.deTexto() && !q.forzados && q.numero != menos;
+                        for (Mkv.Pista q : k.pistas) hay |= q.deTexto() && !q.carteles() && q.numero != menos;
                         if (hay) {
                             Sincro.Muestra t = new Sincro.Muestra();
                             k.trozos(t, 8, tope - PRISA / 2);
-                            for (Mkv.Pista q : k.pistas) if (q.deTexto() && !q.forzados && q.numero != menos && q.frases.size() > 25) {
+                            for (Mkv.Pista q : k.pistas) if (q.deTexto() && !q.carteles() && q.numero != menos && q.frases.size() > 25) {
                                 Sincro.Muestra m = t.con(Sincro.habla(q.frases));
                                 vistas.add(m);
                                 Sincro.Ajuste a = Sincro.buscar(m, sub);

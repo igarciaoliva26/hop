@@ -144,6 +144,8 @@ final class Fuentes {
                         return x != y ? (x ? -1 : 1) : !puntos.get(a).equals(puntos.get(b)) ? puntos.get(b) - puntos.get(a) : a.nombre.compareTo(b.nombre);
                     }
                 });
+                // Hay varios y ninguno dice que esté en español: se mira dentro
+                if (v.size() > 1 && !v.get(0).nombre.contains(MIO) && !Nombres.espanol(v.get(0).nombre)) for (int i = 0; i < Math.min(8, v.size()); i++) if (v.get(i).id.startsWith("primary:") && Subtitulos.vale(RAIZ + v.get(i).id.substring(8), this)) { v.add(0, v.remove(i)); break; }
                 if (v.isEmpty() && !yo.episodio()) { // ninguno se llama como la peli: puede estar en otro idioma o ser el único que queda
                     List<String[]> pelis = new ArrayList<String[]>();
                     List<Archivo> subs = new ArrayList<Archivo>(puntos.keySet());

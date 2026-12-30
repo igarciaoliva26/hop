@@ -397,7 +397,8 @@ public final class Inicio extends Activity {
     private void hacer(final Runnable r) { runOnUiThread(r); }
     private void cambiar(final Runnable r) { fondo.execute(new Runnable() { @Override public void run() { r.run(); mandar(); Widget.actualizar(Inicio.this); } }); }
     private void abrir(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException e) { avisar("No hay ninguna app para abrir eso"); } }
-    private void avisar(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    /** Lo enseña la página, por encima de la barra de abajo; Android no deja elegir dónde salen sus avisos. */
+    private void avisar(String s) { if (lista) js("cartel(" + JSONObject.quote(s) + ")"); else Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     public final class Puente {
         @JavascriptInterface public void lista() { hacer(new Runnable() { @Override public void run() { lista = true; mandado = null; margenes(); cargar(); } }); }
@@ -484,7 +485,7 @@ public final class Inicio extends Activity {
                 Sincro.Ajuste ya = Dentro.deprisa(Inicio.this, n, l, cual.startsWith("m") ? Integer.parseInt(cual.substring(1)) : -1, new java.util.ArrayList<Sincro.Muestra>());
                 if (ya != null && Sincro.poco(ya, l)) { js("recolocado(" + JSONObject.quote(id) + "," + ya.escala + "," + ya.ms + ")"); return; }
                 boolean[] ref = null; // con unos trozos no está claro, o sale mucho: ahora sí, entero
-                for (Mkv.Pista p : Dentro.pistas(Inicio.this, n, true)) if (ref == null && p.deTexto() && !p.forzados && p.frases.size() > 40 && !cual.equals("m" + p.numero)) ref = Sincro.habla(p.frases);
+                for (Mkv.Pista p : Dentro.pistas(Inicio.this, n, true)) if (ref == null && p.deTexto() && !p.carteles() && p.frases.size() > 40 && !cual.equals("m" + p.numero)) ref = Sincro.habla(p.frases);
                 Sincro.Ajuste a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual));
                 if (a == null) { ref = Dentro.oir(Inicio.this, n); a = ref == null ? null : Sincro.buscar(ref, frasesDe(n, cual)); }
                 js("recolocado(" + JSONObject.quote(id) + "," + (a == null ? "null,0" : a.escala + "," + a.ms) + ")");
@@ -734,18 +735,19 @@ public final class Inicio extends Activity {
         JSONArray r = new JSONArray();
         String pon = "", suelto = fuentes.subtitulo(f.ruta), espanol = "";
         boolean oido = false; // la primera pista de audio es la que suena
+        boolean bueno = Subtitulos.vale(suelto, fuentes);
         try {
-            if (suelto != null) { boolean v = Subtitulos.vale(suelto); r.put(new JSONArray().put("x").put(v ? "Español" : "Archivo")); if (v) espanol = "x"; }
+            if (suelto != null) { boolean v = bueno; r.put(new JSONArray().put("x").put(v ? "Español" : "Archivo")); if (v) espanol = "x"; }
             boolean primera = true;
             for (Mkv.Pista p : Dentro.pistas(this, id, false)) {
                 if (p.tipo == 2 && primera) { oido = p.espanol(); primera = false; }
                 if (!p.deTexto()) continue;
-                String n = Reproductor.idioma(p.idioma, r.length()) + (p.forzados ? ", solo carteles" : p.nombre.length() > 0 && p.nombre.length() < 24 ? ", " + p.nombre : "");
+                String n = Reproductor.idioma(p.idioma, r.length()) + (p.carteles() ? ", solo carteles" : p.nombre.length() > 0 && p.nombre.length() < 24 ? ", " + p.nombre : "");
                 r.put(new JSONArray().put("m" + p.numero).put(n));
-                if (p.espanol() && (p.forzados ? oido && pon.length() == 0 : espanol.length() == 0)) { if (p.forzados) pon = "m" + p.numero; else espanol = "m" + p.numero; }
+                if (p.espanol() && (p.carteles() ? oido && pon.length() == 0 : espanol.length() == 0)) { if (p.carteles()) pon = "m" + p.numero; else espanol = "m" + p.numero; }
             }
         } catch (RuntimeException e) { return; }
-        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(suelto != null && Subtitulos.vale(suelto) ? "x" : oido ? pon : espanol.length() == 0 && suelto != null ? "x" : espanol) + ")"); // el que has dejado junto al vídeo va puesto siempre
+        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(bueno ? "x" : oido ? pon : espanol.length() == 0 && suelto != null ? "x" : espanol) + ")"); // el que has dejado junto al vídeo va puesto siempre
     }
 
     private List<Srt.Frase> frasesDe(long id, String cual) {

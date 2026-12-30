@@ -233,11 +233,15 @@ final class Subtitulos {
         return m.equals("401") || m.equals("403") ? "SubDL no acepta la clave" : m.equals("406") ? "Has llegado al límite de OpenSubtitles por hoy" : m.equals("429") ? "Has llegado al límite de SubDL por hoy" : m.equals("vacío") ? "Ese archivo no trae subtítulos que se puedan leer" : m.matches("\\d{3}") ? "SubDL ha respondido con el error " + m : "No he podido conectar. Comprueba el wifi";
     }
 
-    /** El subtítulo que ya tiene este vídeo vale si es tuyo, si está en español o si no dice en qué idioma está. */
-    static boolean vale(String sub) {
+    /** El subtítulo que ya tiene este vídeo vale si lo ha puesto Hop o si lo que dice está en español. */
+    static boolean vale(String sub, Fuentes fuentes) {
         if (sub == null) return false;
         String n = sub.substring(sub.lastIndexOf('/') + 1);
-        return n.contains(".hop.") || Nombres.espanol(n) || !(" " + Nombres.normal(n) + " ").matches(".* (en|eng|english|ingles|fr|fre|french|pt|por|br|portuguese|it|ita|italian|de|ger|german|ja|jpn|japanese) (sdh |cc |forced )?(srt|ass|ssa|vtt|ttml) ");
+        if (n.contains(".hop.")) return true;
+        if (Nombres.carteles(n)) return false;
+        try { return Srt.espanol(Srt.leer(Srt.texto(fuentes.leer(sub)))); }
+        catch (IOException e) { return Nombres.espanol(n); }
+        catch (RuntimeException e) { return false; } // ni siquiera se puede leer
     }
 
     // ---- Colocarlo en su sitio
@@ -322,16 +326,18 @@ final class Subtitulos {
 
     /** "sub" si ya tiene subtítulos en español, sueltos o dentro del vídeo; "audio" si lo que está en español es el sonido; vacío si nada. */
     static String tiene(Context c, Ficha f, Fuentes fuentes) {
-        if (vale(fuentes.subtitulo(f.ruta))) return "sub";
-        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && p.deTexto() && !p.forzados) return "sub";
+        if (vale(fuentes.subtitulo(f.ruta), fuentes)) return "sub";
+        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && p.deTexto() && !p.carteles()) return "sub";
         return enEspanol(c, f) ? "audio" : "";
     }
 
-    /** Si el propio vídeo ya lleva español, hablado o escrito, no hace falta bajar nada. */
+    /** Si el propio vídeo ya lleva español no hace falta bajar nada: subtítulos enteros, o el audio que suena al abrirlo. Un doblaje en la segunda pista no cuenta. */
     private static boolean enEspanol(Context c, Ficha f) {
-        if ((" " + Nombres.normal(f.ruta.substring(f.ruta.lastIndexOf('/') + 1)) + " ").matches(".* (castellano|spanish|espanol|latino|esp|spa) .*")) return true;
-        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && (p.tipo == 2 || p.deTexto() && !p.forzados)) return true;
-        return Dentro.audioEspanol(c, f.archivo);
+        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && p.deTexto() && !p.carteles()) return true;
+        String a = Dentro.primerAudio(c, f.archivo).toLowerCase(java.util.Locale.ROOT);
+        if (a.matches("(es|spa|esp)([-_].*)?")) return true;
+        if (!a.matches("|und|eng?")) return false; // sin idioma puesto, muchos salen como inglés: ahí manda el nombre
+        return (" " + Nombres.normal(f.ruta.substring(f.ruta.lastIndexOf('/') + 1)) + " ").matches(".* (castellano|spanish|espanol|latino|esp|spa) .*");
     }
 
     /**
@@ -359,6 +365,11 @@ final class Subtitulos {
             for (java.util.Map.Entry<String, String> e : datos.datos("sub|").entrySet()) if (e.getValue().equals("encaja")) datos.guardarDato(e.getKey(), REVISAR);
             a.edit().putInt("subs_modo", 5).apply();
         }
+        // Hasta la 1.26 cualquier subtítulo que no dijera su idioma se daba por bueno
+        if (a.getInt("subs_modo", 0) < 6) {
+            for (java.util.Map.Entry<String, String> e : datos.datos("sub|").entrySet()) if (e.getValue().equals("ya estaba") || e.getValue().equals("no hace falta")) datos.guardarDato(e.getKey(), "");
+            a.edit().putInt("subs_modo", 6).apply();
+        }
         int puestos = 0, quedan = 0, sin = 0, seguidos = 0;
         boolean para = false;
         String error = null;
@@ -370,10 +381,10 @@ final class Subtitulos {
             van++;
             if (!fuentes.alcanza(f.ruta)) continue;
             String antes = datos.dato("sub|" + f.clave(), "");
-            if (antes.equals("no hace falta")) continue;
+            if (paso == null && antes.equals("no hace falta")) continue;
             boolean revisa = antes.equals(REVISAR);
             if (paso == null && antes.length() > 0 && !revisa && !antes.startsWith("no|")) continue; // ya se hizo
-            if (vale(fuentes.subtitulo(f.ruta))) { if (antes.length() == 0) datos.guardarDato("sub|" + f.clave(), "ya estaba"); if (!revisa || para) continue; } else revisa = false;
+            if (vale(fuentes.subtitulo(f.ruta), fuentes)) { if (antes.length() == 0) datos.guardarDato("sub|" + f.clave(), "ya estaba"); if (!revisa || para) continue; } else revisa = false;
             if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0)) // lo que no apareció antes de tener clave se vuelve a buscar
                 { sin++; continue; }
             if (para) { quedan++; continue; }

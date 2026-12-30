@@ -176,6 +176,8 @@ final class Nombres {
     static boolean ajeno(String n) { return n.toLowerCase(Locale.ROOT).matches(".*\\.(pdf|cbr|rar|cb7|7z|mobi|azw|azw3|kfx|djvu|docx?|sub|idx|sup|cbt)"); }
 
     /** Para poner antes los que están en español. */
+    static boolean carteles(String n) { return (" " + normal(n) + " ").matches(".* (forced|forzados?|forzosos?|carteles|signs|songs) .*"); }
+
     static boolean espanol(String n) { return (" " + normal(n) + " ").matches(".* (es|esp|spa|spanish|espanol|castellano|latino|es es|es la) .*"); }
 
     static String normal(String s) {

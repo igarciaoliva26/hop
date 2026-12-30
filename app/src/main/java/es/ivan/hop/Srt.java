@@ -29,6 +29,32 @@ final class Srt {
         catch (CharacterCodingException e) { return new String(b, Charset.forName("windows-1252")); }
     }
 
+    private static final String[] COMUNES = { // las palabras que más salen en unos subtítulos; la primera lista es la de español
+        " que de no la el y es en lo un por qué me una te los se con para mi está pero yo eso las su tu aquí del al como más esto ya todo esta muy hay ahora estoy tengo cuando este así puedo cómo quiero gracias señor ",
+        " the to and of is it that in you i a what we for me on this he do are not my no be have your with was know don't it's i'm ",
+        " não uma você o os do da em um é isso eu ele com está bem mas muito aqui foi que de para se ela meu sim vou estou por quê obrigado ",
+        " il di che non la è un per sono mi si ho una ma cosa lo ti hai con questo sei qui bene come del ci della così perché ",
+        " je vous de le la les est pas et un une que il tu ne à ça des on en ce c'est qui nous mais pour dans j'ai oui moi ",
+        " ich sie das ist du nicht die und es der wir zu ein in mir mit was wie ja auf so haben hier den er eine für " };
+
+    /** Si están en español, mirando lo que dicen: el nombre del archivo muchas veces no lo cuenta o engaña. */
+    static boolean espanol(List<Frase> l) {
+        int[] n = new int[COMUNES.length];
+        int todas = 0, signos = 0;
+        for (Frase f : l) {
+            if (f.texto.indexOf('¿') >= 0 || f.texto.indexOf('¡') >= 0) signos++;
+            for (String p : f.texto.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}'’]+")) if (p.length() > 0) {
+                todas++;
+                for (int i = 0; i < n.length; i++) if (COMUNES[i].contains(" " + p.replace('’', '\'') + " ")) n[i]++;
+            }
+            if (todas > 6000) break;
+        }
+        if (l.size() < 10 || n[0] < todas * .15) return false; // cuatro carteles no son unos subtítulos
+        if (signos >= 5 && signos * 50 > l.size()) return true;
+        for (int i = 1; i < n.length; i++) if (n[i] >= n[0]) return false;
+        return true;
+    }
+
     static List<Frase> leer(String s) {
         List<Frase> r = new ArrayList<Frase>();
         if (s.contains("[Events]")) {
