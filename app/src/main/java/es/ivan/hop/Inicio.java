@@ -136,7 +136,8 @@ public final class Inicio extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); abre = pide(i); }
     private static String pide(Intent i) { return i.hasExtra("leer") ? "abreDe(" + JSONObject.quote(i.getStringExtra("leer")) + ")" : i.hasExtra("ver") ? "abreVer(" + i.getLongExtra("ver", -1) + ")" : null; }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (rep.abierto()) rep.girado(); }
-    @Override protected void onPause() { if (rep.abierto()) { rep.pausa(); js("motorPausa()"); } web.onPause(); super.onPause(); }
+    @Override protected void onPause() { if (rep.enTele()) { super.onPause(); return; } // la tele sigue, y la página lleva la cuenta
+        if (rep.abierto()) { rep.pausa(); js("motorPausa()"); } web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); if (lista) volver(); }
 
     private volatile long vista = -1, cuando, bajado; // en qué cambio iba el índice de archivos de Android al mirar las carpetas, y cuándo fue eso y lo de la red
@@ -160,7 +161,7 @@ public final class Inicio extends Activity {
             if (ya - bajado > 900000) enLaRed();
         } });
     }
-    @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); pide.shutdownNow(); lento.shutdownNow(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { rep.cerrar(umbral()); if (teles != null) teles.parar(); fondo.shutdown(); red.shutdownNow(); pide.shutdownNow(); lento.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
     /**
@@ -415,6 +416,14 @@ public final class Inicio extends Activity {
 
     // ---- Lo que tocas en la página
 
+    private Teles teles;
+    private final java.util.concurrent.atomic.AtomicInteger pedidoTele = new java.util.concurrent.atomic.AtomicInteger();
+    private void cuentaTeles() {
+        JSONArray a = new JSONArray();
+        for (Tele.Destino d : teles.hay.values()) a.put(new JSONArray().put(d.id).put(d.nombre));
+        js("telesHay(" + a + ")");
+    }
+
     private void hacer(final Runnable r) { runOnUiThread(r); }
     private void cambiar(final Runnable r) { fondo.execute(new Runnable() { @Override public void run() { r.run(); mandar(); Widget.actualizar(Inicio.this); } }); }
     private void abrir(Intent i) { try { startActivity(i); } catch (ActivityNotFoundException e) { avisar("No hay ninguna app para abrir eso"); } }
@@ -477,6 +486,22 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
 
         // ---- Reproductor
+        // ---- Ver en la tele
+        @JavascriptInterface public void teles(final boolean si) { hacer(new Runnable() { @Override public void run() {
+            if (teles == null) teles = new Teles(Inicio.this, new Teles.Avisa() { @Override public void hay() { cuentaTeles(); } });
+            if (si) { teles.buscar(); cuentaTeles(); } else teles.parar();
+        } }); }
+        /** A la tele con ese id; vacío para volver al móvil. */
+        @JavascriptInterface public void llevar(final String id) { hacer(new Runnable() { @Override public void run() { if (id.length() == 0) rep.llevar(null); else if (teles != null && teles.hay.get(id) != null) rep.llevar(teles.hay.get(id)); } }); }
+        /** Los subtítulos que tiene que poner la tele, con el ajuste que lleven en ese momento. Sin cual, ninguno. */
+        @JavascriptInterface public void teleSubs(final String id, final String cual, final double escala, final int ms, final boolean negro) {
+            final int t = pedidoTele.incrementAndGet();
+            new Thread() { @Override public void run() {
+                List<Srt.Frase> l = cual.length() == 0 ? new java.util.ArrayList<Srt.Frase>() : Srt.mover(frasesDe(Long.parseLong(id), cual), escala, ms);
+                final byte[] b = l.isEmpty() ? null : Srt.vtt(l).getBytes(java.nio.charset.Charset.forName("UTF-8"));
+                hacer(new Runnable() { @Override public void run() { if (t == pedidoTele.get()) rep.texto(id, b, Cast.estilo(negro)); } });
+            } }.start();
+        }
         @JavascriptInterface public String volumen() { return String.valueOf(rep.volumen()); }
         @JavascriptInterface public void abrirVideo(final String id, final int ms) {
             final int turno = turnos.incrementAndGet();

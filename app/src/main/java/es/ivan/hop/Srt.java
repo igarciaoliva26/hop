@@ -104,6 +104,16 @@ final class Srt {
         return s.toString();
     }
 
+    /** Para la tele. Las líneas vacías partirían la frase, y los signos de HTML la romperían. */
+    static String vtt(List<Frase> l) {
+        StringBuilder s = new StringBuilder("WEBVTT\n\n");
+        for (Frase f : l) {
+            String t = f.texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replaceAll("(?i)&lt;(/?)i&gt;", "<$1i>").replaceAll("\\s*\n\\s*", "\n").trim();
+            if (f.a > 0 && f.a > f.de && t.length() > 0) s.append(hora(Math.max(0, f.de)).replace(',', '.')).append(" --> ").append(hora(f.a).replace(',', '.')).append('\n').append(t).append("\n\n");
+        }
+        return s.toString();
+    }
+
     private static String hora(long t) { return String.format(java.util.Locale.ROOT, "%02d:%02d:%02d,%03d", t / 3600000, t / 60000 % 60, t / 1000 % 60, t % 1000); }
 
     static List<Frase> mover(List<Frase> l, double escala, long ms) {

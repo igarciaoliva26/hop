@@ -157,6 +157,7 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 #j:not(.no) .js{transform:translateY(-62px)}
 /* Fondo: subrayado ceñido a cada línea, para que las letras se lean encima de lo que sea */
 #j.fo .js span{padding:2px 9px;border-radius:5px;background:rgba(0,0,0,.88);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:none}
+.jw{position:absolute;left:0;right:0;top:50%;margin-top:-12px;text-align:center;font-size:18px;color:#8D929C;display:none;pointer-events:none}#j.te .jw{display:block}#j.te:not(.no) .jw{top:72%}#j.te .js,#j.ce .jw{display:none}
 .jm{display:flex;align-items:center;justify-content:center;gap:52px}
 .jm button{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;position:relative}
 .jm .g{width:80px;height:80px;border-radius:40px;background:var(--col);color:var(--n)!important}
@@ -786,12 +787,12 @@ function aprende() {
 function abreVideo(o, x) {
   const an = V;
   V = { g: o.g, k: o.k, x, dur: x[3], id: String(x[0]), t: x[5] ? 0 : Math.max(0, x[4] - 5000), on: true, ya: Date.now(), va: false, cues: [], subs: [[0, 'Sin subtítulos']], esc: 1, des2: 0, aud: 0, sub: 0, quiere: an ? an.quiere : null, bri: an ? an.bri : 1, vol: an ? an.vol : +(P.volumen() || .6), fuera: false, fin: false, tic: 0, des: antes(o), sale: 0, fondo: !!o.neg };
-  if (!an) { P.pantalla('video'); if (!S.demo) { document.documentElement.classList.add('video'); $('vp').content = 'width=873, user-scalable=no'; } }
+  if (!an) { TELE = null; P.pantalla('video'); if (!S.demo) { document.documentElement.classList.add('video'); $('vp').content = 'width=873, user-scalable=no'; } }
   P.abrirVideo(V.id, Math.round(V.t));
   const s = siguiente(o, x), hay = s && s[0] >= 0;
-  $('j').className = 'si ca' + (V.fondo ? ' fo' : ''); $('j').style.setProperty('--col', COL[o.k]);
-  $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div><div class="jz" aria-hidden="true"><b style="display:flex"></b><span><i></i></span></div>
-<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${solo(o) ? '' : `<span style="color:#D5D8DF;font-weight:400">${solo(o) ? '' : ', ' + cual(o, x)}</span>`}</div><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Subtítulos</button><span class="co reloj" style="font-size:19px;margin-left:8px"></span></div>
+  $('j').className = 'si ca' + (V.fondo ? ' fo' : '') + (TELE ? ' te' : ''); $('j').style.setProperty('--col', COL[o.k]);
+  $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div><div class="jw">${TELE ? 'Viendo en ' + esc(TELE.n) : ''}</div><div class="jz" aria-hidden="true"><b style="display:flex"></b><span><i></i></span></div>
+<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${solo(o) ? '' : `<span style="color:#D5D8DF;font-weight:400">${solo(o) ? '' : ', ' + cual(o, x)}</span>`}</div><button class="cua" data-j="tele" aria-label="Ver en la tele">${ico(TELEI, 22)}</button><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Subtítulos</button><span class="co reloj" style="font-size:19px;margin-left:8px"></span></div>
 <div class="jm"><button data-j="menos" aria-label="10 segundos atrás">${salto('M12 5a8 8 0 1 1-7.500 5.200M12 1.500L8 5l4 3.500')}</button><button class="g" data-j="para" aria-label="Pausa"></button><button data-j="mas" aria-label="10 segundos adelante">${salto('M12 5a8 8 0 1 0 7.500 5.200M12 1.500L16 5l-4 3.500')}</button></div>
 <div><div class="fila" style="gap:16px"><span class="co" id="jt" style="width:58px;font-size:17px"></span><div class="jb cre" role="slider" aria-label="Por dónde va"><i></i><b></b></div><span class="co" id="jq" style="width:62px;font-size:17px;text-align:right"></span>${hay ? `<button class="pas" data-j="sig" style="background:rgba(16,18,22,.6)">Siguiente</button>` : ''}</div></div></div>
 <div class="jn">${hay ? `<button class="gran" data-j="sig">${PLAY}Ver ${cual(o, s)}</button><button class="cua" data-j="quita" aria-label="Quitar">${ico(X, 20)}</button>` : `<span class="ja si" style="position:static;transform:none">${s ? 'No tienes el ' + s[2] : solo(o) ? 'Se acabó' : 'Era el último'}</span><button class="gran" data-j="sale" style="padding:0 26px">Salir</button>`}</div>
@@ -801,7 +802,7 @@ function abreVideo(o, x) {
 }
 const salto = (d) => `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="${d}"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg>`;
 const q1 = (c) => $('j').querySelector(c);
-function pausa(on) { V.on = on; anda(on); $('j').classList.toggle('pa', !on); const b = q1('.g'); b.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY.replace(/width="24" height="24"/, 'width="36" height="36"'); b.setAttribute('aria-label', on ? 'Pausa' : 'Seguir'); V.ya = Date.now(); V.base = V.t; P.motor(on ? 'sigue' : 'pausa', ''); }
+function pausa(on, solo) { V.on = on; anda(on); $('j').classList.toggle('pa', !on); const b = q1('.g'); b.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : PLAY.replace(/width="24" height="24"/, 'width="36" height="36"'); b.setAttribute('aria-label', on ? 'Pausa' : 'Seguir'); V.ya = Date.now(); V.base = V.t; if (!solo) P.motor(on ? 'sigue' : 'pausa', ''); }
 /** Los mandos se esconden solos a los 3,5 segundos, salvo en pausa. */
 function mandos(si) { $('j').classList.toggle('no', !si); clearTimeout(V.th); if (si) pasa(); if (si) V.th = setTimeout(() => { if (V && V.on && !V.arr) mandos(false); }, 3500); }
 /** La línea de arriba con el volumen o el brillo, de 0 a 1. */
@@ -848,29 +849,48 @@ function motorFallo(t) { const id = V && V.x[0]; if (V) { V.roto = true; cierraV
 /** Los subtítulos que hay y el que conviene. */
 /** k: los que tocan. Salen puestos si así está en Ajustes; lo que elijas a mano en un capítulo manda también en los siguientes. */
 function subsHay(id, l, k) { if (!V || V.id !== id) return; V.subs = [[0, 'Sin subtítulos'], ...l]; const si = V.quiere === null ? S.ajustes.subsSolos !== false : V.quiere; ponSub(si ? k || (V.quiere && l[0] ? l[0][0] : 0) : 0); }
-function ponSub(k) { V.sub = k; V.cues = []; V.h = null; V.esc = 1; V.des2 = 0; frase(); if (k) P.frases(V.id, k); }
+function ponSub(k) { V.sub = k; V.cues = []; V.h = null; V.esc = 1; V.des2 = 0; frase(); if (k) P.frases(V.id, k); aTele(); }
 function frasesListas(id, k, l) { if (V && V.id === id && V.sub === k) { V.cues = l; if (!l.length) aviso('No se pueden leer esos subtítulos'); frase(); } }
 /** Se ha recolocado solo mientras lo ves. Si lo estabas moviendo tú, manda lo tuyo. */
 function subAjustado(id) { if (V && V.id === id && V.sub === 'x' && V.esc === 1 && !V.des2 && !$('j').classList.contains('aj')) { ponSub('x'); aviso('Subtítulos recolocados'); } }
 /** Se guarda al cerrar o al cambiar, junto al vídeo, y la próxima vez ya sale bien. */
 function guardaAjuste() { if (V.sub && (V.esc !== 1 || Math.abs(V.des2) >= 50)) P.guardarAjuste(V.id, V.sub, V.esc, Math.round(V.des2)); }
-function recolocado(id, e, ms) { if (!V || V.id !== id) return; V.bus = false; if (e === null) { muestraAjuste(); aviso('No lo tengo claro. Muévelos a mano'); return; } V.esc = e; V.des2 = ms; frase(); muestraAjuste(); aviso('Recolocados'); }
+function recolocado(id, e, ms) { if (!V || V.id !== id) return; V.bus = false; if (e === null) { muestraAjuste(); aviso('No lo tengo claro. Muévelos a mano'); return; } V.esc = e; V.des2 = ms; frase(); aTele(); muestraAjuste(); aviso('Recolocados'); }
 function muestraAjuste() { const d = V.esc === 1 ? V.des2 : V.t - (V.t - V.des2) / V.esc; $('jd').textContent = V.bus ? 'Buscando' : (d > 0 ? '+' : d < 0 ? '-' : '') + (Math.abs(d) / 1000).toFixed(1).replace('.', ',') + ' s'; }
-function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (!V.fin && V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta); clearTimeout(V.tz); anda(false); V = null; $('j').className = ''; $('j').innerHTML = ''; alDia(); P.cerrarVideo(); P.pantalla(''); document.documentElement.classList.remove('video'); $('vp').content = 'width=393, user-scalable=no'; }
+function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (!V.fin && V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta); clearTimeout(V.tz); if (V.pes === 'tele') P.teles(false); anda(false); V = null; TELE = null; $('j').className = ''; $('j').innerHTML = ''; alDia(); P.cerrarVideo(); P.pantalla(''); document.documentElement.classList.remove('video'); $('vp').content = 'width=393, user-scalable=no'; }
 function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) cierraPanel(); else cierraVideo(); }
 function panel() {
   const puntos = `<button class="tres3" data-j="mas3" aria-label="Más opciones de estos subtítulos" aria-haspopup="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>`;
   const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}">${l.map(([v, n]) => `<div class="con ${k === 'sub' && v && V[k] === v ? 'mas' : ''}"><button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>${k === 'sub' && v && V[k] === v ? puntos : ''}</div>`).join('')}</div>`;
   const pes = (k, t) => `<button role="tab" aria-selected="${V.pes === k}" data-j="pes" data-k="${k}">${t}</button>`;
-  q1('.jp').innerHTML = `<div><div class="pes" role="tablist">${pes('sub', 'Subtítulos') + pes('aud', 'Audio')}</div>${V.pes === 'sub' ? col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + '<button data-j="archivo" class="otro">Usar un archivo</button></div>' : (V.auds || []).length ? col('Audio', 'aud', V.auds) : '<p class="gris" style="margin:0 14px">El vídeo aún se está abriendo.</p>'}</div>`;
+  q1('.jp').innerHTML = `<div><div class="pes" role="tablist">${pes('sub', 'Subtítulos') + pes('aud', 'Audio')}</div>${V.pes === 'sub' ? col('Subtítulos', 'sub', V.subs).replace(/<\/div>$/, '') + '<button data-j="archivo" class="otro">Usar un archivo</button></div>' : TELE ? '<p class="gris" style="margin:0 14px">En la tele suena la primera pista de audio del vídeo.</p>' : (V.auds || []).length ? col('Audio', 'aud', V.auds) : '<p class="gris" style="margin:0 14px">El vídeo aún se está abriendo.</p>'}</div>`;
   q1('.jp').classList.add('si');
 }
+/** La tele en la que se ve, o null si es en el móvil, y las que hay en el wifi. */
+let TELE = null, TELES = [];
+const TELEI = 'M3 8V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 12a7 7 0 0 1 7 7M3 15.500a3.500 3.500 0 0 1 3.500 3.500';
+function telesHay(l) { TELES = l; if (V && V.pes === 'tele' && q1('.jp').classList.contains('si')) { panelTele(); q1('.jp').classList.add('ya'); } }
+function panelTele() {
+  const f = (v, n, si) => `<div class="con"><button role="radio" aria-checked="${si}" data-j="lleva" data-v="${v}">${esc(n)}${si ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button></div>`, l = TELES;
+  q1('.jp').innerHTML = `<div><b style="margin:4px 14px 0;font-size:17px">Ver en la tele</b><div role="radiogroup" aria-label="Dónde se ve">${f(-1, 'En el móvil', !TELE)}${l.map((t, i) => f(i, t[1], !!TELE && TELE.id === t[0])).join('')}</div><p class="gris" style="margin:0 14px">${V.mira ? 'Buscando teles en tu wifi.' : l.length ? '' : 'No encuentro ninguna tele. Tiene que estar encendida y en el mismo wifi que el móvil.'}</p></div>`;
+  q1('.jp').classList.add('si');
+}
+function enTele(t) { TELE = t; $('j').classList.toggle('te', !!t); q1('.jw').textContent = t ? 'Viendo en ' + t.n : ''; V.h = null; frase(); }
+/** Cambia de pantalla por donde va. */
+function teleA(t) { enTele(t ? { id: t[0], n: t[1] } : null); $('j').classList.add('ca'); V.va = false; pausa(true, true); P.llevar(t ? t[0] : ''); aTele(); mandos(true); }
+/** Los subtítulos los pinta la tele: se le mandan ya movidos. */
+function aTele() { if (V && TELE) P.teleSubs(V.id, V.sub ? String(V.sub) : '', V.esc, Math.round(V.des2), !!V.fondo); }
+/** Lo has parado o seguido con el mando de la tele. */
+function teleVa(on) { if (V && V.on !== on) { pausa(on, true); mandos(true); } }
+function teleFuera(n, m) { if (!V) return; enTele(null); $('j').classList.add('ca'); pausa(false, true); mandos(true); q1('.jp').innerHTML = `<div><b style="margin:4px 14px 0;font-size:17px">${esc(n)}</b><p style="margin:0 14px">${esc(m)}.</p><p class="gris" style="margin:0 14px">Sigue aquí por donde iba.</p></div>`; V.pes = ''; V.seguia = false; q1('.jp').classList.add('si'); }
 /** Mientras eliges audio o subtítulos el vídeo espera; al cerrar sigue si estaba en marcha. */
 function abrePanel() { V.seguia = V.on && !V.fin; if (V.on) pausa(false); mandos(true); V.pes = 'sub'; panel(); }
-function cierraPanel() { q1('.jp').classList.remove('si', 'ya'); if (V.seguia) pausa(true); V.seguia = false; mandos(true); }
+function cierraPanel() { if (V.pes === 'tele') P.teles(false); q1('.jp').classList.remove('si', 'ya'); if (V.seguia) pausa(true); V.seguia = false; mandos(true); }
 const JH = {
   sale: () => cierraVideo(), para: () => { if (V.fin) a(0); pausa(!V.on); mandos(true); }, menos: () => { a(V.t - 1e4); mandos(true); }, mas: () => { a(V.t + 1e4); mandos(true); },
   sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); guardaAjuste(); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
+  tele: () => { V.seguia = V.on && !V.fin; if (V.on) pausa(false); mandos(true); V.pes = 'tele'; TELES = []; V.mira = true; clearTimeout(V.tb); V.tb = setTimeout(() => { if (V) { V.mira = false; if (V.pes === 'tele' && q1('.jp').classList.contains('si')) panelTele(); } }, 9000); panelTele(); P.teles(true); },
+  lleva: (b) => { const t = TELES[+b.dataset.v]; if (!t && !TELE) { cierraPanel(); return; } if (t && TELE && TELE.id === t[0]) { cierraPanel(); return; } V.seguia = false; cierraPanel(); teleA(t); },
   quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel: abrePanel,
   pes: (b) => { V.pes = b.dataset.k; panel(); q1('.jp').classList.add('ya'); },
   pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); V.quiere = !!V.sub; } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
@@ -879,9 +899,9 @@ const JH = {
     const m = document.createElement('div'), r = b.getBoundingClientRect(); m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = `<button role="menuitem" data-j="ajusta">Recolocar</button><button role="menuitemcheckbox" aria-checked="${!!V.fondo}" data-j="fondo" style="display:flex;align-items:center;justify-content:space-between;gap:14px">Fondo negro${V.fondo ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>`;
     q1('.jp').append(m); m.style.right = innerWidth - r.right + 'px'; m.style.top = (r.bottom + 104 > innerHeight ? Math.max(8, r.top - 100) : r.bottom + 4) + 'px';
   },
-  fondo: () => { V.fondo = !V.fondo; const o = S.obras.find((z) => z.g === V.g); if (o) o.neg = V.fondo; P.dato('fondo|' + V.g, V.fondo ? '1' : ''); $('j').classList.toggle('fo', V.fondo); },
+  fondo: () => { V.fondo = !V.fondo; const o = S.obras.find((z) => z.g === V.g); if (o) o.neg = V.fondo; P.dato('fondo|' + V.g, V.fondo ? '1' : ''); $('j').classList.toggle('fo', V.fondo); aTele(); },
   ajusta: () => { cierraPanel(); $('j').classList.add('aj'); muestraAjuste(); if (!V.on) pausa(true); }, listo: () => { $('j').classList.remove('aj'); },
-  corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { V.quiere = true; pausa(false); P.subtitulo(V.id); }
+  corre: (b) => { V.des2 += +b.dataset.v; V.h = null; frase(); muestraAjuste(); clearTimeout(V.tt); V.tt = setTimeout(() => { if (V) aTele(); }, 1200); }, solo: () => { if (V.bus) return; V.bus = true; muestraAjuste(); P.recolocar(V.id, V.sub); }, archivo: () => { V.quiere = true; pausa(false); P.subtitulo(V.id); }
 };
 /** Gestos: un toque enseña los mandos, dos a un lado saltan 10 s, de lado busca y de arriba abajo cambia brillo (izquierda) o volumen (derecha). */
 (() => {

@@ -1,10 +1,10 @@
-# Hop 1.32
+# Hop 1.33
 
 App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series, anime, pelis, manga, cómic y libros: por dónde vas, qué te falta, cuándo acabarás y cuántas horas le has dedicado. No se instala en Android 14 o anterior.
 
 ## Instalar en LineageOS
 
-1. Instala `Hop-1.32.apk` y dale permiso para ver vídeos: "Permitir todo".
+1. Instala `Hop-1.33.apk` y dale permiso para ver vídeos: "Permitir todo".
 2. Pulsa Crear la carpeta Hop y, en lo que enseña Android, "Usar esta carpeta". Queda en `Documents/Hop`. Es la única: todo lo que copies ahí se puede ver y leer sin más. Dentro, Hop crea Series, Anime, Pelis, Libros y Copias.
 3. En Ajustes, sigue los pasos de Clave de TMDB (portadas) y de Clave de SubDL (subtítulos). Las dos son gratuitas.
 4. Widget: mantén pulsado un hueco del inicio > Widgets > "Hop", y estíralo.
@@ -19,7 +19,7 @@ App y widget grande para el Xiaomi Mi 11 Lite 5G con LineageOS 24. Reúne series
 | Capítulos que existen, portadas y sinopsis | TMDB; portadas de manga, AniList | Se guardan en el móvil |
 | Todo lo demás | Hoy > un día > "Apuntar algo de este día" | La que pongas |
 
-A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y la consulta a GitHub si hay versión nueva. Horas e historial no salen del móvil.
+A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y la consulta a GitHub si hay versión nueva. Horas e historial no salen del móvil. Al ver algo en la tele, el móvil se lo sirve directamente por el wifi de casa.
 
 ## Qué conserva los datos
 
@@ -39,6 +39,7 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Catalogo.java` | TMDB y AniList |
 | `Reproductor.java` | El vídeo, por debajo de la página, que pone los mandos y los subtítulos |
 | `Maquina.java`, `Vlc.java`, `Reloj.java` | Los dos motores: el de Android, que gasta menos, y el de VLC para lo que él no entiende (Dolby, DTS, formatos raros) |
+| `Tele.java`, `Teles.java`, `Cast.java`, `Emisor.java` | Ver en la tele: el motor, buscarlas en el wifi, hablar con ellas (Google Cast) y servirles el vídeo y los subtítulos. Se prueba con `pruebas/tele/probar.sh` |
 | `Ver.java` | Último recurso: abrirlo en la app de VLC, si está instalada |
 | `Datos.java` | Base de datos SQLite |
 | `Fuentes.java`, `Orden.java` | La carpeta de Hop, el reparto por categorías, copia diaria y "Me falta.txt" |
@@ -48,7 +49,7 @@ A internet solo salen los títulos, para buscar portadas, datos y subtítulos, y
 | `Actualizar.java`, `Instalado.java` | Buscar e instalar versiones nuevas |
 | `Nombres.java`, `Motor.java`, `Peticion.java` | Entender archivos, decidir qué toca y entender frases |
 
-Compilar: `./compilar.sh 1.32 42` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
+Compilar: `./compilar.sh 1.33 43` en Ubuntu, o Android Studio (sin comprobar). Pruebas sin móvil: `pruebas/Pruebas.java` y `pruebas/pantallas.py`.
 
 `app/libs/vlc` es libVLC 3.7.6, de VideoLAN, con licencia LGPL 2.1 o posterior.
 

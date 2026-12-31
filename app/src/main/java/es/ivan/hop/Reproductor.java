@@ -23,7 +23,7 @@ import java.io.IOException;
  * El reproductor. Usa la máquina de Android y, con lo que ella no entiende, la de VLC. El vídeo va en una superficie por debajo de la página, que es transparente y pone los mandos y los subtítulos.
  * Guarda el minuto cada pocos segundos y cuenta solo el tiempo que de verdad está en marcha. Se usa siempre desde el hilo principal.
  */
-final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
+final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.Avisa {
     interface Pagina { void js(String s); }
 
     private final Activity act;
@@ -35,7 +35,8 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     private SurfaceView vista, encima;
     private Maquina mp;
     private Ficha f;
-    private boolean listo, quiere, terminado, conVlc, revuelto, pronto;
+    private Tele.Destino tele; // null si se ve en el móvil
+    private boolean sabeVlc, listo, quiere, terminado, conVlc, revuelto, pronto;
     private volatile boolean seVe;
     private volatile boolean visto;
     private int ancho, alto, vueltas;
@@ -53,15 +54,51 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     /** Con vlc a cierto va directamente a VLC, porque ya se sabe que Android no puede. */
     void abrir(Ficha x, long ms, int umbral, boolean vlc) {
         rematar(umbral);
-        soltar();
+        boolean seguida = tele != null && mp instanceof Tele; // otro capítulo en la misma tele
+        if (!seguida) soltar();
+        sabeVlc = vlc;
         f = x; desde = ms; quiere = true; terminado = false; visto = false; rato = 0;
         inicio = System.currentTimeMillis();
-        montar(vlc);
+        if (seguida) {
+            reloj.removeCallbacks(latido); listo = seVe = revuelto = pronto = false; tic = 0;
+            ((Tele) mp).ficha(titulo(), new java.io.File(f.ruta).getName());
+            ((Tele) mp).otro(Datos.uri(f.archivo), desde);
+            ponTexto();
+        } else montar(vlc);
     }
+
+    private String titulo() { return f.titulo + (f.episodio() ? ", " + f.etiqueta() : ""); }
+    boolean enTele() { return tele != null; }
+
+    /** Pasa lo que se está viendo a una tele o, con null, lo trae al móvil. */
+    void llevar(Tele.Destino d) {
+        if (f == null) return;
+        if (listo) { desde = mp.posicion(); guardar(desde); }
+        soltar();
+        tele = d; terminado = false; quiere = true;
+        montar(sabeVlc);
+    }
+
+    /** Pueden llegar antes que el propio vídeo: entonces esperan a que se abra. */
+    void texto(String clave, byte[] vtt, JSONObject estilo) { deQuien = clave; suTexto = vtt; suEstilo = estilo; ponTexto(); }
+    private void ponTexto() { if (deQuien != null && mp instanceof Tele && f != null && String.valueOf(f.archivo).equals(deQuien)) { deQuien = null; ((Tele) mp).texto(suTexto, suEstilo); } }
+    private String deQuien;
+    private byte[] suTexto;
+    private JSONObject suEstilo;
+
+    @Override public void enLaTele(boolean anda) { quiere = anda; pagina.js("teleVa(" + anda + ")"); }
 
     /** Superficies nuevas cada vez: dos máquinas no pueden compartir la misma mientras la anterior termina de cerrarse. */
     private void montar(boolean vlc) {
         conVlc = vlc; listo = seVe = revuelto = pronto = false; ancho = alto = 0;
+        if (tele != null) {
+            Tele t = new Tele(this, tele, this);
+            mp = t;
+            t.ficha(titulo(), new java.io.File(f.ruta).getName());
+            t.abrir(act, Datos.uri(f.archivo), null, null, desde);
+            ponTexto();
+            return;
+        }
         if (vlc && !Vlc.arrancar(act)) { fallar("No arranca el motor de vídeo"); return; }
         vista = new SurfaceView(act);
         vista.getHolder().addCallback(this);
@@ -88,6 +125,15 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     /** Si Android se atasca con un vídeo, sigue VLC por el mismo sitio. */
     @Override public void fallo() {
         if (f == null) return;
+        if (mp instanceof Tele) { // sigue en el móvil, en pausa, y se cuenta qué ha pasado
+            String m = ((Tele) mp).motivo;
+            if (listo) { desde = mp.posicion(); guardar(desde); }
+            pagina.js("teleFuera(" + JSONObject.quote(tele.nombre) + "," + JSONObject.quote(m) + ")");
+            soltar();
+            tele = null; quiere = false;
+            montar(sabeVlc);
+            return;
+        }
         if (conVlc) { fallar("Ni Android ni el motor de VLC pueden con este archivo. Puede que esté incompleto o dañado"); return; }
         if (listo) desde = mp.posicion();
         soltar();
@@ -113,6 +159,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
     @Override public void imagen() {
         if (seVe || mp == null) return;
         if (!listo) { pronto = true; return; }
+        if (tele != null) { mostrar(); return; }
         if (!revuelto && mp.posicion() - desde > 700) { revuelto = true; mp.saltar(desde); reloj.postDelayed(seguro, 450); return; }
         mostrar();
     }
@@ -168,12 +215,13 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
 
     private void sigue() {
         if (mp == null || !listo) return;
+        if (tele != null) { mp.sigue(); return; } // no suena aquí: ni cascos ni otras apps
         if (sonido.requestAudioFocus(foco, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { mp.pausa(); pagina.js("motorVa(" + mp.posicion() + ",false)"); return; }
         if (!oyendo) { act.registerReceiver(cascos, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); oyendo = true; }
         mp.sigue();
     }
 
-    void pausa() { quiere = false; if (mp != null && listo && mp.andando()) { mp.pausa(); guardar(mp.posicion()); } }
+    void pausa() { quiere = false; if (mp != null && listo && (tele != null || mp.andando())) { mp.pausa(); guardar(mp.posicion()); } }
 
     private final AudioManager.OnAudioFocusChangeListener foco = new AudioManager.OnAudioFocusChangeListener() { @Override public void onAudioFocusChange(int c) { if (c == AudioManager.AUDIOFOCUS_LOSS || c == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { pausa(); pagina.js("motorPausa()"); } } };
     private boolean oyendo;
@@ -182,6 +230,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
 
     void mandar(String que, String v) {
         if (que.equals("bri")) { WindowManager.LayoutParams p = act.getWindow().getAttributes(); p.screenBrightness = Math.max(.01f, Math.min(1, Float.parseFloat(v))); act.getWindow().setAttributes(p); return; }
+        if (que.equals("vol") && mp instanceof Tele) { ((Tele) mp).volumen(Float.parseFloat(v)); return; }
         if (que.equals("vol")) { sonido.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(Float.parseFloat(v) * sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0); return; }
         if (que.equals("sigue") || que.equals("pausa")) quiere = que.equals("sigue"); // aunque aún esté cargando
         if (mp == null || !listo) return;
@@ -193,13 +242,14 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
 
     /** Un paso de volumen sin la ventana de Android. Si no sube y no está al máximo es que Android quiere avisar de que suena muy alto con cascos: entonces sí se deja salir. */
     float tecla(boolean sube) {
+        if (mp instanceof Tele) { ((Tele) mp).volumen(volumen() + (sube ? .05f : -.05f)); return volumen(); }
         int antes = sonido.getStreamVolume(AudioManager.STREAM_MUSIC), que = sube ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
         sonido.adjustStreamVolume(AudioManager.STREAM_MUSIC, que, 0);
         if (sube && sonido.getStreamVolume(AudioManager.STREAM_MUSIC) == antes && antes < sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) sonido.adjustStreamVolume(AudioManager.STREAM_MUSIC, que, AudioManager.FLAG_SHOW_UI);
         return volumen();
     }
 
-    float volumen() { return sonido.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC); }
+    float volumen() { return mp instanceof Tele ? ((Tele) mp).volumen() : sonido.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC); }
 
     /** Ya está marcado como visto: a partir de aquí no se toca el minuto, solo se cuenta el rato. */
     void visto(String clave) { if (f != null && f.clave().equals(clave)) visto = true; }
@@ -230,7 +280,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         if (f == null) return;
         rematar(umbral);
         soltar();
-        f = null;
+        f = null; tele = null;
         WindowManager.LayoutParams p = act.getWindow().getAttributes();
         p.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         act.getWindow().setAttributes(p);
