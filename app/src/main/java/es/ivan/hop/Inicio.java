@@ -163,11 +163,23 @@ public final class Inicio extends Activity {
     @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); pide.shutdownNow(); lento.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
+    /**
+     * Tumbado, sube la tecla que queda a la derecha y baja la de la izquierda, según hacia qué lado lo tengas girado. Los botones de unos cascos no se tocan.
+     * Se mira la tecla de verdad (114 bajar, 115 subir) porque LineageOS tiene una opción que también las cambia y, si no, se anularían.
+     */
+    private boolean sube(android.view.KeyEvent e) {
+        boolean si = e.getKeyCode() == android.view.KeyEvent.KEYCODE_VOLUME_UP;
+        try { if (e.getDevice() == null || (Boolean) android.view.InputDevice.class.getMethod("isExternal").invoke(e.getDevice())) return si; }
+        catch (ReflectiveOperationException x) { return si; }
+        if (e.getScanCode() == 114 || e.getScanCode() == 115) si = e.getScanCode() == 115;
+        return getWindowManager().getDefaultDisplay().getRotation() == android.view.Surface.ROTATION_90 ? !si : si; // con lo de arriba del móvil a la izquierda, la de subir queda a la izquierda
+    }
+
     /** Viendo un vídeo, las teclas de volumen enseñan la línea de Hop en vez de la ventana de Android. */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         int k = e.getKeyCode();
         if (rep == null || !rep.abierto() || k != android.view.KeyEvent.KEYCODE_VOLUME_UP && k != android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(e);
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) js("nivel('vol'," + rep.tecla(k == android.view.KeyEvent.KEYCODE_VOLUME_UP) + ")");
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) js("nivel('vol'," + rep.tecla(sube(e)) + ")");
         return true;
     }
 
@@ -662,6 +674,7 @@ public final class Inicio extends Activity {
             } });
             fondo.execute(new Runnable() { @Override public void run() { enLaRed(); } });
         }
+        @JavascriptInterface public void olvidar(final String grupo) { cambiar(new Runnable() { @Override public void run() { datos.olvidar(grupo); } }); }
         @JavascriptInterface public void abandonar(final String grupo, final boolean si) { cambiar(new Runnable() { @Override public void run() { datos.abandonar(grupo, si); } }); }
         @JavascriptInterface public void desear(final String titulo, final String tipo, final boolean si) { cambiar(new Runnable() { @Override public void run() { datos.desear(titulo, tipo, si); } }); }
         @JavascriptInterface public void abierta(final String k) { fondo.execute(new Runnable() { @Override public void run() { datos.abrir(k); } }); }

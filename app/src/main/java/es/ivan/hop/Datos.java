@@ -289,6 +289,15 @@ final class Datos extends SQLiteOpenHelper {
 
     // ---- Abandonos, deseos, rewind y catálogo
 
+    /** Quita de Hop un título: lo que llevabas visto y su aviso de abandonado. Los ratos no, que son tiempo que pasó de verdad. */
+    void olvidar(String grupo) {
+        for (Ficha f : todo()) if (f.grupo().equals(grupo)) {
+            getWritableDatabase().delete("historia", "clave = ?", new String[] { f.clave() });
+            guardarDato("sub|" + f.clave(), "");
+        }
+        abandonar(grupo, false);
+    }
+
     void abandonar(String grupo, boolean si) {
         if (!si) { getWritableDatabase().delete("abandono", "grupo=?", new String[] { grupo }); return; }
         ContentValues v = new ContentValues();
