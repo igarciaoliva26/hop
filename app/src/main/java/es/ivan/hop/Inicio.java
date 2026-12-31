@@ -421,7 +421,7 @@ public final class Inicio extends Activity {
     private void cuentaTeles() {
         JSONArray a = new JSONArray();
         for (Tele.Destino d : teles.hay.values()) a.put(new JSONArray().put(d.id).put(d.nombre));
-        js("telesHay(" + a + ")");
+        js("telesHay(" + a + "," + teles.buscando + "," + JSONObject.quote(teles.cuenta) + ")");
     }
 
     private void hacer(final Runnable r) { runOnUiThread(r); }

@@ -56,7 +56,7 @@ final class Cast {
     Cast(Oye o) { oye = o; }
 
     /** Conecta y abre el reproductor de la tele. Tarda: fuera del hilo de la pantalla. Devuelve la dirección de este móvil vista desde la tele. */
-    InetAddress conectar(InetAddress tele, int puerto) throws IOException {
+    InetAddress conectar(java.net.Socket hilo, InetAddress tele, int puerto) throws IOException {
         try {
             // Las teles llevan un certificado que se han hecho ellas: no hay contra qué comprobarlo. Solo se usa aquí, dentro de casa y con la tele que has elegido
             TrustManager todas = new X509TrustManager() {
@@ -66,10 +66,10 @@ final class Cast {
             };
             SSLContext x = SSLContext.getInstance("TLS");
             x.init(null, new TrustManager[] { todas }, new SecureRandom());
-            s = (SSLSocket) x.getSocketFactory().createSocket();
+            hilo.connect(new InetSocketAddress(tele, puerto), 6000);
+            hilo.setTcpNoDelay(true);
+            s = (SSLSocket) x.getSocketFactory().createSocket(hilo, tele.getHostAddress(), puerto, true);
         } catch (GeneralSecurityException e) { throw new IOException(e.toString()); }
-        s.connect(new InetSocketAddress(tele, puerto), 6000);
-        s.setTcpNoDelay(true);
         s.startHandshake();
         if (cerrando) { colgar(); throw new IOException("cerrado"); }
         sale = s.getOutputStream();

@@ -14,7 +14,7 @@ public final class ProbarTele {
             public void noPuede(String m) { System.out.println("HOP no puede " + m); }
             public void cerrado(String m) { System.out.println("HOP cerrado " + m); }
         });
-        InetAddress yo = c.conectar(InetAddress.getByName("127.0.0.1"), Integer.parseInt(a[0]));
+        InetAddress yo = c.conectar(new java.net.Socket(), InetAddress.getByName("127.0.0.1"), Integer.parseInt(a[0]));
         synchronized (r) { while (r[0] == null) r.wait(5000); }
         final Path f = Paths.get(a[1]);
         Emisor e = new Emisor(yo, new Emisor.Fuente() { public FileChannel abrir() throws java.io.IOException { return FileChannel.open(f); } }, "video/x-matroska");

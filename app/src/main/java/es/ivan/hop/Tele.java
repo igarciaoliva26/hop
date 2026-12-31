@@ -18,8 +18,8 @@ import java.util.Arrays;
 /** La máquina que pone el vídeo en la tele. El móvil se lo sirve por el wifi y hace de mando; los subtítulos los pinta la tele con el aspecto de Hop. */
 final class Tele extends Maquina implements Cast.Oye {
     static final class Destino {
-        final String id, nombre; final InetAddress ip; final int puerto;
-        Destino(String id, String nombre, InetAddress ip, int puerto) { this.id = id; this.nombre = nombre; this.ip = ip; this.puerto = puerto; }
+        final String id, nombre; final InetAddress ip; final int puerto; final android.net.Network red; // red: el wifi por el que se ha encontrado
+        Destino(String id, String nombre, InetAddress ip, int puerto, android.net.Network red) { this.red = red; this.id = id; this.nombre = nombre; this.ip = ip; this.puerto = puerto; }
     }
     interface Avisa {
         /** Se ha parado o ha seguido desde el mando de la tele. */
@@ -56,7 +56,7 @@ final class Tele extends Maquina implements Cast.Oye {
         this.c = c.getApplicationContext();
         poner(u, desde);
         new Thread() { @Override public void run() {
-            try { final InetAddress a = cast.conectar(d.ip, d.puerto); h.post(new Runnable() { @Override public void run() { aqui = a; } }); }
+            try { java.net.Socket s = new java.net.Socket(); if (d.red != null) d.red.bindSocket(s); final InetAddress a = cast.conectar(s, d.ip, d.puerto); h.post(new Runnable() { @Override public void run() { aqui = a; } }); }
             catch (final IOException e) { cerrado("No consigo conectar con ella (" + e.getMessage() + ")"); }
         } }.start();
         h.postDelayed(late, 1000);
