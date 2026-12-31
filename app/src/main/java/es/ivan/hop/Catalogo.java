@@ -77,6 +77,7 @@ final class Catalogo {
                 video(o, e);
                 algo = true;
             }
+            for (Obra o : x.obras) algo |= miniatura(o, paso);
             for (Datos.Leyendo l : x.leyendo) {
                 if (!l.categoria.equals("manga")) continue;
                 Datos.Entrada e = x.catalogo.get(manga(l.titulo));
@@ -127,6 +128,24 @@ final class Catalogo {
         return algo;
     }
 
+    /** De una peli bajada de YouTube que TMDB no conoce, la miniatura que tiene allí. Se busca una vez. */
+    private boolean miniatura(Obra o, Subtitulos.Paso paso) {
+        if (!o.tipo.equals(Ficha.PELI) || imagen(ctx, "portadas", o.grupo).exists() || imagen(ctx, "fondos", o.grupo).exists()) return false;
+        Ficha f = deYoutube(o);
+        if (f == null || f.duracion <= 0 || paso == null && datos.dato("miniatura|" + o.grupo, "").length() > 0) return false;
+        try {
+            for (String u : Youtube.miniaturas(Nombres.youtube(f.ruta).titulo, f.duracion)) {
+                try { bajar(u, null, imagen(ctx, "fondos", o.grupo)); return true; }
+                catch (IOException e) { if (!"404".equals(e.getMessage())) throw e; } // esa medida no la tiene
+            }
+            datos.guardarDato("miniatura|" + o.grupo, "no");
+        } catch (IOException e) { if (String.valueOf(e.getMessage()).matches("4\\d\\d")) datos.guardarDato("miniatura|" + o.grupo, "no"); } // sin conexión se prueba otro día
+        catch (JSONException e) { datos.guardarDato("miniatura|" + o.grupo, "no"); }
+        return false;
+    }
+
+    private static Ficha deYoutube(Obra o) { for (Ficha f : o.caps) if (f.archivo >= 0 && Nombres.deYoutube(f.ruta)) return f; return null; }
+
     private void video(Obra o, Datos.Entrada previa) throws IOException, JSONException {
         boolean serie = o.grupo.startsWith("s|");
         String q = TMDB + "search/" + (serie ? "tv" : "movie") + "?language=es-ES&api_key=" + clave() + "&query=" + URLEncoder.encode(o.titulo, "UTF-8");
@@ -140,6 +159,7 @@ final class Catalogo {
             for (String k : new String[] { "name", "title", "original_name", "original_title" }) if (Nombres.normal(c.optString(k)).equals(t)) { r = c; break; }
             if (r != null && o.tipo.equals(Ficha.ANIME) && !anime(r)) r = null;
         }
+        if (r == null && o.anio == 0 && deYoutube(o) != null) { datos.catalogo(o.grupo, new ContentValues()); return; } // sin año y con otro nombre sería adivinar
         if (r == null) r = l.getJSONObject(0);
 
         JSONObject d = new JSONObject(Red.pedir(TMDB + (serie ? "tv/" : "movie/") + r.getLong("id") + "?language=es-ES&append_to_response=recommendations&api_key=" + clave(), null));

@@ -621,6 +621,7 @@ public final class Inicio extends Activity {
         }
         @JavascriptInterface public void corregir(final String id, final String nombre) {
             cambiar(new Runnable() { @Override public void run() { Ficha f = datos.buscar(Long.parseLong(id)); if (f != null) { datos.corregir(f, nombre); renombrado(f); } } });
+            fondo.execute(new Runnable() { @Override public void run() { enLaRed(); } }); // la portada, ya
         }
         /** De Pelis otra vez a YouTube. */
         @JavascriptInterface public void aYoutube(final String id) {

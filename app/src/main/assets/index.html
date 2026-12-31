@@ -344,7 +344,7 @@ const sobran = () => { const r = {}; for (const o of S.obras) for (const c of o.
 const porCat = (l) => { const r = {}; for (const x of l) r[fam(x.k)] = (r[fam(x.k)] || 0) + x.m; return r; };
 const entre = (a, b) => S.ratos.filter((r) => r.i >= a && r.i < b);
 function portada(o) {
-  const c = o.caps && (o.caps.find((x) => x[0] >= 0)), src = o.img || (c ? 'mini/' + c[0] : '');
+  const c = o.caps && (o.caps.find((x) => x[0] >= 0)), src = o.img || (o.yt && o.fondo) || (c ? 'mini/' + c[0] : '');
   const tot = solo(o) ? 100 : o.vistos + o.quedan, p = solo(o) ? (o.vistos ? 100 : cap(o) && cap(o)[3] ? cap(o)[4] / cap(o)[3] * 100 : 0) : tot ? o.vistos / tot * 100 : 0;
   return `<div class="port ${lee(o) ? 'lib' : o.k === 'youtube' ? 'an' : ''}" data-g="${esc(o.g)}"><b>${esc(o.t.charAt(0))}</b>${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()" style="position:relative">` : ''}</div><div class="pista ${p > 0 ? '' : 'nada'}"><i style="width:${Math.min(100, p)}%"></i></div>`;
 }
