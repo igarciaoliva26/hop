@@ -128,6 +128,20 @@ final class Nombres {
     }
 
     static boolean esVideo(String n) { return n.toLowerCase(Locale.ROOT).matches(".*\\.(mkv|mp4|m4v|avi|webm|mov|ts)"); }
+    /**
+     * Si al borrar este vídeo sobra este subtítulo de su carpeta. Los que se llaman como él, salvo que sean de otro con el nombre más largo
+     * ("Heat 2.srt" no es de "Heat.mkv"). Si es una peli sola en su propia carpeta, todos.
+     */
+    static boolean sobraCon(String video, String sub, java.util.List<String> videos, boolean suCarpeta) {
+        if (!esSubtitulo(sub)) return false;
+        String v = video.replaceFirst("\\.[^.]+$", "").toLowerCase(Locale.ROOT), s = sub.toLowerCase(Locale.ROOT);
+        for (String o : videos) {
+            String x = o.replaceFirst("\\.[^.]+$", "").toLowerCase(Locale.ROOT);
+            if (x.length() > v.length() && s.startsWith(x) || !o.equals(video) && x.equals(v)) return false; // de otro, o de los dos
+        }
+        return suCarpeta && videos.size() == 1 || s.startsWith(v) && !s.substring(v.length()).matches("[\\p{L}\\p{N}].*|\\s+[\\p{L}\\p{N}].*");
+    }
+
     static boolean esSubtitulo(String n) { return n.toLowerCase(Locale.ROOT).matches(".*\\.(srt|ass|ssa|vtt|ttml)"); }
     static boolean carpetaDeSubtitulos(String n) { return normal(n).matches("(subs?|subtitles?|subtitulos?)( .*)?"); }
 

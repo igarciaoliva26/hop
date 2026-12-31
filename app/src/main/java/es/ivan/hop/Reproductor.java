@@ -191,6 +191,14 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente {
         else if (que.equals("aud")) { int i = Integer.parseInt(v); if (i >= 0 && i < mp.idiomas.size()) try { mp.audio(i); } catch (RuntimeException e) { pagina.js("aviso('No se puede cambiar el audio')"); } }
     }
 
+    /** Un paso de volumen sin la ventana de Android. Si no sube y no está al máximo es que Android quiere avisar de que suena muy alto con cascos: entonces sí se deja salir. */
+    float tecla(boolean sube) {
+        int antes = sonido.getStreamVolume(AudioManager.STREAM_MUSIC), que = sube ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
+        sonido.adjustStreamVolume(AudioManager.STREAM_MUSIC, que, 0);
+        if (sube && sonido.getStreamVolume(AudioManager.STREAM_MUSIC) == antes && antes < sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) sonido.adjustStreamVolume(AudioManager.STREAM_MUSIC, que, AudioManager.FLAG_SHOW_UI);
+        return volumen();
+    }
+
     float volumen() { return sonido.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC); }
 
     /** Ya está marcado como visto: a partir de aquí no se toca el minuto, solo se cuenta el rato. */

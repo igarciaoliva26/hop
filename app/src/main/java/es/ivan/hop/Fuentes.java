@@ -218,6 +218,46 @@ final class Fuentes {
     }
 
     /** Si se puede dejar un subtítulo junto a este vídeo: está dentro de una de tus carpetas. */
+    /** Borra el vídeo, sus subtítulos y, si se queda vacía, su carpeta. Falso si no se ha podido borrar el vídeo. */
+    boolean borrar(Ficha f) {
+        for (String cual : TODAS) {
+            String base = ruta(ctx, cual);
+            Uri arbol = carpeta(cual);
+            if (base == null || arbol == null || !f.ruta.startsWith(base)) continue;
+            try {
+                String dir = f.ruta.substring(0, f.ruta.lastIndexOf('/') + 1), nombre = f.ruta.substring(dir.length()), id = "primary:" + dir.substring(RAIZ.length(), dir.length() - 1);
+                String resto = dir.substring(base.length());
+                boolean suya = resto.length() > 0 && !(resto.indexOf('/') == resto.length() - 1 && Nombres.categoria(resto.substring(0, resto.length() - 1)) != null); // no es la de Hop ni la de una categoría
+                List<Archivo> l = hijos(arbol, id);
+                List<String> videos = new ArrayList<String>();
+                for (Archivo a : l) if (!a.carpeta && Nombres.esVideo(a.nombre)) videos.add(a.nombre);
+                if (!videos.contains(nombre) || !DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(arbol, id + "/" + nombre))) return false;
+                try { // lo demás es limpieza: si algo falla, el vídeo ya está borrado
+                    boolean todo = suya && !f.episodio();
+                    for (Archivo a : l) {
+                        if (!a.carpeta) { if (Nombres.sobraCon(nombre, a.nombre, videos, todo)) quitar(arbol, a); continue; }
+                        if (!Nombres.carpetaDeSubtitulos(a.nombre)) continue;
+                        for (Archivo b : hijos(arbol, a.id)) {
+                            if (b.carpeta && Nombres.normal(b.nombre).equals(Nombres.normal(nombre.replaceFirst("\\.[^.]+$", "")))) { for (Archivo c : hijos(arbol, b.id)) if (Nombres.esSubtitulo(c.nombre)) quitar(arbol, c); if (hijos(arbol, b.id).isEmpty()) quitar(arbol, b); }
+                            else if (!b.carpeta && Nombres.sobraCon(nombre, b.nombre, videos, todo)) quitar(arbol, b);
+                        }
+                        if (hijos(arbol, a.id).isEmpty()) quitar(arbol, a);
+                    }
+                    while (suya && hijos(arbol, id).isEmpty() && DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(arbol, id))) {
+                        id = id.substring(0, id.lastIndexOf('/'));
+                        String r = RAIZ + id.substring(8) + "/";
+                        suya = r.length() > base.length() && !(r.indexOf('/', base.length()) == r.length() - 1 && Nombres.categoria(r.substring(base.length(), r.length() - 1)) != null);
+                    }
+                } catch (IOException e) { /* se queda algún resto */ } catch (RuntimeException e) { /* se queda algún resto */ }
+                return true;
+            } catch (IOException e) { return false; }
+            catch (RuntimeException e) { return false; }
+        }
+        return false;
+    }
+
+    private void quitar(Uri arbol, Archivo a) throws IOException { DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(arbol, a.id)); }
+
     boolean alcanza(String ruta) {
         for (String cual : TODAS) { String b = ruta(ctx, cual); if (b != null && ruta.startsWith(b) && carpeta(cual) != null) return true; }
         return false;

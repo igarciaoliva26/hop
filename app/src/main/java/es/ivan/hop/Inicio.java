@@ -163,6 +163,14 @@ public final class Inicio extends Activity {
     @Override protected void onDestroy() { rep.cerrar(umbral()); fondo.shutdown(); red.shutdownNow(); pide.shutdownNow(); lento.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { cargar(); }
 
+    /** Viendo un vídeo, las teclas de volumen enseñan la línea de Hop en vez de la ventana de Android. */
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        if (rep == null || !rep.abierto() || k != android.view.KeyEvent.KEYCODE_VOLUME_UP && k != android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(e);
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) js("nivel('vol'," + rep.tecla(k == android.view.KeyEvent.KEYCODE_VOLUME_UP) + ")");
+        return true;
+    }
+
     @Override public void onBackPressed() {
         web.evaluateJavascript("atras()", new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
@@ -747,19 +755,34 @@ public final class Inicio extends Activity {
                 borrar(otras);
             } });
         }
-        /** Android enseña su propia confirmación antes de borrar nada. */
+        /** Lo que está en la carpeta de Hop se borra con sus subtítulos. Para lo de fuera, Android enseña su propia confirmación. */
         @JavascriptInterface public void borrar(final String ids) {
-            hacer(new Runnable() { @Override public void run() {
-                List<Uri> l = new ArrayList<Uri>();
-                for (String s : ids.split(",")) l.add(Datos.uri(Long.parseLong(s)));
-                try {
-                    // createDeleteRequest existe desde Android 11 y aquí se compila contra uno anterior
-                    PendingIntent p = (PendingIntent) MediaStore.class.getMethod("createDeleteRequest", ContentResolver.class, java.util.Collection.class).invoke(null, getContentResolver(), l);
-                    startIntentSenderForResult(p.getIntentSender(), BORRAR, null, 0, 0, 0);
-                } catch (ReflectiveOperationException e) { avisar("Android no ha dejado borrar"); }
-                catch (IntentSender.SendIntentException e) { avisar("Android no ha dejado borrar"); }
+            fondo.execute(new Runnable() { @Override public void run() {
+                final List<Uri> fuera = new ArrayList<Uri>();
+                long by = 0;
+                int bien = 0, mal = 0;
+                for (String s : ids.split(",")) {
+                    Ficha f = datos.buscar(Long.parseLong(s));
+                    if (f == null) continue;
+                    if (!fuentes.alcanza(f.ruta)) { fuera.add(Datos.uri(f.archivo)); continue; }
+                    if (fuentes.borrar(f)) { bien++; by += f.bytes; datos.guardarDato("sub|" + f.clave(), ""); } // si lo vuelves a meter, se buscan otra vez
+                    else { mal++; fuera.add(Datos.uri(f.archivo)); }
+                }
+                mandar();
+                Widget.actualizar(Inicio.this);
+                if (bien > 0) { final String m = "Borrado: " + String.format(new Locale("es"), by < 1e9 ? "%.0f MB" : "%.1f GB", by < 1e9 ? by / 1e6 : by / 1e9) + " libres más"; hacer(new Runnable() { @Override public void run() { avisar(m); } }); }
+                if (!fuera.isEmpty()) hacer(new Runnable() { @Override public void run() { pedirBorrar(fuera); } });
             } });
         }
+    }
+
+    private void pedirBorrar(List<Uri> l) {
+        try {
+            // createDeleteRequest existe desde Android 11 y aquí se compila contra uno anterior
+            PendingIntent p = (PendingIntent) MediaStore.class.getMethod("createDeleteRequest", ContentResolver.class, java.util.Collection.class).invoke(null, getContentResolver(), l);
+            startIntentSenderForResult(p.getIntentSender(), BORRAR, null, 0, 0, 0);
+        } catch (ReflectiveOperationException e) { avisar("Android no ha dejado borrarlo" + (e.getCause() == null || e.getCause().getMessage() == null ? "" : ": " + e.getCause().getMessage())); }
+        catch (IntentSender.SendIntentException e) { avisar("Android no ha dejado borrarlo"); }
     }
 
     /** Este entra porque lo dices tú; los demás, solo los que no dejan dudas. */
