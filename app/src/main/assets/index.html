@@ -157,7 +157,7 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 #j:not(.no) .js{transform:translateY(-62px)}
 /* Fondo: subrayado ceñido a cada línea, para que las letras se lean encima de lo que sea */
 #j.fo .js span{padding:2px 9px;border-radius:5px;background:rgba(0,0,0,.88);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:none}
-.jw{position:absolute;left:0;right:0;top:50%;margin-top:-12px;text-align:center;font-size:18px;color:#8D929C;display:none;pointer-events:none}#j.te .jw{display:block}#j.te:not(.no) .jw{top:72%}#j.te .js,#j.ce .jw{display:none}
+.jw{position:absolute;left:0;right:0;top:50%;margin-top:-12px;text-align:center;font-size:18px;color:#8D929C;display:none;pointer-events:none}#j.te .jw{display:block}#j.te:not(.no) .jw{top:72%}#j.te .js{display:none}
 .jm{display:flex;align-items:center;justify-content:center;gap:52px}
 .jm button{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;position:relative}
 .jm .g{width:80px;height:80px;border-radius:40px;background:var(--col);color:var(--n)!important}
@@ -183,8 +183,6 @@ html.video,html.video body,html.video #j{background:transparent}html.video #v,ht
 .jp .con{position:relative}.jp .mas>[role=radio]{padding-right:52px}.jp .tres3{position:absolute;right:4px;top:0;width:44px;padding:0;justify-content:center}.jp .otro{margin-top:7px;position:relative}.jp .otro::before{content:'';position:absolute;left:14px;right:14px;top:-4px;height:1px;background:var(--r)}
 .jp>.menu{left:auto;bottom:auto;width:auto;display:block;padding:4px;border-radius:18px;background:#3A3F4A;box-shadow:0 6px 24px rgba(0,0,0,.5);animation:sale .12s linear}.jp .menu button{min-width:150px;min-height:44px}
 .jp [aria-checked=true]{background:var(--r);font-weight:700}
-.jl{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;padding-bottom:34px}
-#j.ce .jl{display:flex}#j.ce .jc{display:none}#j.ce.no .jl{display:none}
 #l .hoja{position:absolute;inset:0;will-change:transform;display:flex;align-items:center;justify-content:center}
 #l .hoja img{max-width:100%;max-height:100%;display:block;-webkit-user-drag:none}
 #l .tira{position:absolute;inset:0;overflow-y:auto;touch-action:pan-y}#l .tira img{width:100%;display:block}
@@ -792,11 +790,11 @@ function abreVideo(o, x) {
   const s = siguiente(o, x), hay = s && s[0] >= 0;
   $('j').className = 'si ca' + (V.fondo ? ' fo' : '') + (TELE ? ' te' : ''); $('j').style.setProperty('--col', COL[o.k]);
   $('j').innerHTML = `<div class="jv"${S.demo ? ` style="background-image:url(&quot;${o.fondo}&quot;)"><i></i` : ''}></div><div class="jo"></div><div class="js"></div><div class="jw">${TELE ? 'Viendo en ' + esc(TELE.n) : ''}</div><div class="jz" aria-hidden="true"><b style="display:flex"></b><span><i></i></span></div>
-<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${solo(o) ? '' : `<span style="color:#D5D8DF;font-weight:400">${solo(o) ? '' : ', ' + cual(o, x)}</span>`}</div><button class="cua" data-j="tele" aria-label="Ver en la tele">${ico(TELEI, 22)}</button><button class="cua" data-j="cerrojo" aria-label="Bloquear la pantalla">${ico('M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11', 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Subtítulos</button><span class="co reloj" style="font-size:19px;margin-left:8px"></span></div>
+<div class="jc"><div class="fila" style="gap:8px"><button class="cua" data-j="sale" aria-label="Salir" style="margin-left:-12px">${ico(ATRAS)}</button><div class="cre una" style="font-size:17px;font-weight:500">${esc(o.t)}${solo(o) ? '' : `<span style="color:#D5D8DF;font-weight:400">${solo(o) ? '' : ', ' + cual(o, x)}</span>`}</div><button class="cua" data-j="tele" aria-label="Ver en la tele">${ico(TELEI, 22)}</button><button class="pas" data-j="panel" style="background:rgba(16,18,22,.6)">Subtítulos</button><span class="co reloj" style="font-size:19px;margin-left:8px"></span></div>
 <div class="jm"><button data-j="menos" aria-label="10 segundos atrás">${salto('M12 5a8 8 0 1 1-7.500 5.200M12 1.500L8 5l4 3.500')}</button><button class="g" data-j="para" aria-label="Pausa"></button><button data-j="mas" aria-label="10 segundos adelante">${salto('M12 5a8 8 0 1 0 7.500 5.200M12 1.500L16 5l-4 3.500')}</button></div>
 <div><div class="fila" style="gap:16px"><span class="co" id="jt" style="width:58px;font-size:17px"></span><div class="jb cre" role="slider" aria-label="Por dónde va"><i></i><b></b></div><span class="co" id="jq" style="width:62px;font-size:17px;text-align:right"></span>${hay ? `<button class="pas" data-j="sig" style="background:rgba(16,18,22,.6)">Siguiente</button>` : ''}</div></div></div>
 <div class="jn">${hay ? `<button class="gran" data-j="sig">${PLAY}Ver ${cual(o, s)}</button><button class="cua" data-j="quita" aria-label="Quitar">${ico(X, 20)}</button>` : `<span class="ja si" style="position:static;transform:none">${s ? 'No tienes el ' + s[2] : solo(o) ? 'Se acabó' : 'Era el último'}</span><button class="gran" data-j="sale" style="padding:0 26px">Salir</button>`}</div>
-<div class="jl"><button class="pas" data-j="cerrojo" style="height:52px;padding:0 24px;border-radius:26px;background:rgba(16,18,22,.86)">Desbloquear</button></div><div class="jx"><button class="pas" data-j="corre" data-v="-1000">-1 s</button><button class="pas" data-j="corre" data-v="-100">-0,1</button><span class="co" id="jd" style="width:74px;text-align:center;font-size:18px"></span><button class="pas" data-j="corre" data-v="100">+0,1</button><button class="pas" data-j="corre" data-v="1000">+1 s</button><button class="pas" data-j="solo" style="background:var(--col);color:var(--n)">Automático</button><button class="pas si" data-j="listo">Listo</button></div><div class="jr" role="status" aria-label="Cargando"><i></i></div><div class="ja" role="status" id="ja"></div><div class="jp"></div>`;
+<div class="jx"><button class="pas" data-j="corre" data-v="-1000">-1 s</button><button class="pas" data-j="corre" data-v="-100">-0,1</button><span class="co" id="jd" style="width:74px;text-align:center;font-size:18px"></span><button class="pas" data-j="corre" data-v="100">+0,1</button><button class="pas" data-j="corre" data-v="1000">+1 s</button><button class="pas" data-j="solo" style="background:var(--col);color:var(--n)">Automático</button><button class="pas si" data-j="listo">Listo</button></div><div class="jr" role="status" aria-label="Cargando"><i></i></div><div class="ja" role="status" id="ja"></div><div class="jp"></div>`;
   P.subsDe(V.id);
   reloj(); pausa(true); mandos(true); pasa();
 }
@@ -858,7 +856,7 @@ function guardaAjuste() { if (V.sub && (V.esc !== 1 || Math.abs(V.des2) >= 50)) 
 function recolocado(id, e, ms) { if (!V || V.id !== id) return; V.bus = false; if (e === null) { muestraAjuste(); aviso('No lo tengo claro. Muévelos a mano'); return; } V.esc = e; V.des2 = ms; frase(); aTele(); muestraAjuste(); aviso('Recolocados'); }
 function muestraAjuste() { const d = V.esc === 1 ? V.des2 : V.t - (V.t - V.des2) / V.esc; $('jd').textContent = V.bus ? 'Buscando' : (d > 0 ? '+' : d < 0 ? '-' : '') + (Math.abs(d) / 1000).toFixed(1).replace('.', ',') + ' s'; }
 function cierraVideo() { if (V.roto) { V.fin = true; } else guardaAjuste(); if (!V.fin && V.dur - V.t < V.des) aprende(); clearTimeout(V.th); clearTimeout(V.ta); clearTimeout(V.tz); if (V.pes === 'tele') P.teles(false); anda(false); V = null; TELE = null; $('j').className = ''; $('j').innerHTML = ''; alDia(); P.cerrarVideo(); P.pantalla(''); document.documentElement.classList.remove('video'); $('vp').content = 'width=393, user-scalable=no'; }
-function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if ($('j').classList.contains('ce')) { mandos(true); aviso('Pantalla bloqueada'); } else if (p.classList.contains('si')) cierraPanel(); else cierraVideo(); }
+function videoAtras() { const p = q1('.jp'); if ($('j').classList.contains('aj')) { $('j').classList.remove('aj'); mandos(true); return; } if (p.classList.contains('si')) cierraPanel(); else cierraVideo(); }
 function panel() {
   const puntos = `<button class="tres3" data-j="mas3" aria-label="Más opciones de estos subtítulos" aria-haspopup="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>`;
   const col = (t, k, l) => `<div role="radiogroup" aria-label="${t}">${l.map(([v, n]) => `<div class="con ${k === 'sub' && v && V[k] === v ? 'mas' : ''}"><button role="radio" aria-checked="${V[k] === v}" data-j="pon" data-k="${k}" data-v="${v}">${n}${V[k] === v ? ico('M4 12.5l5.5 5.5L20 6.5', 18) : ''}</button>${k === 'sub' && v && V[k] === v ? puntos : ''}</div>`).join('')}</div>`;
@@ -891,7 +889,7 @@ const JH = {
   sig() { aprende(); const o = S.obras.find((z) => z.g === V.g), s = siguiente(o, V.x); if (V.t / V.dur * 100 >= S.ajustes.umbral || V.fin) visto(); guardaAjuste(); clearTimeout(V.th); abreVideo(o, s); aviso(cual(o, s) + (S.demo && (o.saltos || []).length > 1 ? '. Aprendido: el botón saldrá a falta de ' + crono(V.des) : '')); },
   tele: () => { V.seguia = V.on && !V.fin; if (V.on) pausa(false); mandos(true); V.pes = 'tele'; TELES = []; V.mira = true; clearTimeout(V.tb); V.tb = setTimeout(() => { if (V) { V.mira = false; if (V.pes === 'tele' && q1('.jp').classList.contains('si')) panelTele(); } }, 9000); panelTele(); P.teles(true); },
   lleva: (b) => { const t = TELES[+b.dataset.v]; if (!t && !TELE) { cierraPanel(); return; } if (t && TELE && TELE.id === t[0]) { cierraPanel(); return; } V.seguia = false; cierraPanel(); teleA(t); },
-  quita: () => { V.fuera = true; pasa(); }, cerrojo: () => { const c = $('j').classList.toggle('ce'); mandos(true); aviso(c ? 'Pantalla bloqueada' : 'Desbloqueada'); }, panel: abrePanel,
+  quita: () => { V.fuera = true; pasa(); }, panel: abrePanel,
   pes: (b) => { V.pes = b.dataset.k; panel(); q1('.jp').classList.add('ya'); },
   pon: (b) => { const { k, v } = b.dataset; if (k === 'sub') { guardaAjuste(); ponSub(V.subs.find((x) => String(x[0]) === v)[0]); V.quiere = !!V.sub; } else { V[k] = +v; V.base = V.t; V.ya = Date.now(); P.motor(k, v); } panel(); pasa(); },
   mas3: (b) => {
@@ -914,7 +912,7 @@ const JH = {
     if (g.b) { V.arr = true; g.t = enBarra(e); V.t = g.t; pasa(); }
   });
   j.addEventListener('pointermove', (e) => {
-    if (!g || !V || j.classList.contains('ce')) return;
+    if (!g || !V) return;
     if (g.b) { V.t = enBarra(e); pasa(); return; }
     const x = e.clientX - g.x, y = e.clientY - g.y;
     if (!g.m && Math.hypot(x, y) > 14) { g.m = Math.abs(x) > Math.abs(y) ? 'busca' : g.izq ? 'bri' : 'vol'; g.v = V[g.m]; if (g.m === 'busca') V.arr = true; }
