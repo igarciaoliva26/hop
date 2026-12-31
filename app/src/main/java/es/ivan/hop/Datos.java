@@ -102,6 +102,7 @@ final class Datos extends SQLiteOpenHelper {
         Cursor c = getReadableDatabase().rawQuery("SELECT ruta, nombre FROM correccion", null);
         while (c.moveToNext()) corregidos.put(c.getString(0), c.getString(1));
         c.close();
+        Map<String, String> series = datos(SERIE_YT);
 
         String[] carpetas = new String[3];
         for (int i = 0; i < 3; i++) carpetas[i] = Fuentes.ruta(ctx, Fuentes.VIDEO[i]);
@@ -115,7 +116,7 @@ final class Datos extends SQLiteOpenHelper {
                 while (c.moveToNext()) {
                     String ruta = c.getString(1);
                     if (ruta == null || ruta.contains("/DCIM/") && !Nombres.deYoutube(ruta) || ruta.contains("/WhatsApp") || ruta.contains("/Screen")) continue; // vídeos de la cámara y similares
-                    Ficha f = leer(ruta, corregidos.get(ruta), carpetas, hop);
+                    Ficha f = leer(ruta, corregidos.get(ruta), carpetas, hop, series, c.getLong(2));
                     f.archivo = c.getLong(0);
                     f.duracion = c.getLong(2);
                     f.anadido = c.getLong(3) * 1000;
@@ -151,9 +152,17 @@ final class Datos extends SQLiteOpenHelper {
     }
 
     /** La carpeta de cada categoría manda sobre lo que parezca el nombre. */
-    private static Ficha leer(String ruta, String corregido, String[] carpetas, String hop) {
+    private static Ficha leer(String ruta, String corregido, String[] carpetas, String hop, Map<String, String> series, long duracion) {
         boolean yt = Nombres.deYoutube(ruta);
-        if (yt && corregido == null) return Nombres.youtube(ruta);
+        if (yt && (corregido == null || corregido.matches(".* S\\d{2,}E\\d{2,}"))) {
+            Ficha f = corregido == null ? Nombres.capituloYoutube(ruta) : Nombres.capituloEscrito(corregido);
+            String s = f == null ? null : series.get(SERIE_YT + Nombres.normal(f.titulo));
+            String[] p = s == null || s.length() == 0 ? null : s.split("\\|", 3);
+            if (corregido == null && (p == null || !Nombres.seguroDe(f, p[2], duracion, Long.parseLong(p[1])))) return Nombres.youtube(ruta);
+            if (p != null) { f.tipo = p[0]; f.titulo = p[2]; }
+            f.ruta = ruta;
+            return f;
+        }
         int cual = yt ? 2 : -1; // si le has puesto nombre es que es una peli
         if (!yt) for (int i = 0; i < 3; i++) if (carpetas[i] != null && ruta.startsWith(carpetas[i])) cual = i;
         if (!yt && hop != null && ruta.startsWith(hop)) { String k = Nombres.dentro(ruta.substring(hop.length())); for (int i = 0; i < 3; i++) if (Fuentes.VIDEO[i].equals(k)) cual = i; }
@@ -163,16 +172,28 @@ final class Datos extends SQLiteOpenHelper {
         return f;
     }
 
-    /** Pasa lo que llevas visto de un nombre a otro. Los ratos solo si era un vídeo suelto, que en una serie son de más capítulos. */
+    /** Series de las que tienes capítulos descargados de YouTube: "ytserie|nombre" = "anime|lo que dura uno|Nombre". Con que esté aquí, los demás entran solos. */
+    static final String SERIE_YT = "ytserie|";
+
+    void serieYoutube(String titulo, String tipo, long dura) { guardarDato(SERIE_YT + Nombres.normal(titulo), tipo + "|" + dura + "|" + titulo); }
+
+    /** Los ratos que se apuntaron con la otra categoría. */
+    void otraCategoria(String titulo, String de, String a) {
+        ContentValues v = new ContentValues();
+        v.put("categoria", a);
+        getWritableDatabase().update("actividad", v, "categoria = ? AND titulo = ?", new String[] { de, titulo });
+    }
+
+    /** Pasa lo que llevas visto de un nombre a otro, con sus ratos. */
     void pasarHistoria(Ficha a, Ficha b) {
         if (a.clave().equals(b.clave())) return;
         if (a.ultima > 0 && b.ultima == 0) { b.posicion = a.posicion; b.acumulado = a.acumulado; b.visto = a.visto; b.ultima = a.ultima; guardar(b); }
         for (Ficha f : todo()) if (f.archivo >= 0 && f.clave().equals(a.clave())) return; // hay otro archivo de lo mismo
         getWritableDatabase().delete("historia", "clave = ?", new String[] { a.clave() });
-        if (a.episodio()) return;
         ContentValues v = new ContentValues();
-        v.put("categoria", b.tipo); v.put("titulo", b.titulo);
-        getWritableDatabase().update("actividad", v, "categoria = ? AND titulo = ?", new String[] { a.tipo, a.titulo });
+        v.put("categoria", b.tipo); v.put("titulo", b.titulo); v.put("detalle", b.episodio() ? b.etiqueta() : "");
+        if (a.episodio()) getWritableDatabase().update("actividad", v, "categoria = ? AND titulo = ? AND detalle = ?", new String[] { a.tipo, a.titulo, a.etiqueta() });
+        else getWritableDatabase().update("actividad", v, "categoria = ? AND titulo = ?", new String[] { a.tipo, a.titulo });
     }
 
     /** El vídeo vuelve a llamarse como su archivo. */

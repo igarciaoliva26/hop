@@ -623,9 +623,36 @@ public final class Inicio extends Activity {
             cambiar(new Runnable() { @Override public void run() { Ficha f = datos.buscar(Long.parseLong(id)); if (f != null) { datos.corregir(f, nombre); renombrado(f); } } });
             fondo.execute(new Runnable() { @Override public void run() { enLaRed(); } }); // la portada, ya
         }
-        /** De Pelis otra vez a YouTube. */
+        /** De Pelis o de una serie otra vez a YouTube. La serie vuelve entera. */
         @JavascriptInterface public void aYoutube(final String id) {
-            cambiar(new Runnable() { @Override public void run() { Ficha f = datos.buscar(Long.parseLong(id)); if (f != null) { datos.sinCorregir(f); renombrado(f); } } });
+            cambiar(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id));
+                if (f == null) return;
+                List<Ficha> l = new ArrayList<Ficha>();
+                for (Ficha x : datos.todo()) if (x.archivo >= 0 && x.grupo().equals(f.grupo()) && Nombres.deYoutube(x.ruta)) l.add(x);
+                if (f.episodio()) datos.guardarDato(Datos.SERIE_YT + Nombres.normal(f.titulo), "");
+                for (Ficha x : l) datos.sinCorregir(x);
+                for (Ficha x : l) renombrado(x);
+            } });
+        }
+        /** Un vídeo de YouTube es de una serie: lo dice su título, y con él entran los demás capítulos que haya y los que lleguen. */
+        @JavascriptInterface public void esSerie(final String id) {
+            cambiar(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id)), e = f == null ? null : Nombres.capituloYoutube(f.ruta);
+                if (f == null) return;
+                if (e == null) { js("pideCapitulo(" + JSONObject.quote(id) + ")"); return; }
+                enSerie(f, e.titulo, e.temporada, e.capitulo);
+            } });
+            fondo.execute(new Runnable() { @Override public void run() { enLaRed(); } });
+        }
+        /** Lo mismo cuando el título no lo decía y lo has escrito tú. */
+        @JavascriptInterface public void esCapitulo(final String id, final String serie, final int t, final int c) {
+            cambiar(new Runnable() { @Override public void run() {
+                Ficha f = datos.buscar(Long.parseLong(id));
+                if (f == null) return;
+                enSerie(f, serie.replace('/', '-').trim(), t, c);
+            } });
+            fondo.execute(new Runnable() { @Override public void run() { enLaRed(); } });
         }
         @JavascriptInterface public void abandonar(final String grupo, final boolean si) { cambiar(new Runnable() { @Override public void run() { datos.abandonar(grupo, si); } }); }
         @JavascriptInterface public void desear(final String titulo, final String tipo, final boolean si) { cambiar(new Runnable() { @Override public void run() { datos.desear(titulo, tipo, si); } }); }
@@ -733,6 +760,27 @@ public final class Inicio extends Activity {
                 catch (IntentSender.SendIntentException e) { avisar("Android no ha dejado borrar"); }
             } });
         }
+    }
+
+    /** Este entra porque lo dices tú; los demás, solo los que no dejan dudas. */
+    private void enSerie(Ficha este, String titulo, int t, int c) {
+        List<Ficha> antes = datos.todo();
+        String ya = datos.dato(Datos.SERIE_YT + Nombres.normal(titulo), ""), tipo = ya.length() > 0 ? ya.substring(0, ya.indexOf('|')) : Ficha.SERIE, grupo = "s|" + Nombres.normal(titulo);
+        for (Ficha f : antes) if (ya.length() == 0 && f.grupo().equals(grupo) && f.archivo >= 0 && !Nombres.deYoutube(f.ruta)) { tipo = f.tipo; titulo = f.titulo; } // ya la tenías de otro sitio
+        datos.serieYoutube(titulo, tipo, ya.length() > 0 ? Long.parseLong(ya.split("\\|", 3)[1]) : este.duracion);
+        Ficha y = datos.buscar(este.archivo);
+        if (y == null || !y.grupo().equals(grupo) || y.capitulo != c || y.temporada != t) datos.corregir(este, String.format(Locale.ROOT, "%s S%02dE%02d", titulo, t, c));
+        int n = 0, dudas = 0;
+        for (Ficha f : antes) if (f.archivo >= 0 && Nombres.deYoutube(f.ruta)) {
+            Ficha d = datos.buscar(f.archivo);
+            if (d == null) continue;
+            if (!d.grupo().equals(grupo)) { Ficha q = Nombres.capituloYoutube(f.ruta); if (q != null && q.grupo().equals(grupo)) dudas++; continue; }
+            datos.pasarHistoria(f, d);
+            n++;
+        }
+        final String m = (n == 1 ? "1 capítulo de " : n + " capítulos de ") + titulo + (dudas == 0 ? "" : dudas == 1 ? ". Otro que no tengo claro se queda en YouTube" : ". Otros " + dudas + " que no tengo claros se quedan en YouTube");
+        js("enSerie(" + JSONObject.quote(grupo) + ")");
+        hacer(new Runnable() { @Override public void run() { avisar(m); } });
     }
 
     private void renombrado(Ficha antes) { Ficha f = datos.buscar(antes.archivo); if (f != null) datos.pasarHistoria(antes, f); }

@@ -162,6 +162,11 @@ final class Catalogo {
         if (r == null && o.anio == 0 && deYoutube(o) != null) { datos.catalogo(o.grupo, new ContentValues()); return; } // sin año y con otro nombre sería adivinar
         if (r == null) r = l.getJSONObject(0);
 
+        String[] yt = datos.dato(Datos.SERIE_YT + Nombres.normal(o.titulo), "").split("\\|", 3);
+        if (serie && o.tipo.equals(Ficha.SERIE) && anime(r) && yt.length == 3 && yt[0].equals(Ficha.SERIE)) { // de YouTube no se sabe hasta aquí
+            datos.serieYoutube(o.titulo, Ficha.ANIME, Long.parseLong(yt[1]));
+            datos.otraCategoria(o.titulo, Ficha.SERIE, Ficha.ANIME);
+        }
         JSONObject d = new JSONObject(Red.pedir(TMDB + (serie ? "tv/" : "movie/") + r.getLong("id") + "?language=es-ES&append_to_response=recommendations&api_key=" + clave(), null));
         datos.guardarDato("tmdb|" + o.grupo, String.valueOf(r.getLong("id")));
         ContentValues v = new ContentValues();

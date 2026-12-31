@@ -167,8 +167,75 @@ final class Nombres {
     static Ficha youtube(String ruta) {
         Ficha f = new Ficha();
         f.ruta = ruta; f.tipo = Ficha.YOUTUBE;
-        f.titulo = ruta.substring(ruta.lastIndexOf('/') + 1).replaceFirst("\\.[A-Za-z0-9]{2,4}$", "").replace('_', ' ').replaceAll("\\s+", " ").trim();
+        f.titulo = ruta.substring(ruta.lastIndexOf('/') + 1).replaceFirst("\\.[A-Za-z0-9]{2,4}$", "").replace(" _ ", " | ").replaceAll("(?<=\\p{L})_(?=(?:s|t|re|ll|ve|d|m)\\b)", "'").replace('_', ' ').replaceAll("\\s+", " ").trim();
         return f;
+    }
+
+    private static final String Y = "(?<![\\p{L}\\d])", Z = "(?![\\p{L}\\d])";
+    private static final int IU = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static final Pattern
+        YT_DOS = Pattern.compile(Y + "(?:s|t|temporada|season|temp\\.?)\\s*(\\d{1,2})\\s*[-:.,|]?\\s*(?:e|ep|eps|cap|c|cap[ií]tulo|episodio|episode)\\.?\\s*#?(\\d{1,4})" + Z + "|" + Y + "(\\d{1,2})x(\\d{1,3})" + Z, IU),
+        YT_CAP = Pattern.compile(Y + "(?:cap[ií]tulo|cap|episodio|episode|epis|eps|ep)\\.?\\s*(?:n[º°o]\\.?\\s*)?#?\\s*(\\d{1,4})" + Z + "|#\\s*(\\d{1,4})" + Z + "|\\s[-–—]\\s(\\d{1,3})(?=\\s*(?:$|[-–—|\\[(]))", IU),
+        YT_TEMP = Pattern.compile(Y + "(?:temporada|season|temp\\.?|t|s)\\s*(\\d{1,2})" + Z + "|" + Y + "(\\d{1,2})\\s*(?:ª|º|a|st|nd|rd|th)?\\s+(?:temporada|season)" + Z, IU),
+        YT_TITULO = Pattern.compile("[《『「]\\s*([^》』」]{2,}?)\\s*[》』」]"),
+        YT_RUIDO = Pattern.compile("(?:^|(?<=\\s))(?:completos?|completas?|hd|full hd|uhd|4k|2160p|1080p|720p|(?:sub(?:titulad[ao]|s)?|audio|doblad[ao]|en)\\s+(?:al?\\s+)?(?:español|castellano|latino|ingl[eé]s|english)(?:\\s+latino)?|(?:english|eng|spanish|multi)[ -]?subs?|gratis|oficial|official|estreno|anime|serie)(?=\\s|$|[.,:!|])", IU);
+
+    /** Un vídeo de YouTube que es un capítulo: de qué serie, temporada y número, según su título. Null si no lo dice. */
+    static Ficha capituloYoutube(String ruta) {
+        String t = youtube(ruta).titulo;
+        Matcher en = YT_TITULO.matcher(t), dos = YT_DOS.matcher(t), cap = YT_CAP.matcher(t), temp = YT_TEMP.matcher(t);
+        int desde, numero, temporada = 1;
+        if (dos.find()) {
+            desde = dos.start();
+            boolean x = dos.group(1) == null;
+            temporada = Integer.parseInt(dos.group(x ? 3 : 1)); numero = Integer.parseInt(dos.group(x ? 4 : 2));
+        } else if (cap.find()) {
+            desde = cap.start();
+            numero = Integer.parseInt(cap.group(1) != null ? cap.group(1) : cap.group(2) != null ? cap.group(2) : cap.group(3));
+            if (temp.find()) {
+                temporada = Integer.parseInt(temp.group(1) != null ? temp.group(1) : temp.group(2));
+                desde = Math.min(desde, temp.start());
+            }
+        } else return null;
+        String n = en.find() ? en.group(1) : nombreYoutube(t.substring(0, desde));
+        if (n.length() < 2) for (String p : YT_TEMP.matcher(YT_CAP.matcher(t.substring(desde)).replaceAll(" | ")).replaceAll(" | ").split("\\s*[|]\\s*|\\s+[-–—]\\s+|^\\s*[:.,]")) { n = nombreYoutube(p); if (n.length() > 1) break; } // "Capítulo 3 | Serie"
+        if (normal(n).length() < 2) return null;
+        Ficha f = new Ficha();
+        f.ruta = ruta; f.tipo = Ficha.SERIE; f.titulo = n; f.temporada = Math.max(0, temporada); f.capitulo = numero;
+        return f;
+    }
+
+    /** "Serie S01E05", como lo guarda Hop: el nombre va tal cual. */
+    static Ficha capituloEscrito(String s) {
+        Matcher m = Pattern.compile("(.*) S(\\d{2,})E(\\d{2,})").matcher(s);
+        if (!m.matches()) return null;
+        Ficha f = new Ficha();
+        f.tipo = Ficha.SERIE; f.titulo = m.group(1); f.temporada = Integer.parseInt(m.group(2)); f.capitulo = Integer.parseInt(m.group(3));
+        return f;
+    }
+
+    private static final Pattern YT_OTRA_COSA = Pattern.compile(Y + "(?:reacci[oó]n|reaccion\\p{L}*|react\\p{L}*|rese[ñn]a|review|tr[aá]iler|avances?|preview|teaser|promo|resumen|resumid[oa]|recap|summary|explicad[oa]|explained|an[aá]lisis|analysis|breakdown|clips?|escenas?|scenes?|mejores momentos|best moments|highlights?|ost|opening|ending|amv|soundtrack|entrevista|interview|making of|detr[aá]s de|behind the scenes|teor[ií]as?|theory|curiosidades|parodia|parody|cover|gameplay|directo|podcast|shorts?|vs)" + Z, IU);
+
+    /**
+     * Si este vídeo se puede meter en la serie sin preguntar: dice capítulo, se llama exactamente igual, dura parecido al que marcaste tú
+     * y no es un tráiler, un resumen, una reacción o algo así. Ante la duda se queda en YouTube.
+     */
+    static boolean seguroDe(Ficha capitulo, String serie, long duracion, long referencia) {
+        if (capitulo == null || !normal(capitulo.titulo).equals(normal(serie)) || duracion <= 0 || referencia <= 0) return false;
+        if (duracion < referencia * 6 / 10 || duracion > referencia * 22 / 10) return false; // los especiales dobles sí
+        String t = normal(youtube(capitulo.ruta).titulo), n = normal(serie);
+        return !YT_OTRA_COSA.matcher((" " + t + " ").replace(" " + n + " ", " ")).find();
+    }
+
+    /** Lo que queda de un trozo de título sin corchetes, calidades ni idiomas. */
+    private static String nombreYoutube(String s) {
+        s = s.replaceAll("\\[[^\\]]*(?:\\]|$)|【[^】]*(?:】|$)|\\([^)]*(?:\\)|$)", " ");
+        String r = "";
+        for (String p : s.split("\\|")) { // "Canal | Serie" o "Serie | Título": vale el último que diga algo
+            p = YT_RUIDO.matcher(p).replaceAll(" ").replaceAll("\\s+", " ").replaceAll("^[\\s:.,!|–—-]+|[\\s:.,|–—-]+$", "");
+            if (normal(p).length() > 1) r = p;
+        }
+        return r;
     }
 
     /** La categoría de un archivo por la primera carpeta de su ruta dentro de la de Hop. */
