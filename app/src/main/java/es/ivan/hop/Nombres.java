@@ -157,7 +157,18 @@ final class Nombres {
     /** Qué guarda una de las carpetas que hay dentro de la de Hop: serie, anime, peli, leer o copias. Null si no es ninguna de esas. */
     static String categoria(String carpeta) {
         String n = normal(carpeta);
-        return n.matches("series?") ? "serie" : n.equals("anime") ? "anime" : n.matches("pelis?|peliculas?|movies") ? "peli" : n.matches("libros?|lectura|manga|mangas|comics?|novelas?") ? "leer" : n.equals("copias") ? "copias" : null;
+        return n.matches("series?") ? "serie" : n.equals("anime") ? "anime" : n.matches("pelis?|peliculas?|movies") ? "peli" : n.matches("libros?|lectura|manga|mangas|comics?|novelas?") ? "leer" : n.equals("copias") ? "copias" : n.equals("youtube") ? Ficha.YOUTUBE : null;
+    }
+
+    /** Los vídeos descargados de YouTube van en una carpeta que se llame así, esté donde esté, o en la que crea NewPipe. */
+    static boolean deYoutube(String ruta) { return ruta.toLowerCase(Locale.ROOT).matches(".*/(youtube|newpipe)/.*"); }
+
+    /** Un vídeo de YouTube tal como se llama: ni temporadas, ni años, ni nada que adivinar. */
+    static Ficha youtube(String ruta) {
+        Ficha f = new Ficha();
+        f.ruta = ruta; f.tipo = Ficha.YOUTUBE;
+        f.titulo = ruta.substring(ruta.lastIndexOf('/') + 1).replaceFirst("\\.[A-Za-z0-9]{2,4}$", "").replace('_', ' ').replaceAll("\\s+", " ").trim();
+        return f;
     }
 
     /** La categoría de un archivo por la primera carpeta de su ruta dentro de la de Hop. */

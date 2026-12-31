@@ -55,7 +55,7 @@ final class Calculo {
     static List<List<Ficha>> dobles(List<Ficha> todas) {
         Map<String, List<Ficha>> m = new LinkedHashMap<String, List<Ficha>>();
         for (Ficha f : todas) {
-            if (f.archivo < 0) continue;
+            if (f.archivo < 0 || f.tipo.equals(Ficha.YOUTUBE)) continue;
             String k = f.episodio() ? f.clave() : "p|" + Nombres.normal(f.titulo);
             List<Ficha> l = m.get(k);
             if (l == null) m.put(k, l = new ArrayList<Ficha>());

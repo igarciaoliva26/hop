@@ -114,7 +114,7 @@ final class Datos extends SQLiteOpenHelper {
             if (c != null) {
                 while (c.moveToNext()) {
                     String ruta = c.getString(1);
-                    if (ruta == null || ruta.contains("/DCIM/") || ruta.contains("/WhatsApp") || ruta.contains("/Screen")) continue; // vídeos de la cámara y similares
+                    if (ruta == null || ruta.contains("/DCIM/") && !Nombres.deYoutube(ruta) || ruta.contains("/WhatsApp") || ruta.contains("/Screen")) continue; // vídeos de la cámara y similares
                     Ficha f = leer(ruta, corregidos.get(ruta), carpetas, hop);
                     f.archivo = c.getLong(0);
                     f.duracion = c.getLong(2);
@@ -152,14 +152,31 @@ final class Datos extends SQLiteOpenHelper {
 
     /** La carpeta de cada categoría manda sobre lo que parezca el nombre. */
     private static Ficha leer(String ruta, String corregido, String[] carpetas, String hop) {
-        int cual = -1;
-        for (int i = 0; i < 3; i++) if (carpetas[i] != null && ruta.startsWith(carpetas[i])) cual = i;
-        if (hop != null && ruta.startsWith(hop)) { String k = Nombres.dentro(ruta.substring(hop.length())); for (int i = 0; i < 3; i++) if (Fuentes.VIDEO[i].equals(k)) cual = i; }
+        boolean yt = Nombres.deYoutube(ruta);
+        if (yt && corregido == null) return Nombres.youtube(ruta);
+        int cual = yt ? 2 : -1; // si le has puesto nombre es que es una peli
+        if (!yt) for (int i = 0; i < 3; i++) if (carpetas[i] != null && ruta.startsWith(carpetas[i])) cual = i;
+        if (!yt && hop != null && ruta.startsWith(hop)) { String k = Nombres.dentro(ruta.substring(hop.length())); for (int i = 0; i < 3; i++) if (Fuentes.VIDEO[i].equals(k)) cual = i; }
         Ficha f = Nombres.leer(corregido == null ? ruta : ruta.substring(0, ruta.lastIndexOf('/') + 1) + corregido + ".mkv", cual == 2);
         if (cual >= 0 && f.episodio()) f.tipo = cual == 0 ? Ficha.SERIE : Ficha.ANIME;
         f.ruta = ruta;
         return f;
     }
+
+    /** Pasa lo que llevas visto de un nombre a otro. Los ratos solo si era un vídeo suelto, que en una serie son de más capítulos. */
+    void pasarHistoria(Ficha a, Ficha b) {
+        if (a.clave().equals(b.clave())) return;
+        if (a.ultima > 0 && b.ultima == 0) { b.posicion = a.posicion; b.acumulado = a.acumulado; b.visto = a.visto; b.ultima = a.ultima; guardar(b); }
+        for (Ficha f : todo()) if (f.archivo >= 0 && f.clave().equals(a.clave())) return; // hay otro archivo de lo mismo
+        getWritableDatabase().delete("historia", "clave = ?", new String[] { a.clave() });
+        if (a.episodio()) return;
+        ContentValues v = new ContentValues();
+        v.put("categoria", b.tipo); v.put("titulo", b.titulo);
+        getWritableDatabase().update("actividad", v, "categoria = ? AND titulo = ?", new String[] { a.tipo, a.titulo });
+    }
+
+    /** El vídeo vuelve a llamarse como su archivo. */
+    void sinCorregir(Ficha f) { getWritableDatabase().delete("correccion", "ruta = ?", new String[] { f.ruta }); }
 
     void corregir(Ficha f, String nombre) {
         ContentValues v = new ContentValues();

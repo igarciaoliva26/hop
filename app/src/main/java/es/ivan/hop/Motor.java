@@ -68,6 +68,7 @@ final class Motor {
             else p.puntos += 0.5 * Math.exp(-(ahora - p.f.anadido) / 86400000.0 / 14);      // recién descargado
             if (p.f.empezado()) p.puntos += 1;
             if (p.falta) p.puntos -= 1.5;
+            if (p.f.tipo.equals(Ficha.YOUTUBE) && ultima == 0) p.puntos -= 5; // los vídeos sueltos no se proponen antes que lo demás
             p.puntos += 2 * rutina[indice(p.f.tipo)];
             r.add(p);
         }

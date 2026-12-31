@@ -291,6 +291,7 @@ public final class Inicio extends Activity {
             JSONArray c = new JSONArray();
             String sal = saltos.get("saltos|" + o.grupo);
             j.put("saltos", new JSONArray("[" + (sal == null ? "" : sal) + "]")).put("neg", "1".equals(negros.get("fondo|" + o.grupo)));
+            for (Ficha f : o.caps) if (f.archivo >= 0 && Nombres.deYoutube(f.ruta)) { j.put("yt", 1); break; }
             for (Ficha f : o.caps) c.put(new JSONArray().put(f.archivo).put(f.temporada).put(f.capitulo).put(f.duracion).put(f.posicion).put(f.visto ? 1 : 0).put(f.ultima).put(f.bytes));
             for (int[] f : o.faltan) if (!tiene(o, f)) c.put(new JSONArray().put(-1).put(f[0]).put(f[1]).put(0).put(0).put(0).put(0).put(0));
             obras.put(j.put("caps", c));
@@ -619,7 +620,11 @@ public final class Inicio extends Activity {
             cambiar(new Runnable() { @Override public void run() { Ficha f = ficha(grupo, t, c); if (f != null) datos.marcarAnteriores(f); } });
         }
         @JavascriptInterface public void corregir(final String id, final String nombre) {
-            cambiar(new Runnable() { @Override public void run() { Ficha f = datos.buscar(Long.parseLong(id)); if (f != null) datos.corregir(f, nombre); } });
+            cambiar(new Runnable() { @Override public void run() { Ficha f = datos.buscar(Long.parseLong(id)); if (f != null) { datos.corregir(f, nombre); renombrado(f); } } });
+        }
+        /** De Pelis otra vez a YouTube. */
+        @JavascriptInterface public void aYoutube(final String id) {
+            cambiar(new Runnable() { @Override public void run() { Ficha f = datos.buscar(Long.parseLong(id)); if (f != null) { datos.sinCorregir(f); renombrado(f); } } });
         }
         @JavascriptInterface public void abandonar(final String grupo, final boolean si) { cambiar(new Runnable() { @Override public void run() { datos.abandonar(grupo, si); } }); }
         @JavascriptInterface public void desear(final String titulo, final String tipo, final boolean si) { cambiar(new Runnable() { @Override public void run() { datos.desear(titulo, tipo, si); } }); }
@@ -728,6 +733,8 @@ public final class Inicio extends Activity {
             } });
         }
     }
+
+    private void renombrado(Ficha antes) { Ficha f = datos.buscar(antes.archivo); if (f != null) datos.pasarHistoria(antes, f); }
 
     private void subsHay(long id) {
         Ficha f = datos.buscar(id);

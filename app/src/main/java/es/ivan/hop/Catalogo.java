@@ -68,6 +68,7 @@ final class Catalogo {
         int van = 0; // han cambiado los datos que se piden: se vuelven a mirar una vez
         try {
             if (clave().length() > 0) for (Obra o : x.obras) {
+                if (o.tipo.equals(Ficha.YOUTUBE)) continue;
                 if (paso == null && Subtitulos.pedido) return algo;
                 pedida = paso != null;
                 if (paso != null) paso.va("Datos: " + o.titulo + " (" + ++van + " de " + x.obras.size() + ")");

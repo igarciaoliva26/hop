@@ -30,7 +30,7 @@ final class Fuentes {
     static final String[] VIDEO = { "serie", "anime", "peli" };
     /** Donde puede haber vídeos: la carpeta de Hop (que se guarda como "entrada") y las de cada categoría que se elegían antes de la 1.6. */
     private static final String[] TODAS = { "entrada", "serie", "anime", "peli" };
-    private static final String[] DENTRO = { "Series", "Anime", "Pelis", "Libros", "Copias" };
+    private static final String[] DENTRO = { "Series", "Anime", "Pelis", "Libros", "Copias", "YouTube" };
     private static final int GUARDADAS = 7;
 
     private final Context ctx;
@@ -87,11 +87,11 @@ final class Fuentes {
     /** Deja hechas las carpetas de dentro, la primera vez. */
     void preparar() {
         Uri a = carpeta(ENTRADA);
-        if (a == null || !ajustes.getBoolean("preparar", true)) return;
+        if (a == null || !ajustes.getBoolean("preparar", true) && ajustes.getBoolean("con_youtube", false)) return;
         try {
             Uri raiz = DocumentsContract.buildDocumentUriUsingTree(a, DocumentsContract.getTreeDocumentId(a));
-            for (String n : DENTRO) hija(a, raiz, n);
-            ajustes.edit().putBoolean("preparar", false).apply();
+            if (ajustes.getBoolean("preparar", true)) for (String n : DENTRO) hija(a, raiz, n); else hija(a, raiz, "YouTube"); // la de YouTube llegó en la 1.28
+            ajustes.edit().putBoolean("con_youtube", true).putBoolean("preparar", false).apply();
         } catch (IOException e) { fallo(ENTRADA, e); } catch (RuntimeException e) { fallo(ENTRADA, e); }
     }
 

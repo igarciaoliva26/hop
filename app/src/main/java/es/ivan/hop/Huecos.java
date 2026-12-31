@@ -14,7 +14,7 @@ final class Huecos {
     private Huecos() { }
 
     static final int SITIOS = 4;
-    static final String[] CATEGORIAS = { "serie", "anime", "peli", "leer" }; // manga, cómic y libros comparten categoría
+    static final String[] CATEGORIAS = { "serie", "anime", "peli", "leer", "youtube" }; // manga, cómic y libros comparten categoría; de YouTube solo sale lo que está a medias
 
     static final class Hueco {
         int cual;               // posición en CATEGORIAS
@@ -28,8 +28,8 @@ final class Huecos {
     /** Vueltas: cuántas veces has pedido otra hoy en cada categoría. Fuera: {título, tipo, por qué} de lo que no tienes. */
     static List<Hueco> elegir(List<Obra> obras, List<Datos.Leyendo> lecturas, Map<String, Integer> vueltas, List<String[]> fuera) {
         List<List<Hueco>> medias = new ArrayList<List<Hueco>>(), nuevas = new ArrayList<List<Hueco>>();
-        for (int i = 0; i < 4; i++) { medias.add(new ArrayList<Hueco>()); nuevas.add(new ArrayList<Hueco>()); }
-        for (Obra o : obras) for (int i = 0; i < 3; i++) if (o.sig != null && o.abandonada == 0 && CATEGORIAS[i].equals(o.tipo)) { Hueco h = new Hueco(); h.cual = i; h.obra = o; (o.ultima > 0 ? medias : nuevas).get(i).add(h); }
+        for (int i = 0; i < 5; i++) { medias.add(new ArrayList<Hueco>()); nuevas.add(new ArrayList<Hueco>()); }
+        for (Obra o : obras) for (int i = 0; i < 5; i++) if (i != 3 && o.sig != null && o.abandonada == 0 && CATEGORIAS[i].equals(o.tipo)) { Hueco h = new Hueco(); h.cual = i; h.obra = o; (o.ultima > 0 ? medias : nuevas).get(i).add(h); }
         for (Datos.Leyendo l : lecturas) if (l.hecho < l.total) { Hueco h = new Hueco(); h.cual = 3; h.leo = l; (l.ultima > 0 ? medias : nuevas).get(3).add(h); }
         List<Hueco> r = new ArrayList<Hueco>();
         for (List<Hueco> l : medias) {
@@ -52,7 +52,7 @@ final class Huecos {
         }
         Collections.sort(una, PUNTOS);
         r.addAll(una);
-        boolean[] hay = new boolean[4];
+        boolean[] hay = new boolean[5];
         for (Hueco h : r) hay[h.cual] = true;
         // Lo que no está en el móvil no puede ir en la tarjeta grande, que es para darle al play
         for (String[] f : fuera) {

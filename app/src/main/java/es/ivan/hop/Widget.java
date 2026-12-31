@@ -30,9 +30,9 @@ import java.util.Map;
 /** Como la pestaña Hoy: lo último en grande, las demás categorías debajo y lo que llevas hoy. */
 public final class Widget extends AppWidgetProvider {
     private static final String OTRA = "es.ivan.hop.OTRA";
-    static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga" }, NOMBRES = { "Series", "Anime", "Pelis", "Lectura" };
-    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFC9B8F5 };
-    private static final int[] TARJETAS = { R.drawable.c_serie, R.drawable.c_anime, R.drawable.c_peli, R.drawable.c_libro }, PALOS = { R.drawable.palo_serie, R.drawable.palo_anime, R.drawable.palo_peli, R.drawable.palo_libro };
+    static final String[] CATEGORIAS = { "serie", "anime", "peli", "manga", "youtube" }, NOMBRES = { "Series", "Anime", "Pelis", "Lectura", "YouTube" };
+    static final int[] COLORES = { 0xFFF6E36F, 0xFFFFB3A8, 0xFF8FC7F5, 0xFFC9B8F5, 0xFFA6E5CB };
+    private static final int[] TARJETAS = { R.drawable.c_serie, R.drawable.c_anime, R.drawable.c_peli, R.drawable.c_libro, R.drawable.c_youtube }, PALOS = { R.drawable.palo_serie, R.drawable.palo_anime, R.drawable.palo_peli, R.drawable.palo_libro, R.drawable.palo_youtube };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { aparte(c, true, null); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { aparte(c, false, null); }
@@ -92,7 +92,7 @@ public final class Widget extends AppWidgetProvider {
         PendingIntent abre, pide; // abre es null si no está en el móvil
         String seguido() { return dos.length() == 0 ? uno : uno.length() == 0 ? dos : uno + ", " + dos; }
         String partido() { return dos.length() == 0 ? uno : uno.length() == 0 ? dos : uno + "\n" + dos; }
-        boolean lee() { return color > 2; }
+        boolean lee() { return color == 3; }
     }
 
     private static List<Hueco> huecos(Context c, Datos.Foto x) {
@@ -258,13 +258,13 @@ public final class Widget extends AppWidgetProvider {
         k.set(Calendar.HOUR_OF_DAY, 0); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
         long hoy = k.getTimeInMillis(), total = 0, semana = 0;
         k.add(Calendar.DAY_OF_YEAR, -6);
-        long[] por = new long[4];
+        long[] por = new long[5];
         for (Datos.Rato r : ratos) {
             if (r.inicio < k.getTimeInMillis()) continue;
             semana += r.duro;
             if (r.inicio < hoy) continue;
             total += r.duro;
-            for (int i = 0; i < 4; i++) if (r.categoria.equals(CATEGORIAS[i]) || i == 3 && r.categoria.equals("libro")) por[i] += r.duro;
+            for (int i = 0; i < 5; i++) if (r.categoria.equals(CATEGORIAS[i]) || i == 3 && r.categoria.equals("libro")) por[i] += r.duro;
         }
         String t = total == 0 ? "0 min" : Textos.tiempo(total);
         if (como == 1) { v.setTextViewText(R.id.horas2, t + " hoy"); v.setImageViewBitmap(R.id.reparto2, Imagenes.reparto(por, COLORES)); return; }
@@ -273,7 +273,7 @@ public final class Widget extends AppWidgetProvider {
         v.setImageViewBitmap(R.id.reparto, Imagenes.reparto(por, COLORES));
         if (como == 2) return;
         SpannableStringBuilder s = new SpannableStringBuilder();
-        for (int i = 0; i < 4; i++) if (por[i] > 0) {
+        for (int i = 0; i < 5; i++) if (por[i] > 0) {
             int de = s.length();
             s.append(de > 0 ? "    " : "").append(NOMBRES[i].split(" ")[0]).append(" ").append(Textos.tiempo(por[i]).replaceFirst(" min$", ""));
             s.setSpan(new ForegroundColorSpan(COLORES[i]), de, s.length(), 0);

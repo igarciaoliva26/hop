@@ -426,7 +426,7 @@ final class Subtitulos {
         final java.util.Map<String, Long> ultima = new java.util.HashMap<String, Long>();
         for (Ficha f : todas) { Long u = ultima.get(f.grupo()); if (u == null || f.ultima > u) ultima.put(f.grupo(), f.ultima); }
         List<Ficha> l = new ArrayList<Ficha>();
-        for (Ficha f : todas) if (f.archivo >= 0 && !f.visto) l.add(f);
+        for (Ficha f : todas) if (f.archivo >= 0 && !f.visto && !f.tipo.equals(Ficha.YOUTUBE)) l.add(f);
         Collections.sort(l, new Comparator<Ficha>() {
             @Override public int compare(Ficha a, Ficha b) {
                 int c = Long.compare(ultima.get(b.grupo()), ultima.get(a.grupo()));

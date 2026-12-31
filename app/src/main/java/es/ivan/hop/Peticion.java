@@ -34,6 +34,7 @@ final class Peticion {
         if (n.matches(".* (anime|animes) .*")) p.tipo = Ficha.ANIME;
         else if (n.matches(".* (peli|pelis|pelicula|peliculas) .*")) p.tipo = Ficha.PELI;
         else if (n.matches(".* (serie|series) .*")) p.tipo = Ficha.SERIE;
+        else if (n.matches(".* youtube .*")) p.tipo = Ficha.YOUTUBE;
         if (p.maxMinutos == 0 && n.matches(".* (corto|corta|cortito|rapido|poco tiempo) .*")) p.maxMinutos = Ficha.PELI.equals(p.tipo) ? 100 : 30;
         p.nuevo = n.matches(".* (nuevo|nueva|empezar|sin empezar|distinto|distinta) .*");
         p.empezado = !p.nuevo && n.matches(".* (seguir|sigo|continuar|a medias|terminar|acabar) .*");
