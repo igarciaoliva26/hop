@@ -32,7 +32,7 @@ final class Lecturas {
         String k, grupo, titulo, autor = "", uni = "tomo", doc;
         final List<Parte> partes = new ArrayList<Parte>();
         final List<Object[]> caps = new ArrayList<Object[]>(); // libros: {título, letras}
-        boolean pdf; // un cómic en PDF casi nunca es manga: se empieza a leer de izquierda a derecha
+        boolean pdf; // mientras no se sabe si es manga, un PDF se lee de izquierda a derecha
         int i, hecho, total;
         double f;
         long ultima, quedaMs;
@@ -77,6 +77,7 @@ final class Lecturas {
             try {
                 List<Fuentes.Archivo> todos = fuentes.recorrer(arbol, null, "", 5);
                 for (Fuentes.Archivo a : todos) {
+                    String entera = a.ruta;
                     if (cual.equals(Fuentes.ENTRADA)) { // "Libros/Manga/Vagabond/05.cbz": el título es la primera que no es genérica
                         if ("copias".equals(Nombres.dentro(a.ruta))) continue;
                         while (Nombres.dentro(a.ruta) != null) a.ruta = a.ruta.substring(a.ruta.indexOf('/') + 1);
@@ -101,6 +102,8 @@ final class Lecturas {
                         q.doc = a.id; q.nombre = p.nombre; q.numero = p.numero; q.clave = Nombres.normal(p.numero < 0 ? a.nombre : p.nombre); q.paginas = x.getInt("p");
                         if (p.capitulo) l.uni = "capítulo";
                         if (Pdf.es(a.nombre)) l.pdf = true;
+                        String s = Comic.sentido(entera); // se apunta, porque al ordenarlo la carpeta cambia
+                        if (s != null && datos.dato(Catalogo.SENTIDO + l.grupo, "").length() == 0) datos.guardarDato(Catalogo.SENTIDO + l.grupo, s);
                         l.partes.add(q);
                     } else {
                         Lec l = new Lec();
@@ -277,7 +280,7 @@ final class Lecturas {
 
     JSONArray json(Ritmo ritmo) throws JSONException {
         JSONArray r = new JSONArray();
-        Map<String, String> sentidos = datos.datos("sentido|"), vels = datos.datos("vel|");
+        Map<String, String> sentidos = datos.datos("sentido|"), solos = datos.datos(Catalogo.SENTIDO), vels = datos.datos("vel|");
         for (Lec l : hay) {
             double[] f = ritmo.estimar(l.k, l.titulo, l.quedaMs);
             JSONObject j = new JSONObject().put("g", l.grupo).put("k", l.k).put("t", l.titulo).put("d", l.detalle).put("autor", l.autor).put("vistos", l.hecho).put("total", l.total).put("quedan", l.total - l.hecho)
@@ -285,7 +288,7 @@ final class Lecturas {
             JSONArray c = new JSONArray();
             if (l.k.equals("manga")) {
                 for (Parte p : l.partes) c.put(new JSONArray().put(p.doc == null ? "" : Catalogo.nombre(p.doc)).put(p.nombre).put(p.paginas).put(p.pos).put(p.leido ? 1 : 0).put(p.clave));
-                j.put("uni", l.uni).put("sen", sentidos.containsKey("sentido|" + l.grupo) ? sentidos.get("sentido|" + l.grupo) : l.pdf ? "comic" : "manga");
+                j.put("uni", l.uni).put("sen", sentidos.containsKey("sentido|" + l.grupo) ? sentidos.get("sentido|" + l.grupo) : solos.containsKey(Catalogo.SENTIDO + l.grupo) && !solos.get(Catalogo.SENTIDO + l.grupo).equals("?") ? solos.get(Catalogo.SENTIDO + l.grupo) : l.pdf ? "comic" : "manga");
             } else {
                 for (Object[] x : l.caps) c.put(new JSONArray().put(x[0]).put(x[1]));
                 String v = vels.containsKey("vel|" + l.grupo) ? vels.get("vel|" + l.grupo) : "";

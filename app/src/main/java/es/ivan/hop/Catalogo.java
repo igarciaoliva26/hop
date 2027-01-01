@@ -67,6 +67,7 @@ final class Catalogo {
         boolean todos = paso != null || ajustes.getInt("catalogo_modo", 0) < 3;
         int van = 0; // han cambiado los datos que se piden: se vuelven a mirar una vez
         try {
+            algo = sentidos(x, paso != null);
             if (clave().length() > 0) for (Obra o : x.obras) {
                 if (o.tipo.equals(Ficha.YOUTUBE)) continue;
                 if (paso == null && Subtitulos.pedido) return algo;
@@ -310,6 +311,36 @@ final class Catalogo {
         for (String x : tmdb.split(",")) if (x.length() > 0) a += Integer.parseInt(x);
         for (String x : anilist.split(",")) if (x.length() > 0) b += Integer.parseInt(x);
         return anilist.split(",").length > tmdb.split(",").length && b >= a * .8 ? anilist : tmdb;
+    }
+
+    /** Hacia dónde se lee cada cómic: se averigua una vez, cuando llega. Lo que elijas tú en el lector manda siempre. */
+    private boolean sentidos(Datos.Foto x, boolean otra) throws JSONException {
+        Map<String, String> ya = datos.datos(SENTIDO);
+        boolean algo = false;
+        for (Datos.Leyendo l : x.leyendo) {
+            if (!l.categoria.equals("manga")) continue;
+            String g = SENTIDO + manga(l.titulo), t = Nombres.normal(l.titulo), s = null;
+            if (ya.containsKey(g) && !(otra && ya.get(g).equals("?"))) continue;
+            for (Obra o : x.obras) if (o.tipo.equals(Ficha.ANIME) && Nombres.normal(o.titulo).equals(t)) s = "manga"; // tienes su anime
+            try {
+                if (s == null) s = Comic.sentido(mangas(l.titulo), l.titulo);
+                String[] p = l.titulo.trim().split("\\s+"); // con un nombre muy largo no encuentra nada
+                if (s == null && p.length > 3) s = Comic.sentido(mangas(p[0] + " " + p[1] + " " + p[2]), l.titulo);
+                if (s == null && clave().length() > 0) { // los títulos en español los conoce TMDB, por su anime
+                    JSONArray r = new JSONObject(Red.pedir(TMDB + "search/tv?language=es-ES&api_key=" + clave() + "&query=" + URLEncoder.encode(l.titulo, "UTF-8"), null)).getJSONArray("results");
+                    for (int i = 0; i < r.length() && s == null; i++) if (anime(r.getJSONObject(i))) for (String k : new String[] { "name", "original_name" }) if (Nombres.normal(r.getJSONObject(i).optString(k)).equals(t)) s = "manga";
+                }
+            } catch (IOException e) { return algo; } // sin conexión se prueba otro día
+            datos.guardarDato(g, s != null ? s : l.ultima > 0 ? "?" : "comic"); // a lo que ya estás leyendo no se le da la vuelta sin estar seguro
+            algo = true;
+        }
+        return algo;
+    }
+    static final String SENTIDO = "haciadonde|";
+
+    private static JSONArray mangas(String titulo) throws IOException, JSONException {
+        try { Thread.sleep(2200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IOException("parado"); }
+        return new JSONObject(Red.pedir(ANILIST, new JSONObject().put("query", "query($s:String){Page(perPage:10){media(search:$s,type:MANGA){title{romaji english native} synonyms format countryOfOrigin}}}").put("variables", new JSONObject().put("s", titulo)).toString())).getJSONObject("data").getJSONObject("Page").optJSONArray("media");
     }
 
     private void manga(Datos.Leyendo l) throws IOException, JSONException {

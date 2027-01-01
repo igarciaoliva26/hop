@@ -21,6 +21,37 @@ final class Comic {
 
     static boolean es(String n) { return n.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(cbz|zip|pdf)"); }
 
+    private static final Pattern DE_AQUI = Pattern.compile("(?:^|.* )(?:batman|superman|spider ?man|wonder woman|x men|x force|avengers|vengadores|iron man|lobezno|wolverine|deadpool|hulk|daredevil|punisher|star wars|watchmen|hellboy|spawn|sandman|the walking dead|los muertos vivientes|asterix|tintin|mortadelo|blacksad|lucky luke|superlopez|zipi y zape|marvel|dc comics)(?: .*|$)");
+
+    /** "manga" o "comic" si lo dicen la carpeta o el nombre del archivo, o si es de los de toda la vida. Null si no se sabe. ruta: con sus carpetas. */
+    static String sentido(String ruta) {
+        String s = Nombres.normal(ruta);
+        if (s.matches("(?:.* )?mangas?(?: .*)?")) return "manga"; // manda sobre el título: hay manga de Batman
+        if (s.matches("(?:.* )?(?:comics?|tebeos?)(?: .*)?") || DE_AQUI.matcher(s).matches()) return "comic";
+        return null;
+    }
+
+    /** De lo que contesta AniList, si está ese título y cómo se lee. El manga es japonés; lo coreano y lo chino va de izquierda a derecha. Null si no está. */
+    static String sentido(org.json.JSONArray l, String titulo) {
+        String t = Nombres.normal(titulo), r = null;
+        for (int i = 0; l != null && i < l.length(); i++) {
+            org.json.JSONObject m = l.optJSONObject(i), n = m == null ? null : m.optJSONObject("title");
+            if (n == null || m.optString("format").equals("NOVEL")) continue;
+            List<String> q = new ArrayList<String>();
+            for (String k : new String[] { "romaji", "english", "native" }) if (!n.isNull(k)) q.add(n.optString(k));
+            org.json.JSONArray o = m.optJSONArray("synonyms");
+            for (int j = 0; o != null && j < o.length(); j++) q.add(o.optString(j));
+            for (String x : q) {
+                String y = Nombres.normal(x), de = m.optString("countryOfOrigin").equals("JP") ? "manga" : "comic";
+                if (y.length() == 0) continue;
+                if (y.equals(t) || y.replace(" ", "").equals(t.replace(" ", ""))) return de;
+                // "Vagabond edición de lujo", o "Frieren" a secas
+                if (r == null && (y.length() > 4 && t.startsWith(y + " ") || t.length() > 4 && y.startsWith(t + " "))) r = de;
+            }
+        }
+        return r;
+    }
+
     static Parte parte(String archivo) {
         String s = archivo.replaceFirst("\\.[A-Za-z0-9]{2,4}$", "").replaceAll("\\[[^\\]]*\\]|\\([^)]*\\)", " ").replace('_', ' ').replaceAll("\\s+", " ").trim();
         Parte p = new Parte();
