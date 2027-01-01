@@ -19,7 +19,7 @@ final class Comic {
     /** Lo que se sabe de un archivo por su nombre. numero es -1 si no lleva. */
     static final class Parte { String titulo, nombre; double numero = -1; boolean capitulo; }
 
-    static boolean es(String n) { return n.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(cbz|zip)"); }
+    static boolean es(String n) { return n.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(cbz|zip|pdf)"); }
 
     static Parte parte(String archivo) {
         String s = archivo.replaceFirst("\\.[A-Za-z0-9]{2,4}$", "").replaceAll("\\[[^\\]]*\\]|\\([^)]*\\)", " ").replace('_', ' ').replaceAll("\\s+", " ").trim();

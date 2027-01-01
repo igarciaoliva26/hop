@@ -32,6 +32,7 @@ final class Lecturas {
         String k, grupo, titulo, autor = "", uni = "tomo", doc;
         final List<Parte> partes = new ArrayList<Parte>();
         final List<Object[]> caps = new ArrayList<Object[]>(); // libros: {título, letras}
+        boolean pdf; // un cómic en PDF casi nunca es manga: se empieza a leer de izquierda a derecha
         int i, hecho, total;
         double f;
         long ultima, quedaMs;
@@ -45,7 +46,7 @@ final class Lecturas {
     private JSONObject indice;                      // lo caro de averiguar de cada archivo, para no abrirlos todos cada vez
     private volatile List<Lec> hay = new ArrayList<Lec>();
     private final Map<String, String[]> docs = Collections.synchronizedMap(new HashMap<String, String[]>()); // id corto: {carpeta, documento}
-    private final LinkedHashMap<String, Object[]> abiertos = new LinkedHashMap<String, Object[]>();          // id corto: {Zip, páginas o Epub}
+    private final LinkedHashMap<String, Object[]> abiertos = new LinkedHashMap<String, Object[]>();          // id corto: {Zip, páginas o Epub} o {Pdf}
     volatile int fallos;
 
     Lecturas(Context c, Fuentes f) {
@@ -89,7 +90,7 @@ final class Lecturas {
                     if (x == null || !x.optString("h").equals(Fuentes.huella(a)) || x.has("c") && x.getJSONArray("c").getJSONArray(0).length() < 3) x = abrir(arbol, a, manga);
                     nuevo.put(a.id, x);
                     if (x.has("e")) { mal++; continue; }
-                    docs.put(Catalogo.nombre(a.id), new String[] { arbol.toString(), a.id });
+                    docs.put(Catalogo.nombre(a.id), new String[] { arbol.toString(), a.id, a.nombre });
                     if (manga) {
                         Comic.Parte p = Comic.parte(a.nombre);
                         String t = a.ruta.contains("/") ? a.ruta.substring(0, a.ruta.indexOf('/')) : p.titulo.length() > 0 ? p.titulo : "Sin nombre";
@@ -99,6 +100,7 @@ final class Lecturas {
                         Parte q = new Parte();
                         q.doc = a.id; q.nombre = p.nombre; q.numero = p.numero; q.clave = Nombres.normal(p.numero < 0 ? a.nombre : p.nombre); q.paginas = x.getInt("p");
                         if (p.capitulo) l.uni = "capítulo";
+                        if (Pdf.es(a.nombre)) l.pdf = true;
                         l.partes.add(q);
                     } else {
                         Lec l = new Lec();
@@ -125,6 +127,11 @@ final class Lecturas {
     private JSONObject abrir(Uri arbol, Fuentes.Archivo a, boolean manga) throws JSONException {
         JSONObject x = new JSONObject().put("h", Fuentes.huella(a));
         try {
+            if (Pdf.es(a.nombre)) {
+                Pdf p = new Pdf(descriptor(arbol, a.id));
+                try { if (p.paginas() == 0) throw new IOException("no tiene páginas"); x.put("p", p.paginas()); } finally { p.cerrar(); }
+                return x;
+            }
             Zip z = zip(arbol, a.id);
             try {
                 if (manga) {
@@ -144,11 +151,12 @@ final class Lecturas {
         return x;
     }
 
-    private Zip zip(Uri arbol, String doc) throws IOException {
+    private ParcelFileDescriptor descriptor(Uri arbol, String doc) throws IOException {
         ParcelFileDescriptor p = ctx.getContentResolver().openFileDescriptor(DocumentsContract.buildDocumentUriUsingTree(arbol, doc), "r");
         if (p == null) throw new IOException("no se puede abrir");
-        return new Zip(new ParcelFileDescriptor.AutoCloseInputStream(p).getChannel());
+        return p;
     }
+    private Zip zip(Uri arbol, String doc) throws IOException { return new Zip(new ParcelFileDescriptor.AutoCloseInputStream(descriptor(arbol, doc)).getChannel()); }
 
     private void portada(String grupo, byte[] b) {
         File f = Catalogo.imagen(ctx, "portadas", grupo);
@@ -214,8 +222,8 @@ final class Lecturas {
             if (o != null) return o;
             String[] d = docs.get(id);
             if (d == null) throw new IOException("ya no está");
-            Zip z = zip(Uri.parse(d[0]), d[1]);
-            o = new Object[] { z, manga ? Comic.paginas(z) : new Epub(z, sabidos(d[1])) };
+            if (Pdf.es(d[2])) o = new Object[] { new Pdf(descriptor(Uri.parse(d[0]), d[1])) };
+            else { Zip z = zip(Uri.parse(d[0]), d[1]); o = new Object[] { z, manga ? Comic.paginas(z) : new Epub(z, sabidos(d[1])) }; }
             // Quedan abiertos los tres últimos. No se cierran a mano: puede haber una página leyéndose
             if (abiertos.size() >= 3) abiertos.remove(abiertos.keySet().iterator().next());
             abiertos.put(id, o);
@@ -241,6 +249,7 @@ final class Lecturas {
 
     @SuppressWarnings("unchecked") byte[] pagina(String id, int n) throws IOException {
         Object[] o = abierto(id, true);
+        if (o[0] instanceof Pdf) return ((Pdf) o[0]).leer(n);
         List<String> l = (List<String>) o[1];
         if (n < 0 || n >= l.size()) throw new IOException("no hay página " + n);
         return ((Zip) o[0]).leer(l.get(n));
@@ -276,7 +285,7 @@ final class Lecturas {
             JSONArray c = new JSONArray();
             if (l.k.equals("manga")) {
                 for (Parte p : l.partes) c.put(new JSONArray().put(p.doc == null ? "" : Catalogo.nombre(p.doc)).put(p.nombre).put(p.paginas).put(p.pos).put(p.leido ? 1 : 0).put(p.clave));
-                j.put("uni", l.uni).put("sen", sentidos.containsKey("sentido|" + l.grupo) ? sentidos.get("sentido|" + l.grupo) : "manga");
+                j.put("uni", l.uni).put("sen", sentidos.containsKey("sentido|" + l.grupo) ? sentidos.get("sentido|" + l.grupo) : l.pdf ? "comic" : "manga");
             } else {
                 for (Object[] x : l.caps) c.put(new JSONArray().put(x[0]).put(x[1]));
                 String v = vels.containsKey("vel|" + l.grupo) ? vels.get("vel|" + l.grupo) : "";
