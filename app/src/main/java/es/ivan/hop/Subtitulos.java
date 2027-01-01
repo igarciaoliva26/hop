@@ -55,7 +55,10 @@ final class Subtitulos {
         return r;
     }
 
-    static JSONArray buscar(Context c, Ficha f, Datos datos) throws IOException, JSONException {
+    static JSONArray buscar(Context c, Ficha f, Datos datos) throws IOException, JSONException { return buscar(c, f, datos, false); }
+
+    /** solo: nada más que en OpenSubtitles, que sí separa el español de España del latino. */
+    private static JSONArray buscar(Context c, Ficha f, Datos datos, boolean solo) throws IOException, JSONException {
         if (clave(c).length() + respaldo(c).length() == 0) return new JSONArray();
         String g = f.grupo();
         Datos.Entrada e = f.episodio() ? datos.catalogo().get(g) : null;
@@ -69,7 +72,7 @@ final class Subtitulos {
         StringBuilder cuenta = new StringBuilder("Buscado como " + nombres.get(0) + (f.anio > 0 ? " (" + f.anio + ")" : "") + (f.episodio() ? " " + f.etiqueta() : "") + (tmdb.length() > 0 ? ", TMDB " + tmdb : ", sin ficha en TMDB") + (imdb.length() > 0 ? ", " + imdb : "") + ". ");
         JSONArray r = new JSONArray();
         IOException fallo = null;
-        try { if (clave(c).length() > 0) r = subdl(c, f, otra, tmdb, imdb, nombres, cuenta); }
+        try { if (!solo && clave(c).length() > 0) r = subdl(c, f, otra, tmdb, imdb, nombres, cuenta); }
         catch (IOException x) { fallo = x; cuenta.append("SubDL: ").append(error(x)).append(". "); }
         long ahora = System.currentTimeMillis();
         if (r.length() == 0 && respaldo(c).length() > 0 && ahora > ajustes(c).getLong("os_espera", 0)) {
@@ -176,7 +179,7 @@ final class Subtitulos {
         int comun = 0;
         for (String p : Nombres.normal(v).split(" ")) if (p.length() > 1 && mio.contains(" " + p + " ")) comun++;
         boolean sordos = x.optBoolean("hi") || s.optBoolean("hi");
-        o.add(new Object[] { comun * 10 - (sordos ? 5 : 0) - o.size() / 10, new JSONObject().put("u", u).put("v", v).put("sordos", sordos) });
+        o.add(new Object[] { comun * 10 - (sordos ? 5 : 0) - o.size() / 10 + (x.optString("language").toUpperCase(java.util.Locale.ROOT).matches("LAT?([-_ ].*)?") ? -60 : Nombres.region(v + " " + x.optString("name")) * 30), new JSONObject().put("u", u).put("v", v).put("sordos", sordos) });
     }
 
     /** Baja uno y saca el texto. Puede venir suelto o en un .zip con toda la temporada. */
@@ -250,22 +253,56 @@ final class Subtitulos {
     private static final String DUDA = "por comprobar";
 
     /** Baja el primero que se pueda leer y lo pone ya. Si encaja se mira después, que hay que escuchar la peli entera. Devuelve cómo ha quedado, o null si no hay ninguno. */
-    private static String poner(Context c, Ficha f, JSONArray l, Fuentes fuentes, Datos datos) throws IOException, JSONException {
+    private static String poner(Context c, Ficha f, JSONArray l, Fuentes fuentes, Datos datos) throws IOException, JSONException { return poner(c, f, l, fuentes, datos, -1); }
+
+    /** Casi ninguno dice si es latino, así que se leen varios y se queda el primero que sea de España. minimo: lo menos que vale, como en Srt.region. */
+    private static String poner(Context c, Ficha f, JSONArray l, Fuentes fuentes, Datos datos, int minimo) throws IOException, JSONException {
         IOException fallo = null;
-        for (int i = 0; i < Math.min(3, l.length()); i++) {
-            List<Srt.Frase> s;
-            try { s = bajar(c, l.getJSONObject(i).getString("u"), f); } catch (IOException e) { if (e.getMessage() == null || !e.getMessage().matches("vacío|40[34]|410|5\\d\\d")) throw e; if (!e.getMessage().equals("vacío")) fallo = e; continue; } // ese archivo falla: el siguiente
-            guardar(fuentes, f, s);
+        List<Srt.Frase> mejor = null;
+        int es = -2, cual = 0;
+        for (int vuelta = 0; vuelta < 2 && es < 1; vuelta++) {
+            JSONArray q = l;
+            if (vuelta == 1) {
+                if (minimo < -1 || l.length() > 0 && l.getJSONObject(0).getString("u").startsWith("os:") || respaldo(c).length() == 0 || System.currentTimeMillis() < ajustes(c).getLong("os_espera", 0)) break;
+                try { q = buscar(c, f, datos, true); } catch (IOException e) { break; } // ya hay con qué seguir
+            }
+            for (int i = 0, leidos = 0; i < q.length() && leidos < (vuelta == 0 ? 6 : 2) && es < 1; i++) {
+                if (vuelta == 1 && q.getJSONObject(i).optString("v").contains("Latino")) continue;
+                List<Srt.Frase> s;
+                try { s = bajar(c, q.getJSONObject(i).getString("u"), f); leidos++; }
+                catch (IOException e) {
+                    if ("406".equals(e.getMessage())) ajustes(c).edit().putLong("os_espera", System.currentTimeMillis() + 20 * 3600000L).apply();
+                    if (mejor != null || vuelta == 1) break; // el que ya se ha leído vale
+                    if (e.getMessage() == null || !e.getMessage().matches("vacío|40[34]|410|5\\d\\d")) throw e;
+                    if (!e.getMessage().equals("vacío")) fallo = e;
+                    continue; // ese archivo falla: el siguiente
+                }
+                int r = Srt.espanol(s) ? Srt.region(s) : -2;
+                if (mejor == null || r > es) { mejor = s; es = r; cual = vuelta == 0 ? i : l.length(); }
+            }
+        }
+        if (mejor != null && es >= minimo || mejor != null && minimo < 0) {
+            guardar(fuentes, f, mejor);
             JSONArray otros = new JSONArray();
-            for (int k = i + 1; k < Math.min(i + 3, l.length()); k++) otros.put(l.get(k));
+            for (int k = cual + 1; k < Math.min(cual + 3, l.length()); k++) otros.put(l.get(k));
             datos.guardarDato("otros|" + f.clave(), otros.toString());
             return DUDA;
         }
+        if (mejor != null) return null;
         if (fallo != null) throw fallo; // no se ha podido bajar, que no es lo mismo que no haberlo
         return null;
     }
 
-    private static final String REVISAR = "revisar";
+    private static final String REVISAR = "revisar", REGION = "region|";
+
+    private static boolean latino(String sub, Fuentes fuentes) {
+        try { return Srt.region(Srt.leer(Srt.texto(fuentes.leer(sub)))) < 0; } catch (IOException e) { return false; } catch (RuntimeException e) { return false; }
+    }
+    private static boolean latinoDentro(Context c, Ficha f) {
+        boolean r = false;
+        for (Mkv.Pista p : Dentro.pistas(c, f.archivo, false)) if (p.espanol() && p.deTexto() && !p.carteles()) { if (p.region() >= 0) return false; r = true; }
+        return r;
+    }
 
     /** Si Hop había movido este subtítulo más de unos segundos, vuelve a poner el original. */
     private static boolean comoVenia(Context c, Ficha f, JSONArray l, Fuentes fuentes, Datos datos) throws IOException, JSONException {
@@ -297,8 +334,10 @@ final class Subtitulos {
         List<Sincro.Muestra> vistas = new ArrayList<Sincro.Muestra>();
         try {
             JSONArray otros = new JSONArray(datos.dato("otros|" + f.clave(), "[]"));
+            int region = -2;
             for (int i = -1; i < otros.length() && (i < 0 || System.currentTimeMillis() - desde < Dentro.PRISA); i++) {
                 List<Srt.Frase> s = i < 0 ? Srt.leer(Srt.texto(fuentes.leer(sub))) : bajar(c, otros.getJSONObject(i).getString("u"), f);
+                if (i < 0) region = Srt.region(s); else if (Srt.region(s) < region) continue; // no se cambia uno de España por uno latino
                 Sincro.Ajuste a = Dentro.deprisa(c, f.archivo, s, -1, vistas);
                 if (Thread.currentThread().isInterrupted()) return false;
                 if (a == null || !Sincro.poco(a, s)) continue; // ni idea, o tanto que no es de fiar: se queda como venía
@@ -319,7 +358,7 @@ final class Subtitulos {
     }
 
     static String elegido(Context c, Ficha f, String u, Fuentes fuentes, Datos datos) throws IOException, JSONException {
-        String r = poner(c, f, new JSONArray().put(new JSONObject().put("u", u)), fuentes, datos);
+        String r = poner(c, f, new JSONArray().put(new JSONObject().put("u", u)), fuentes, datos, -2); // lo has elegido tú: vale el que sea
         if (r != null) datos.guardarDato("sub|" + f.clave(), r);
         return r;
     }
@@ -370,6 +409,11 @@ final class Subtitulos {
             for (java.util.Map.Entry<String, String> e : datos.datos("sub|").entrySet()) if (e.getValue().equals("ya estaba") || e.getValue().equals("no hace falta")) datos.guardarDato(e.getKey(), "");
             a.edit().putInt("subs_modo", 6).apply();
         }
+        // Hasta la 1.37 no distinguía el español latino: se miran los que puso
+        if (a.getInt("subs_modo", 0) < 7) {
+            for (java.util.Map.Entry<String, String> e : datos.datos("sub|").entrySet()) if (e.getValue().equals("no hace falta")) datos.guardarDato(e.getKey(), ""); else if (e.getValue().length() > 0 && !e.getValue().startsWith("no|") && !e.getValue().equals(REVISAR) && !e.getValue().startsWith(REGION)) datos.guardarDato(e.getKey(), REGION + e.getValue());
+            a.edit().putInt("subs_modo", 7).apply();
+        }
         int puestos = 0, quedan = 0, sin = 0, seguidos = 0;
         boolean para = false;
         String error = null;
@@ -383,6 +427,29 @@ final class Subtitulos {
             String antes = datos.dato("sub|" + f.clave(), "");
             if (paso == null && antes.equals("no hace falta")) continue;
             boolean revisa = antes.equals(REVISAR);
+            if (antes.startsWith(REGION) || paso != null && antes.length() > 0 && !antes.startsWith("no") && !revisa) {
+                String era = antes.startsWith(REGION) ? antes.substring(REGION.length()) : antes, suyo = fuentes.subtitulo(f.ruta);
+                if (suyo == null || !suyo.contains(".hop.") || !latino(suyo, fuentes)) {
+                    if (!era.equals(antes)) datos.guardarDato("sub|" + f.clave(), era);
+                    if (paso == null || vale(suyo, fuentes)) continue;
+                    antes = era; revisa = antes.equals(REVISAR);
+                } else {
+                if (para || clave(c).length() + respaldo(c).length() == 0) continue;
+                if (paso != null) paso.va("Subtítulos de España: " + f.titulo + (f.episodio() ? " " + f.etiqueta() : ""));
+                try {
+                    String r = poner(c, f, buscar(c, f, datos), fuentes, datos, 1);
+                    datos.guardarDato("sub|" + f.clave(), r == null ? era : r);
+                    if (r != null) puestos++;
+                    seguidos = 0;
+                    Thread.sleep(paso == null ? 1500 : 400);
+                } catch (IOException e) {
+                    para = String.valueOf(e.getMessage()).matches("401|403|429") || ++seguidos >= 3;
+                    if ("429".equals(e.getMessage())) a.edit().putLong("subs_espera", ahora + 20 * 3600000L).apply();
+                } catch (JSONException e) { datos.guardarDato("sub|" + f.clave(), era); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                continue;
+                }
+            }
             if (paso == null && antes.length() > 0 && !revisa && !antes.startsWith("no|")) continue; // ya se hizo
             if (vale(fuentes.subtitulo(f.ruta), fuentes)) { if (antes.length() == 0) datos.guardarDato("sub|" + f.clave(), "ya estaba"); if (!revisa || para) continue; } else revisa = false;
             if (antes.startsWith("no|") && Long.parseLong(antes.substring(3)) > a.getLong("subs_desde", 0)) // lo que no apareció antes de tener clave se vuelve a buscar
@@ -390,14 +457,15 @@ final class Subtitulos {
             if (para) { quedan++; continue; }
             if (clave(c).length() + respaldo(c).length() == 0) continue;
             if (paso != null) paso.va("Subtítulos: " + f.titulo + (f.episodio() ? " " + f.etiqueta() : "") + " (" + van + " de " + l0.size() + ")");
-            if (!revisa && enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
+            boolean suyos = !revisa && latinoDentro(c, f); // lleva subtítulos, pero latinos: solo se cambian por unos de España
+            if (!revisa && !suyos && enEspanol(c, f)) { datos.guardarDato("sub|" + f.clave(), "no hace falta"); continue; }
             try {
                 JSONArray l = buscar(c, f, datos);
                 if (revisa) { if (comoVenia(c, f, l, fuentes, datos)) puestos++; seguidos = 0; Thread.sleep(paso == null ? 1500 : 400); continue; }
-                String r = l.length() == 0 ? null : poner(c, f, l, fuentes, datos);
-                datos.guardarDato("sub|" + f.clave(), r == null ? "no|" + ahora : r);
+                String r = l.length() == 0 ? null : poner(c, f, l, fuentes, datos, suyos ? 1 : -1);
+                datos.guardarDato("sub|" + f.clave(), r != null ? r : suyos ? "no hace falta" : "no|" + ahora);
                 seguidos = 0;
-                if (r == null) sin++; else puestos++;
+                if (r == null && suyos) { } else if (r == null) sin++; else puestos++;
                 Thread.sleep(paso == null ? 1500 : 400); // sin prisa: su servicio limita las peticiones seguidas
             } catch (IOException e) {
                 error = error(e); if (!revisa) quedan++;
@@ -416,7 +484,7 @@ final class Subtitulos {
     static boolean hayNuevos(List<Ficha> l, java.util.Map<String, String> sabido, long desde) {
         for (Ficha f : l) {
             String s = sabido.get("sub|" + f.clave());
-            if (s == null || s.length() == 0 || s.equals(REVISAR) || s.startsWith("no|") && Long.parseLong(s.substring(3)) <= desde) return true;
+            if (s == null || s.length() == 0 || s.equals(REVISAR) || s.startsWith(REGION) || s.startsWith("no|") && Long.parseLong(s.substring(3)) <= desde) return true;
         }
         return false;
     }

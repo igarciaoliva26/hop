@@ -482,7 +482,7 @@ public final class Inicio extends Activity {
         @JavascriptInterface public void libro(final String g, final String titulo, final double pos, final boolean acabado) { fondo.execute(new Runnable() { @Override public void run() { datos.leido(g, "libro", titulo, pos, acabado, 0); } }); }
         /** El rato que llevas leyendo: se guarda en cada página, así que no se pierde aunque Android cierre la app. */
         @JavascriptInterface public void leyendo(final String k, final String titulo, final String detalle, final String inicio, final int ms) { fondo.execute(new Runnable() { @Override public void run() { datos.actividad(k, titulo, detalle, Long.parseLong(inicio), ms, "lectura", inicio); } }); }
-        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos|dobles|fondo)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
+        @JavascriptInterface public void dato(final String k, final String v) { if (k.matches("(sentido|vel|saltos|dobles|fondo|elige)\\|.*|letra")) fondo.execute(new Runnable() { @Override public void run() { datos.guardarDato(k, v); } }); }
         @JavascriptInterface public void cerrado() { fondo.execute(new Runnable() { @Override public void run() { repasar(); } }); }
 
         // ---- Reproductor
@@ -591,7 +591,7 @@ public final class Inicio extends Activity {
                     Ficha f = datos.buscar(Long.parseLong(id));
                     if (f == null) e = "Ese vídeo ya no está";
                     else if (!fuentes.alcanza(f.ruta)) e = "Este vídeo está fuera de la carpeta de Hop. Muévelo dentro";
-                    else { if (Subtitulos.elegido(Inicio.this, f, sub, fuentes, datos) == null) e = "Ese archivo no trae subtítulos que se puedan leer"; }
+                    else { if (Subtitulos.elegido(Inicio.this, f, sub, fuentes, datos) == null) e = "Ese archivo no trae subtítulos que se puedan leer"; else if (datos.dato("elige|" + f.grupo(), "").length() > 0) datos.guardarDato("elige|" + f.grupo(), "x|"); }
                 } catch (IOException x) { e = Subtitulos.error(x); }
                 catch (JSONException x) { e = "Respuesta de SubDL que no entiendo"; }
                 js("subPuesto(" + (e == null ? "null" : JSONObject.quote(e)) + ")");
@@ -851,20 +851,38 @@ public final class Inicio extends Activity {
         if (f == null) return;
         JSONArray r = new JSONArray();
         String pon = "", suelto = fuentes.subtitulo(f.ruta), espanol = "";
+        int rp = -9, re = -9; // de qué español es cada uno: el de España pasa delante
         boolean oido = false; // la primera pista de audio es la que suena
         boolean bueno = Subtitulos.vale(suelto, fuentes);
         try {
-            if (suelto != null) { boolean v = bueno; r.put(new JSONArray().put("x").put(v ? "Español" : "Archivo")); if (v) espanol = "x"; }
+            if (suelto != null) { boolean v = bueno; r.put(new JSONArray().put("x").put(!v ? "Archivo" : Srt.region(frasesDe(id, "x")) < 0 ? "Español latino" : "Español")); if (v) espanol = "x"; }
             boolean primera = true;
             for (Mkv.Pista p : Dentro.pistas(this, id, false)) {
                 if (p.tipo == 2 && primera) { oido = p.espanol(); primera = false; }
                 if (!p.deTexto()) continue;
                 String n = Reproductor.idioma(p.idioma, r.length()) + (p.carteles() ? ", solo carteles" : p.nombre.length() > 0 && p.nombre.length() < 24 ? ", " + p.nombre : "");
                 r.put(new JSONArray().put("m" + p.numero).put(n));
-                if (p.espanol() && (p.carteles() ? oido && pon.length() == 0 : espanol.length() == 0)) { if (p.carteles()) pon = "m" + p.numero; else espanol = "m" + p.numero; }
+                if (!p.espanol() || espanol.equals("x") && !p.carteles()) continue;
+                if (!p.carteles()) { if (p.region() > re) { re = p.region(); espanol = "m" + p.numero; } } else if (oido && p.region() > rp) { rp = p.region(); pon = "m" + p.numero; }
             }
         } catch (RuntimeException e) { return; }
-        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(bueno ? "x" : oido ? pon : espanol.length() == 0 && suelto != null ? "x" : espanol) + ")"); // el que has dejado junto al vídeo va puesto siempre
+        js("subsHay(" + JSONObject.quote(String.valueOf(id)) + "," + r + "," + JSONObject.quote(bueno ? "x" : oido ? pon : espanol.length() == 0 && suelto != null ? "x" : espanol) + "," + JSONObject.quote(elegido(datos.dato("elige|" + f.grupo(), ""), r, suelto != null && datos.dato("sub|" + f.clave(), "").equals("a mano"))) + ")"); // el que has dejado junto al vídeo va puesto siempre
+    }
+
+    /** Los que elegiste la última vez en este título, "m3|Español": el mismo o, en otro capítulo, el que se llame igual. Si los moviste a mano, los que dejaste. Vacío si no has elegido o no están. */
+    static String elegido(String dato, JSONArray hay, boolean aMano) {
+        if (dato.equals("0")) return "0";
+        String[] x = dato.split("\\|", 2);
+        if (x.length < 2) return "";
+        if (aMano) return "x";
+        String igual = "";
+        for (int i = 0; i < hay.length(); i++) {
+            JSONArray s = hay.optJSONArray(i);
+            boolean n = s.optString(1).equals(x[1]);
+            if (s.optString(0).equals(x[0]) && (n || x[0].equals("x"))) return x[0];
+            if (n && igual.length() == 0) igual = s.optString(0);
+        }
+        return igual;
     }
 
     private List<Srt.Frase> frasesDe(long id, String cual) {

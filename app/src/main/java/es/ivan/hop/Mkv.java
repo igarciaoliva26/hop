@@ -18,6 +18,7 @@ final class Mkv {
         final List<Srt.Frase> frases = new ArrayList<Srt.Frase>();
         boolean deTexto() { return tipo == 17 && (formato.startsWith("S_TEXT/UTF8") || formato.startsWith("S_TEXT/ASS") || formato.startsWith("S_TEXT/SSA") || formato.equals("S_ASS") || formato.equals("S_SSA")); }
         boolean espanol() { return idioma.toLowerCase(java.util.Locale.ROOT).matches("(es|spa|esp)([-_].*)?") || idioma.matches("eng|und|") && (" " + Nombres.normal(nombre) + " ").matches(".* (espanol|spanish|castellano|latino) .*"); }
+        int region() { return Nombres.region(nombre + " " + idioma); }
         /** Solo los carteles. Muchos no lo marcan y lo dicen en el nombre. */
         boolean carteles() { return forzados || Nombres.carteles(nombre); }
     }

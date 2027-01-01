@@ -65,7 +65,7 @@ final class Opensubs {
             boolean maquina = a.optBoolean("ai_translated") || a.optBoolean("machine_translated"), latino = a.optString("language").equalsIgnoreCase("ea"), sordos = a.optBoolean("hearing_impaired");
             int p = 0;
             for (String w : Nombres.normal(v).split(" ")) if (w.length() > 1 && mio.contains(" " + w + " ")) p += 10;
-            p += (int) Math.min(9, Math.log10(1 + a.optInt("download_count")) * 2) - (sordos ? 5 : 0) - (latino ? 3 : 0) - (maquina ? 1000 : 0);
+            p += (int) Math.min(9, Math.log10(1 + a.optInt("download_count")) * 2) - (sordos ? 5 : 0) - (latino ? 60 : 0) + (a.optString("language").equalsIgnoreCase("sp") ? 20 : 0) + Nombres.region(v) * 30 - (maquina ? 1000 : 0);
             o.add(new Object[] { p, new JSONObject().put("u", "os:" + fs.getJSONObject(0).getLong("file_id")).put("v", "OpenSubtitles · " + (latino ? "Latino · " : "") + (maquina ? "Traducido por una máquina · " : "") + v).put("sordos", sordos) });
         }
         Collections.sort(o, new Comparator<Object[]>() { @Override public int compare(Object[] a, Object[] b) { return (Integer) b[0] - (Integer) a[0]; } });

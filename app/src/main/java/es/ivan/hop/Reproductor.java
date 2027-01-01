@@ -18,6 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * El reproductor. Usa la máquina de Android y, con lo que ella no entiende, la de VLC. El vídeo va en una superficie por debajo de la página, que es transparente y pone los mandos y los subtítulos.
@@ -39,7 +40,8 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
     private boolean sabeVlc, listo, quiere, terminado, conVlc, revuelto, pronto;
     private volatile boolean seVe;
     private volatile boolean visto;
-    private int ancho, alto, vueltas;
+    private int ancho, alto, prisa; // prisa: avisos seguidos que quedan, justo después de tocar algo
+    private long guardado;
     private float fx, fy;
     private long desde, inicio, rato, tic;
 
@@ -90,6 +92,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
 
     /** Superficies nuevas cada vez: dos máquinas no pueden compartir la misma mientras la anterior termina de cerrarse. */
     private void montar(boolean vlc) {
+        refresco(60);
         conVlc = vlc; listo = seVe = revuelto = pronto = false; ancho = alto = 0;
         if (tele != null) {
             Tele t = new Tele(this, tele, this);
@@ -148,8 +151,10 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
         if (mp.duracion() > 0) f.duracion = mp.duracion();
         JSONArray a = new JSONArray();
         for (int i = 0; i < mp.idiomas.size(); i++) a.put(new JSONArray().put(i).put(idioma(mp.idiomas.get(i), i)).put(mp.idiomas.get(i) == null ? "" : mp.idiomas.get(i)));
+        int i = mp.idiomas.size() < 2 ? 0 : elegida(datos.dato("audio|" + f.grupo(), ""), mp.idiomas);
+        if (i > 0) try { mp.audio(i); } catch (RuntimeException e) { i = 0; }
         if (quiere) sigue(); else mp.pausa();
-        pagina.js("motorListo(" + f.duracion + "," + a + ")");
+        pagina.js("motorListo(" + f.duracion + "," + a + "," + i + ")");
         reloj.removeCallbacks(latido);
         reloj.post(latido);
         if (pronto) imagen();
@@ -169,6 +174,7 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
         reloj.removeCallbacks(tarda); reloj.removeCallbacks(seguro);
         mp.callar(false);
         pagina.js("motorImagen()");
+        prisa = 8;
         reloj.removeCallbacks(latido); reloj.post(latido);
     }
     private final Runnable seguro = new Runnable() { @Override public void run() { mostrar(); } };
@@ -178,6 +184,16 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
     @Override public void fin() { terminado = true; quiere = false; contar(); pagina.js("motorFin()"); }
 
     @Override public void medidas(int w, int h, float x, float y) { ancho = w; alto = h; fx = x; fy = y; encajar(); }
+
+    /** La pista que elegiste la última vez en este título, "1|spa". En otro capítulo el orden puede cambiar: manda el idioma. */
+    static int elegida(String dato, List<String> idiomas) {
+        String[] x = dato.split("\\|", 2);
+        if (x.length < 2 || !x[0].matches("\\d{1,3}")) return 0;
+        int i = Integer.parseInt(x[0]);
+        if (i < idiomas.size() && x[1].equals(String.valueOf(idiomas.get(i)))) return i;
+        for (int k = 0; k < idiomas.size(); k++) if (x[1].equals(String.valueOf(idiomas.get(k))) && !x[1].matches("null|und|")) return k;
+        return 0;
+    }
 
     static String idioma(String l, int i) {
         l = l == null ? "" : l.toLowerCase(java.util.Locale.ROOT).replaceFirst("[-_].*", "");
@@ -190,8 +206,10 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
             if (mp == null || !listo) return;
             contar();
             pagina.js("motorVa(" + mp.posicion() + "," + (seVe && mp.andando()) + ")");
-            if (++vueltas % 10 == 0 && seVe) guardar(mp.posicion()); // cada cinco segundos
-            reloj.postDelayed(this, 500); // entre medias la página lleva la cuenta
+            long ya = android.os.SystemClock.elapsedRealtime();
+            if (seVe && ya - guardado >= 5000) { guardado = ya; guardar(mp.posicion()); }
+            reloj.postDelayed(this, prisa > 0 ? 300 : 1000); // entre medias la página lleva la cuenta
+            if (prisa > 0) prisa--;
         }
     };
 
@@ -229,15 +247,15 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
     private final BroadcastReceiver cascos = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { pausa(); pagina.js("motorPausa()"); } };
 
     void mandar(String que, String v) {
-        if (que.equals("bri")) { WindowManager.LayoutParams p = act.getWindow().getAttributes(); p.screenBrightness = Math.max(.01f, Math.min(1, Float.parseFloat(v))); act.getWindow().setAttributes(p); return; }
         if (que.equals("vol") && mp instanceof Tele) { ((Tele) mp).volumen(Float.parseFloat(v)); return; }
         if (que.equals("vol")) { sonido.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(Float.parseFloat(v) * sonido.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0); return; }
         if (que.equals("sigue") || que.equals("pausa")) quiere = que.equals("sigue"); // aunque aún esté cargando
         if (mp == null || !listo) return;
+        prisa = 8; reloj.removeCallbacks(latido); reloj.postDelayed(latido, 150);
         if (que.equals("sigue")) { if (terminado) { terminado = false; } sigue(); }
         else if (que.equals("pausa")) pausa();
         else if (que.equals("a")) { terminado = false; mp.ir(Long.parseLong(v)); }
-        else if (que.equals("aud")) { int i = Integer.parseInt(v); if (i >= 0 && i < mp.idiomas.size()) try { mp.audio(i); } catch (RuntimeException e) { pagina.js("aviso('No se puede cambiar el audio')"); } }
+        else if (que.equals("aud")) { int i = Integer.parseInt(v); if (i >= 0 && i < mp.idiomas.size()) try { mp.audio(i); final String k = "audio|" + f.grupo(), d = i + "|" + mp.idiomas.get(i); new Thread() { @Override public void run() { datos.guardarDato(k, d); } }.start(); } catch (RuntimeException e) { pagina.js("aviso('No se puede cambiar el audio')"); } }
     }
 
     /** Un paso de volumen sin la ventana de Android. Si no sube y no está al máximo es que Android quiere avisar de que suena muy alto con cascos: entonces sí se deja salir. */
@@ -281,8 +299,14 @@ final class Reproductor implements SurfaceHolder.Callback, Maquina.Oyente, Tele.
         rematar(umbral);
         soltar();
         f = null; tele = null;
+        refresco(0);
+    }
+
+    /** Una peli va a 24 imágenes por segundo: con la pantalla a 90 o 120 Hz solo se gasta batería. 0 la deja como estaba. */
+    private void refresco(float hz) {
         WindowManager.LayoutParams p = act.getWindow().getAttributes();
-        p.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (p.preferredRefreshRate == hz) return;
+        p.preferredRefreshRate = hz;
         act.getWindow().setAttributes(p);
     }
 

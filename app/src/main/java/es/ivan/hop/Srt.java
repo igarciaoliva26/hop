@@ -55,6 +55,22 @@ final class Srt {
         return true;
     }
 
+    private static final java.util.regex.Pattern AQUI = java.util.regex.Pattern.compile("os|vosotr[oa]s|vuestr[oa]s?|sois|\\p{L}+(?:áis|éis)|(?:mirad|venid|dejad|callad|esperad|escuchad|decid|marchaos|callaos|daos)\\p{L}*"),
+        AQUI2 = Pattern.compile("coches?|móvil(?:es)?|ordenador(?:es)?|gilipollas|joder|hostias?|cog(?:er|ido|es|ed|emos|eré)|cojo|enfad(?:ad[oa]s?|ar|es)|conducir|conduc(?:es|ía)|conduzco|aparca(?:r|do|miento)?|zumo|chaval(?:es|a)?|patatas|follar|cabre(?:ad[oa]s?|ar)|capullo|guay|cabrón|piso|vale"),
+        ALLI = Pattern.compile("carros?|celular(?:es)?|computadoras?|ahorita|enoj(?:ad[oa]s?|ar|es|o|a)|apúr(?:ate|ense|ese)|jal(?:ar|a|e)|platicar|güey|wey|pendej[oa]s?|carajo|acá|jugo|estacionamiento|refrigerador|cobijas?|checar|rentar|boletos?|chequear|demonios|rayos|manej(?:ar|as|o|aba)|papas|lentes|ustedes|(?:vengan|miren|esperen|escuchen|cállense|váyanse|siéntense|déjenme|díganme|oigan)");
+
+    /** 1 si es español de España, -1 si es latino, 0 si no está claro. Se nota en el vosotros, que allí no existe, y en palabras como coche o carro. */
+    static int region(List<Frase> l) {
+        int si = 0, otras = 0, no = 0;
+        for (Frase f : l) for (String p : f.texto.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}]+")) {
+            if (p.length() < 2) continue;
+            if (AQUI.matcher(p).matches()) si++; else if (AQUI2.matcher(p).matches()) otras++; else if (ALLI.matcher(p).matches()) no++;
+        }
+        if (si >= 3 && si * 4 > no) return 1;
+        int d = si * 3 + otras - no;
+        return d >= 4 && d > no ? 1 : d <= -4 && no > (si * 3 + otras) * 2 ? -1 : 0;
+    }
+
     static List<Frase> leer(String s) {
         List<Frase> r = new ArrayList<Frase>();
         if (s.contains("[Events]")) {
@@ -108,7 +124,7 @@ final class Srt {
     static String vtt(List<Frase> l) {
         StringBuilder s = new StringBuilder("WEBVTT\n\n");
         for (Frase f : l) {
-            String t = f.texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replaceAll("(?i)&lt;(/?)i&gt;", "<$1i>").replaceAll("\\s*\n\\s*", "\n").trim();
+            String t = f.texto.replaceAll("[“”„‟″]", "\"").replaceAll("[‘’]", "'").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replaceAll("(?i)&lt;(/?)i&gt;", "<$1i>").replaceAll("\\s*\n\\s*", "\n").trim();
             if (f.a > 0 && f.a > f.de && t.length() > 0) s.append(hora(Math.max(0, f.de)).replace(',', '.')).append(" --> ").append(hora(f.a).replace(',', '.')).append('\n').append(t).append("\n\n");
         }
         return s.toString();

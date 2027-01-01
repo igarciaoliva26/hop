@@ -270,6 +270,13 @@ final class Nombres {
     /** Para poner antes los que están en español. */
     static boolean carteles(String n) { return (" " + normal(n) + " ").matches(".* (forced|forzados?|forzosos?|carteles|signs|songs) .*"); }
 
+    /** Lo que dice de su español el nombre de un subtítulo o de una pista: 1 de España, -1 latino, 0 nada. */
+    static int region(String n) {
+        String s = " " + normal(n) + " ";
+        return s.matches(".* (latin|latino|latinoamerica\\p{L}*|latam|latinoamerican\\p{L}*|es la|es lat|es 419|spa 419|es mx|es ar|mexic\\p{L}*|argentin\\p{L}*|hispanoamerica) .*") || s.contains(" latin america") ? -1
+            : s.matches(".* (castellano|castilian|espana|spain|es es|european spanish|spanish european|spanish eu|iberian|iberico|europeo) .*") ? 1 : 0;
+    }
+
     static boolean espanol(String n) { return (" " + normal(n) + " ").matches(".* (es|esp|spa|spanish|espanol|castellano|latino|es es|es la) .*"); }
 
     static String normal(String s) {
